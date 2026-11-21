@@ -26,6 +26,9 @@ type DocEntry = {
   loaded: boolean;
 };
 
+const VIDEO_FILE = /\.(mp4|m4v|mov|webm|mkv|ogv|avi)$/i;
+const MAX_VIDEO_BYTES = 1024 * 1024 * 1024;
+
 export class Bridge {
   private docs = new Map<string, DocEntry>();
   private locks = new Map<string, Lock>();
@@ -33,6 +36,8 @@ export class Bridge {
   private lostLocks = new Map<string, string>();
   private pending = new Map<number, { resolve: (v: any) => void; reject: (e: Error) => void; timer: NodeJS.Timeout }>();
   private seq = 0;
+  /** Video files an MCP call asked the editor to read: ticket -> file. The webview can only read what is listed here. */
+  private media = new Map<string, { file: string; size: number }>();
   private server?: http.Server;
   private token = crypto.randomBytes(24).toString('hex');
   private file = '';
@@ -233,6 +238,22 @@ export class Bridge {
       }
       case 'call':
         return this.call(params.path, params.method, params.params ?? {}, !!params.write, session);
+      case 'readVideo': {
+        // The editor decodes the video, but a webview cannot open files: it gets a ticket and asks for the file in
+        // pieces (mediaChunk). The ticket is for this one file and ends with the call.
+        const file = path.resolve(String(params.file ?? ''));
+        if (!VIDEO_FILE.test(file)) throw new Error('not a video file (mp4, m4v, mov, webm, mkv, ogv, avi)');
+        if (!fs.existsSync(file)) throw new Error(`file not found: ${file}`);
+        const size = fs.statSync(file).size;
+        if (size > MAX_VIDEO_BYTES) throw new Error(`the video is larger than ${MAX_VIDEO_BYTES / 2 ** 30} GB: cut out the part you need first`);
+        const ticket = crypto.randomBytes(16).toString('hex');
+        this.media.set(ticket, { file, size });
+        try {
+          return await this.call(params.path, 'readVideo', { ...(params.params ?? {}), token: ticket, size, name: path.basename(file) }, false, session, 280_000);
+        } finally {
+          this.media.delete(ticket);
+        }
+      }
       case 'aiPenPending': {
         // AI Pen requests waiting in every loaded design of this window (read-only, no lock needed).
         const out: { path: string; name: string; requests: any[] }[] = [];
@@ -282,6 +303,22 @@ export class Bridge {
       default:
         throw new Error(`unknown method ${method}`);
     }
+  }
+
+  /** A piece of a video file the editor was given a ticket for, as base64 (see 'readVideo'). */
+  mediaChunk(ticket: string, offset: number, length: number): string | { error: string } {
+    const m = this.media.get(String(ticket));
+    if (!m) return { error: 'the video is no longer being read' };
+    const at = Math.max(0, Math.floor(Number(offset) || 0));
+    const len = Math.max(0, Math.min(8 * 1024 * 1024, Math.floor(Number(length) || 0), m.size - at));
+    const buf = Buffer.alloc(len);
+    const fd = fs.openSync(m.file, 'r');
+    try {
+      fs.readSync(fd, buf, 0, len, at);
+    } finally {
+      fs.closeSync(fd);
+    }
+    return buf.toString('base64');
   }
 
   private requireDoc(file: string): DocEntry {
@@ -340,7 +377,7 @@ export class Bridge {
     throw new Error(`You do not hold the edit lock on ${path.basename(e.document.uri.fsPath)}. Call select_file first.`);
   }
 
-  private async call(file: string, method: string, params: any, write: boolean, session: Session | undefined) {
+  private async call(file: string, method: string, params: any, write: boolean, session: Session | undefined, timeoutMs = 60_000) {
     const e = this.requireDoc(file);
     if (write) this.assertLock(e, session);
     else {
@@ -355,8 +392,8 @@ export class Bridge {
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(id);
-        reject(new Error(`the editor did not respond to ${method} within 60s`));
-      }, 60_000);
+        reject(new Error(`the editor did not respond to ${method} within ${Math.round(timeoutMs / 1000)}s`));
+      }, timeoutMs);
       this.pending.set(id, { resolve, reject, timer });
       panel.webview.postMessage({ type: 'mcp', id, method, params });
     });

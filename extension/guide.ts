@@ -115,6 +115,10 @@ draw in the image's own pixel coordinates (an svg viewBox the size of the image;
 ai_pen_draw keeps its proportions); then compare_to_reference and fix the areas it reports. Do not write your own
 measuring scripts: these tools are the workflow.
 vectorize_image traces an image fill into paths (good for flat logos, poor for photos).
+A video the user gives you (a recording of a bug, an animation to copy, a reference clip): read_video turns it into
+numbered, timed frames. Start with the default sheet of the whole clip, then call it again on the part that matters
+(start/end, every: a small step for motion and timing, times + layout "frames" for larger stills). Say which frame
+numbers or times you are describing.
 Prefer icon nodes for standard UI icons and frames/shapes/gradients for decoration; use SVG for custom artwork.
 
 ## Bringing things in

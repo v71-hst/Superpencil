@@ -97,6 +97,18 @@ export function penFsPlugin(workspace: string): Plugin {
           return send(res, 200, JSON.stringify({ error: e instanceof Error ? e.message : String(e) }));
         }
       }
+      if (url.pathname === '/api/media') {
+        // The browser build's stand-in for the extension's 'mediaChunk' request (read_video): a video file by path.
+        const p = url.searchParams.get('path') ?? '';
+        const full = path.isAbsolute(p) ? p : path.resolve(root, p);
+        if (!/\.(mp4|m4v|mov|webm|mkv|ogv|avi)$/i.test(full) || !fs.existsSync(full)) return send(res, 404, JSON.stringify({ error: 'not found' }));
+        res.statusCode = 200;
+        res.setHeader('content-type', 'application/octet-stream');
+        res.setHeader('content-length', String(fs.statSync(full).size));
+        res.setHeader('cache-control', 'no-store');
+        fs.createReadStream(full).pipe(res);
+        return;
+      }
       if (url.pathname === '/api/stat') {
         const full = safe(url.searchParams.get('path'));
         if (!full || !fs.existsSync(full)) return send(res, 404, JSON.stringify({ error: 'not found' }));

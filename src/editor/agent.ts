@@ -18,6 +18,7 @@ import { aiPenDraw, requestsForAgent } from './aipen';
 import { createSection, deleteSection, focusSections, hiddenFrameIds, sectionsOf, updateSection, viewerSections } from './sections';
 import { analyze, closeupGrid, compare, loadImageData, presentShot, zoomCrop, type Closeup } from './imageTools';
 import { checkDrawing } from './drawingCheck';
+import { readVideo } from './videoTools';
 import { nodeToHtmlDocument } from '../export/html';
 import { nodeToSvg } from '../export/svg';
 import { nextFrames } from '../render/frames';
@@ -344,6 +345,8 @@ export async function handleAgentRequest(method: string, params: any): Promise<a
       if (!params.background && !sizes) return shot;
       return presentShot(shot.dataUrl, params.background, sizes);
     }
+    case 'readVideo':
+      return readVideo(params);
     case 'analyzeImage': {
       const img = await imageSource(params);
       const text = analyze(img, params);

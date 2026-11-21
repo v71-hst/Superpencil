@@ -368,6 +368,16 @@ class PenEditorProvider implements vscode.CustomTextEditorProvider {
             post({ type: 'response', id: m.id, result });
             break;
           }
+          case 'mediaChunk': {
+            let result: any;
+            try {
+              result = bridge.mediaChunk(m.token, m.offset, m.length);
+            } catch (e) {
+              result = { error: e instanceof Error ? e.message : String(e) };
+            }
+            post({ type: 'response', id: m.id, result });
+            break;
+          }
           case 'listDesigns': {
             // Other designs in the workspace, as paths relative to this one (for importing them as libraries).
             let result: string[] = [];

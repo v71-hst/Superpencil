@@ -79,6 +79,9 @@ How working together goes:
 - **AI Pen** (Shift+P): drag a box, describe a drawing, and the chat draws it in passes while you watch each stroke.
   Put a reference image under the box and it measures the image and matches it. If the chat is idle, tell it "draw my
   AI Pen requests".
+- **Videos.** Give the chat the path of a video (a screen recording of a bug, an animation you want copied, a
+  reference clip) and it can look at it: Superpencil turns the video into numbered, timed frames the chat can read,
+  and the chat asks for a closer look at the parts that matter. H.264 MP4 and WebM; sound is not read.
 - **Sections.** On big files the chat groups frames into sections and shows only the ones it is working on.
 
 ### Design skills
@@ -206,6 +209,13 @@ just say "polish this" or "review this screen".
 ---
 
 ## What's new
+
+### 1.2.0
+- **Videos for the AI** (`read_video`): give a chat the path of a video and it gets the clip as sheets of small
+  frames, each with its number and time, so it can see what happens and when. It can then ask for one part of the
+  clip, for a frame every few hundredths of a second (to follow an animation or catch a bug that flashes by), or
+  for larger stills of single moments. Nothing is installed or downloaded: the editor decodes the video, so it
+  reads what VS Code plays (H.264 MP4, WebM), up to 1 GB. Sound is not read.
 
 ### 1.1.0
 One renderer: the GPU canvas draws everything, and the previous renderer is gone. Smoother zooming and editing, after

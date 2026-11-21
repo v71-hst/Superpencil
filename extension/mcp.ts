@@ -173,7 +173,7 @@ function tool<T extends z.ZodRawShape>(name: string, description: string, shape:
 }
 
 const server = new McpServer(
-  { name: 'pen-editor', version: '1.1.0' },
+  { name: 'pen-editor', version: '1.2.0' },
   {
     instructions:
       'Edits Superpencil designs (.spen, and pen.dev .pen files; same JSON format) open in VS Code. Start with list_open_files, then select_file to choose the file this chat works on (this takes an edit lock so other chats cannot edit it at the same time). Call get_guide once for the .pen format. Before designing, restyling or reviewing anything, call list_design_skills and load the skills that fit with get_design_skill (layout, typography, colors, ui, interface, writing, accessibility, transitions, polish, interface-review, un-ai): they are how designs made here avoid looking generic. Edit with apply_operations, then screenshot to verify visually.',
@@ -530,6 +530,39 @@ tool(
     const content: any[] = [{ type: 'text', text: r.text }];
     if (r.zoom) content.push({ type: 'image', data: String(r.zoom).slice(String(r.zoom).indexOf(',') + 1), mimeType: 'image/png' });
     return { content };
+  },
+);
+
+tool(
+  'read_video',
+  [
+    'Look at a video. You cannot watch one, so this turns a video file into pictures you can read: frames taken at even steps through the clip, each labelled with its number and time.',
+    'Default: 12 frames over the whole video as one contact sheet, which is the way to start. Then look closer: call again with start and end around the part that matters (the frames are spread over just that part), raise count (up to 60, on several sheets), or pass times: [...] with layout: "frames" for larger stills of single moments (up to 20).',
+    'For motion or timing (an animation, a transition, a bug that flashes by) use every with a small step, e.g. start: 3, end: 4, every: 0.05.',
+    'Reads what VS Code can play: H.264 MP4 and WebM. Sound is not read. Needs one design open in Superpencil (the editor does the decoding); no file has to be selected.',
+  ].join(' '),
+  {
+    path: z.string().describe('The video file: an absolute path, or relative to the selected design'),
+    start: z.number().min(0).optional().describe('Seconds: where to begin (default 0)'),
+    end: z.number().min(0).optional().describe('Seconds: where to stop (default: the end of the video)'),
+    count: z.number().int().min(1).max(60).optional().describe('How many frames, spread evenly from start to end (default 12)'),
+    every: z.number().positive().optional().describe('Instead of count: one frame every this many seconds'),
+    times: z.array(z.number().min(0)).max(60).optional().describe('Instead of count: exactly these moments, in seconds'),
+    layout: z.enum(['sheet', 'frames']).optional().describe('"sheet" (default): small frames in a grid. "frames": each frame as its own larger picture'),
+    columns: z.number().int().min(1).max(8).optional().describe('Frames across a sheet (default: chosen from the shape of the video)'),
+    max_size: z.number().int().min(64).max(2048).optional().describe('layout "frames": longest side of each still in pixels (default 1024)'),
+  },
+  async a => {
+    const { path: given, ...rest } = a;
+    const file = given.trim().replace(/^["']|["']$/g, '');
+    const full = path.isAbsolute(file) ? file : path.resolve(selected ? path.dirname(selected.path) : process.cwd(), file);
+    if (!/\.(mp4|m4v|mov|webm|mkv|ogv|avi)$/i.test(full)) throw new Error(`not a video file: ${file} (mp4, m4v, mov, webm, mkv, ogv, avi)`);
+    if (!fs.existsSync(full)) throw new Error(`file not found: ${full}`);
+    // Any open design will do: its editor decodes the video. Nothing in the design is read or changed.
+    const host = selected ? { bridge: selected.bridge, path: selected.path } : (await allFiles(false)).find(f => f.open);
+    if (!host) throw new Error('Open any design in Superpencil first (a .spen file in VS Code): its editor is what decodes the video.');
+    const r = await rpc(host.bridge, 'readVideo', { path: host.path, file: full, params: rest }, 300_000);
+    return { content: [{ type: 'text', text: r.text }, ...(r.images as string[]).map(d => ({ type: 'image', data: dataOf(d), mimeType: 'image/jpeg' }))] };
   },
 );
 
