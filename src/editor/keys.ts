@@ -1,5 +1,6 @@
 // Global keyboard shortcuts (mirroring pen.dev / Figma conventions).
 import { useStore, applyProps } from './store';
+import { smoothZoomBy, smoothZoomTo, zoomSettings } from './smoothZoom';
 import { currentTree } from './tree';
 import {
   copySelection,
@@ -106,15 +107,15 @@ export function installShortcuts() {
       }
       if (e.key === '=' || e.key === '+') {
         e.preventDefault();
-        return zoomBy(1.25);
+        return smoothZoomBy(1 + Math.max(0.1, zoomSettings().wheelStep) * (e.shiftKey && (e.ctrlKey || e.metaKey) ? 1 / zoomSettings().fineFactor : 1.6));
       }
       if (e.key === '-') {
         e.preventDefault();
-        return zoomBy(1 / 1.25);
+        return smoothZoomBy(1 / (1 + Math.max(0.1, zoomSettings().wheelStep) * (e.shiftKey && (e.ctrlKey || e.metaKey) ? 1 / zoomSettings().fineFactor : 1.6)));
       }
       if (e.key === '0') {
         e.preventDefault();
-        return setZoom(1);
+        return smoothZoomTo(1);
       }
       if (e.key === '\\') {
         e.preventDefault();

@@ -6,6 +6,7 @@ import { defaultTheme, resolveVariable, isVarRef } from '../model/resolve';
 import { colorCss } from '../render/paint';
 import { PaintPopover } from './ColorPicker';
 import { CheckRow, Select } from './common';
+import { setZoomSettings, useZoomSettings, ZOOM_DEFAULTS } from '../editor/smoothZoom';
 import { FindReplace, LintPanel } from './FindLint';
 import { figmaPages, figmaSummary, importFigma, importHtml, zoomToKeys } from '../editor/ops';
 
@@ -228,7 +229,9 @@ const SHORTCUTS: [string, [string, string][]][] = [
   [
     'View',
     [
-      ['Zoom in / out', 'Ctrl + / -'],
+      ['Zoom in / out', 'Ctrl + / -, Ctrl + wheel'],
+      ['Fine zoom', 'Ctrl Shift + wheel'],
+      ['Drag zoom (right/up = in)', 'Z + drag, Ctrl Space + drag'],
       ['Zoom to fit', 'Shift 1'],
       ['Zoom to selection', 'Shift 2'],
       ['Zoom to 100%', 'Shift 0'],
@@ -451,6 +454,49 @@ function Settings() {
         />
       </label>
       <CheckRow checked={useStore.getState().leftOpen} label="Show layers sidebar" onChange={v => useStore.setState({ leftOpen: v })} />
+      <ZoomSettingsSection />
+    </div>
+  );
+}
+
+function Slider({ label, hint, value, min, max, step, format, onChange }: { label: string; hint?: string; value: number; min: number; max: number; step: number; format: (v: number) => string; onChange: (v: number) => void }) {
+  return (
+    <label style={{ display: 'grid', gridTemplateColumns: '1fr 150px 52px', alignItems: 'center', gap: 10 }} title={hint}>
+      <span>{label}</span>
+      <input type="range" min={min} max={max} step={step} value={value} onChange={e => onChange(Number(e.target.value))} style={{ width: '100%', accentColor: 'var(--sel)' }} />
+      <span style={{ textAlign: 'right', color: 'var(--muted)', fontVariantNumeric: 'tabular-nums' }}>{format(value)}</span>
+    </label>
+  );
+}
+
+function ZoomSettingsSection() {
+  const z = useZoomSettings();
+  const pct = (v: number) => `${Math.round(v * 100)}%`;
+  return (
+    <div style={{ display: 'grid', gap: 12, borderTop: '1px solid var(--sep)', paddingTop: 14 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <b>Zoom</b>
+        <button className="rp-btn" style={{ padding: '0 12px' }} onClick={() => setZoomSettings({ ...ZOOM_DEFAULTS })}>Reset</button>
+      </div>
+      <Slider label="Smoothness" hint="How softly the view glides to the new zoom. 0 = instant." value={z.smoothness} min={0} max={1} step={0.05} format={v => (v === 0 ? 'Off' : pct(v))} onChange={v => setZoomSettings({ smoothness: v })} />
+      <Slider label="Mouse wheel step" hint="How much one notch of the wheel zooms." value={z.wheelStep} min={0.02} max={0.6} step={0.01} format={pct} onChange={v => setZoomSettings({ wheelStep: v })} />
+      <Slider label="Fine zoom (Ctrl Shift + wheel)" hint="The wheel step is divided by this while Ctrl and Shift are held." value={z.fineFactor} min={2} max={12} step={1} format={v => `÷${v}`} onChange={v => setZoomSettings({ fineFactor: v })} />
+      <Slider label="Touchpad / pinch speed" value={z.trackpadSpeed} min={0.2} max={3} step={0.1} format={v => `${v.toFixed(1)}×`} onChange={v => setZoomSettings({ trackpadSpeed: v })} />
+      <Slider label="Drag zoom speed (Z + drag)" value={z.dragSpeed} min={0.2} max={3} step={0.1} format={v => `${v.toFixed(1)}×`} onChange={v => setZoomSettings({ dragSpeed: v })} />
+      <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        Zoom towards
+        <Select
+          value={z.anchor}
+          options={[
+            { value: 'pointer', label: 'The pointer' },
+            { value: 'center', label: 'Middle of the screen' },
+          ]}
+          onChange={v => setZoomSettings({ anchor: v })}
+          style={{ width: 180 }}
+        />
+      </label>
+      <CheckRow checked={z.wheelZooms} label="Mouse wheel zooms without Ctrl (Ctrl + wheel pans)" onChange={v => setZoomSettings({ wheelZooms: v })} />
+      <CheckRow checked={z.smoothTrackpad} label="Smooth touchpad zooming too" onChange={v => setZoomSettings({ smoothTrackpad: v })} />
     </div>
   );
 }

@@ -11,6 +11,7 @@ import { setSceneFrames, useSceneVersion, type SceneFrame } from '../skia/scene'
 import { pickAt, colorFromChain } from '../editor/eyedropper';
 import { useStore, keySource, applyProps } from '../editor/store';
 import { useTree, ancestry, currentTree, type Tree } from '../editor/tree';
+import { dragZoomFactor, dragZoomTo, isWheelNotch, wheelZoom, zoomSettings } from '../editor/smoothZoom';
 import { canvasRect, clientToWorld, elFor, isAbsolutelyPositioned, markUserViewChange, moveNode, parentLayoutOf, screenRectOf, worldRectOf, zoomBy } from '../editor/ops';
 import { allIds, displayName, locate, newId } from '../model/doc';
 import type { PenNode, RNode } from '../model/types';
@@ -39,6 +40,7 @@ type Rect = { x: number; y: number; w: number; h: number };
 
 type Drag =
   | { kind: 'pan'; sx: number; sy: number; vx: number; vy: number }
+  | { kind: 'zoomDrag'; sx: number; sy: number; zoom: number }
   | {
       kind: 'move';
       sx: number;
@@ -119,6 +121,7 @@ export function Canvas() {
   const canvasRef = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
   const [space, setSpace] = useState(false);
+  const zHeld = useRef(false);
   const [draft, setDraft] = useState<{
     marquee?: Rect;
     draw?: Rect;
@@ -156,12 +159,17 @@ export function Canvas() {
         e.preventDefault();
         setSpace(true);
       }
+      if (e.code === 'KeyZ' && !e.ctrlKey && !e.metaKey && !e.altKey && !isTyping(e)) zHeld.current = true;
     };
     const up = (e: KeyboardEvent) => {
       if (e.code === 'Space') setSpace(false);
+      if (e.code === 'KeyZ') zHeld.current = false;
     };
     // In a VS Code webview, keyup can be lost when focus moves to the workbench; never leave Space "held".
-    const reset = () => setSpace(false);
+    const reset = () => {
+      setSpace(false);
+      zHeld.current = false;
+    };
     window.addEventListener('keydown', down);
     window.addEventListener('keyup', up);
     window.addEventListener('blur', reset);
@@ -234,10 +242,12 @@ export function Canvas() {
     const wheel = (e: WheelEvent) => {
       if ((e.target as HTMLElement).closest('.island, .menu, .popover')) return;
       e.preventDefault();
-      if (e.ctrlKey || e.metaKey) {
-        const factor = Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0035));
-        // One event never zooms more than 4x either way, however large the reported delta.
-        zoomBy(Math.min(4, Math.max(0.25, factor)), e.clientX, e.clientY);
+      const ctrl = e.ctrlKey || e.metaKey;
+      // A pinch on a touchpad arrives as Ctrl+wheel and always zooms. With "wheel zooms" on, the plain wheel zooms
+      // and Ctrl+wheel pans; Ctrl+Shift+wheel is always the fine zoom.
+      const zooms = !zoomSettings().wheelZooms ? ctrl : ctrl ? e.shiftKey || !isWheelNotch(e) : !e.shiftKey;
+      if (zooms) {
+        wheelZoom(e, e.clientX, e.clientY);
       } else {
         const { view } = useStore.getState();
         const dx = e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX;
@@ -253,11 +263,10 @@ export function Canvas() {
       if (!(e.ctrlKey || e.metaKey)) return;
       e.preventDefault();
       if (el.contains(e.target as Node) && !(e.target as HTMLElement).closest('.island, .menu, .popover')) return; // canvas handler zooms
-      const factor = Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0035));
       const c = canvasRect();
       const x = Math.min(Math.max(e.clientX, c.left), c.right);
       const y = Math.min(Math.max(e.clientY, c.top), c.bottom);
-      zoomBy(Math.min(4, Math.max(0.25, factor)), x, y);
+      wheelZoom(e, x, y);
     };
     el.addEventListener('wheel', wheel, { passive: false });
     window.addEventListener('wheel', globalZoom, { passive: false, capture: true });
@@ -302,6 +311,12 @@ export function Canvas() {
     if (!tree) return;
     (document.activeElement as HTMLElement)?.blur?.();
     canvasRef.current?.focus({ preventScroll: true });
+    // Drag zoom: hold Z (or Ctrl+Space) and drag right/up to zoom in, left/down to zoom out, around where you pressed.
+    if (e.button === 0 && (zHeld.current || (space && (e.ctrlKey || e.metaKey)))) {
+      drag.current = { kind: 'zoomDrag', sx: e.clientX, sy: e.clientY, zoom: s.view.zoom };
+      capture(e);
+      return;
+    }
     if (e.button === 1 || panning || (e.button === 0 && e.altKey && e.shiftKey === false && false)) {
       drag.current = { kind: 'pan', sx: e.clientX, sy: e.clientY, vx: s.view.x, vy: s.view.y };
       capture(e);
@@ -506,6 +521,10 @@ export function Canvas() {
       return;
     }
     const z = s.view.zoom;
+    if (d.kind === 'zoomDrag') {
+      dragZoomTo(d.zoom * dragZoomFactor(e.clientX - d.sx, e.clientY - d.sy), d.sx, d.sy);
+      return;
+    }
     if (d.kind === 'pan') {
       markUserViewChange();
       s.setView({ x: d.vx + e.clientX - d.sx, y: d.vy + e.clientY - d.sy });

@@ -114,6 +114,10 @@ just say "polish this" or "review this screen".
 
 **Canvas**
 - Pan (scroll, Space-drag, middle mouse), zoom (Ctrl+scroll, pinch), Shift+1 fit, Shift+2 zoom to selection.
+- **Smooth zoom**: the wheel glides instead of jumping, towards the pointer. **Ctrl+Shift+scroll** is a fine zoom,
+  **Z + drag** (or Ctrl+Space + drag) zooms continuously around where you press. Settings → Zoom sets the smoothness,
+  the step per wheel notch, the fine-zoom divider, touchpad and drag speed, where it zooms towards, and whether the
+  plain wheel zooms.
 - Select, deep-select (Ctrl+click), move, resize, draw shapes, text, frames, notes and pen paths. Undo and redo go
   through VS Code.
 - **Smart guides**: dragged layers snap to the edges and centres of their neighbours and parent, and to equal
@@ -211,6 +215,9 @@ just say "polish this" or "review this screen".
 ## What's new
 
 ### 1.2.0
+- **Smooth zoom you can tune**: each wheel notch glides to a smaller step (15% by default, was about 40% at once),
+  fast scrolling adds up, Ctrl+Shift+scroll for fine steps, Z + drag for continuous zoom, and a Zoom section in
+  Settings for all of it.
 - **Videos for the AI** (`read_video`): give a chat the path of a video and it gets the clip as sheets of small
   frames, each with its number and time, so it can see what happens and when. It can then ask for one part of the
   clip, for a frame every few hundredths of a second (to follow an animation or catch a bug that flashes by), or
