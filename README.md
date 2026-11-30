@@ -222,6 +222,10 @@ just say "polish this" or "review this screen".
   once), and wheel scrolling glides too; fast scrolling adds up. Ctrl+Shift+scroll for fine zoom steps, Z + drag for
   continuous zoom, momentum when you flick a pan, zoom to fit / selection that travels instead of cutting, arrow keys
   that pan with nothing selected, and a Movement section in Settings for all of it.
+- **Classic movement for slower PCs**: Settings → Movement → Style → Classic (faster) brings back the old instant
+  movement, which draws the canvas far less often. Smooth is the default.
+- **Smoother frames while zooming** on big designs: the editor no longer lays out the whole page again on every
+  frame of a zoom or pan.
 - **Videos for the AI** (`read_video`): give a chat the path of a video and it gets the clip as sheets of small
   frames, each with its number and time, so it can see what happens and when. It can then ask for one part of the
   clip, for a frame every few hundredths of a second (to follow an animation or catch a bug that flashes by), or
