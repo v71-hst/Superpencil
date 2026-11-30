@@ -12,7 +12,7 @@
 // benchmark, another zoom-to) wins: the loop notices the view is not where it left it and stops.
 import { useSyncExternalStore } from 'react';
 import { useStore } from './store';
-import { canvasRect, markUserViewChange } from './ops';
+import { canvasRect as measureCanvas, markUserViewChange } from './ops';
 import { viewChangeSource } from './diagnostics';
 
 export type ZoomSettings = {
@@ -108,6 +108,19 @@ export function useZoomSettings() {
 }
 
 const clampZoom = (z: number) => Math.max(MIN, Math.min(MAX, z));
+
+// The canvas's box, measured once per input rather than on every animation step: measuring after the overlays have
+// moved forces the browser to lay out the whole page first, which cost several ms a frame during a glide.
+let rectCache: { r: DOMRect; t: number } | null = null;
+function canvasRect(): DOMRect {
+  const now = performance.now();
+  if (!rectCache || now - rectCache.t > 500) rectCache = { r: measureCanvas(), t: now };
+  return rectCache.r;
+}
+/** A new input: measure again (a panel may have opened since). */
+function freshRect() {
+  rectCache = null;
+}
 type View = { x: number; y: number; zoom: number };
 
 // ---- the loop ----
@@ -254,6 +267,7 @@ function applyNow(v: View) {
 
 /** Zoom by `factor` around a point, gliding unless `instant` (or smoothness is 0). */
 export function smoothZoomBy(factor: number, cx?: number, cy?: number, instant = false) {
+  if (!raf) freshRect();
   const cur = useStore.getState().view;
   flight = null;
   velX = velY = 0;
@@ -284,6 +298,7 @@ export function smoothZoomTo(zoom: number, cx?: number, cy?: number) {
 
 /** Pan the view by (dx, dy) screen pixels, gliding unless `instant` (or pan smoothness is 0). */
 export function smoothPanBy(dx: number, dy: number, instant = false) {
+  if (!raf) freshRect();
   flight = null;
   velX = velY = 0;
   if (instant || settings.panSmoothness <= 0.001) {
@@ -298,6 +313,7 @@ export function smoothPanBy(dx: number, dy: number, instant = false) {
 
 /** Travel to a view (zoom to fit / selection / a layer). `instant` (or flyMs 0) cuts straight there. */
 export function flyTo(to: View, instant = false) {
+  if (!raf) freshRect();
   stopCamera();
   const from = { ...useStore.getState().view };
   if (instant || settings.flyMs <= 0 || same(from, to)) {
@@ -376,6 +392,7 @@ export function dragZoomFactor(dx: number, dy: number) {
 }
 
 export function dragZoomTo(zoom: number, cx: number, cy: number) {
+  if (!raf) freshRect();
   stopCamera();
   const cur = useStore.getState().view;
   const c = canvasRect();

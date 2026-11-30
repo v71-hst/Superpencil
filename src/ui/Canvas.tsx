@@ -1131,7 +1131,9 @@ function rootBox(n: RNode): Rect | null {
  * frame's fonts and pictures are loading) shows its own colour meanwhile.
  */
 function Roots({ tree }: { tree: Tree }) {
-  const zoom = useStore(s => s.view.zoom);
+  // Only which side of FAR_ZOOM matters here: subscribing to the zoom itself re-rendered every frame (and walked
+  // every top-level frame) on each step of a smooth zoom.
+  const far = useStore(s => s.view.zoom < FAR_ZOOM);
   const selection = useStore(s => s.selection);
   const editingKey = useStore(s => s.editingKey);
   // AI Pen's shapes still to trace are left out of their frames' pictures (frames.ts): drawn again as they appear.
@@ -1146,7 +1148,6 @@ function Roots({ tree }: { tree: Tree }) {
 
   const active = new Set<string>();
   for (const k of [...selection, ...(editingKey ? [editingKey] : [])]) active.add(ancestry(tree, k)[0]);
-  const far = zoom < FAR_ZOOM;
   const skiaFrames: SceneFrame[] = [];
   const out: React.ReactNode[] = [];
   for (const n of tree.roots) {
@@ -1196,11 +1197,30 @@ function HoverCanvas({ rect, color }: { rect: Rect | null; color: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const flashes = useStore(s => s.flashes);
   const [, setTick] = useState(0);
+  // Its size, from a ResizeObserver: reading clientWidth here forced a layout of the whole page on every render, and
+  // this renders on every view change (every frame of a smooth zoom or pan).
+  const size = useRef({ w: 0, h: 0 });
+  /** What is on the canvas now, so an unchanged outline is not drawn again and an empty canvas not cleared again. */
+  const drawn = useRef('');
   useLayoutEffect(() => {
     const cv = ref.current!;
+    const ro = new ResizeObserver(() => {
+      size.current = { w: cv.clientWidth, h: cv.clientHeight };
+      drawn.current = 'resized';
+      setTick(t => t + 1);
+    });
+    ro.observe(cv);
+    return () => ro.disconnect();
+  }, []);
+  useLayoutEffect(() => {
+    const cv = ref.current!;
+    const now = performance.now();
+    const live = flashes.filter(f => now - f.t < 1400);
+    const what = live.length ? 'flash' : rect ? `${rect.x},${rect.y},${rect.w},${rect.h},${color}` : '';
+    if (what === drawn.current && !live.length) return;
+    drawn.current = what;
     const dpr = devicePixelRatio || 1;
-    const w = cv.clientWidth;
-    const h = cv.clientHeight;
+    const { w, h } = size.current;
     if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
       cv.width = Math.round(w * dpr);
       cv.height = Math.round(h * dpr);
@@ -1213,8 +1233,6 @@ function HoverCanvas({ rect, color }: { rect: Rect | null; color: string }) {
       g.lineWidth = 1.5;
       g.strokeRect(rect.x + 0.75, rect.y + 0.75, Math.max(0, rect.w - 1.5), Math.max(0, rect.h - 1.5));
     }
-    const now = performance.now();
-    const live = flashes.filter(f => now - f.t < 1400);
     if (live.length) {
       const c = canvasRect();
       for (const f of live) {

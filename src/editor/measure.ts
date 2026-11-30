@@ -7,6 +7,36 @@
 import { useStore } from './store';
 import { isGeneratedKey } from '../model/resolve';
 
+// The canvas's box. Overlays (selection, labels, handles) and the camera ask for it on every view change; measuring
+// it then forces the browser to lay out the whole page first, which cost several ms on each frame of a smooth zoom or
+// pan. It only changes when the canvas is resized (the window, the VS Code pane), so it is measured again then, and
+// at most once a second besides, in case something moved it without resizing it.
+let canvasBox: DOMRect | null = null;
+let canvasBoxAt = 0;
+let watched: Element | null = null;
+let ro: ResizeObserver | null = null;
+function cachedCanvasRect(): DOMRect {
+  const el = document.getElementById('pen-canvas');
+  if (!el) return new DOMRect(0, 0, innerWidth, innerHeight);
+  if (el !== watched) {
+    ro?.disconnect();
+    watched = el;
+    canvasBox = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(() => (canvasBox = null));
+      ro.observe(el);
+    }
+    addEventListener('resize', () => (canvasBox = null));
+    el.addEventListener('scroll', () => (canvasBox = null), { passive: true });
+  }
+  const now = performance.now();
+  if (!canvasBox || now - canvasBoxAt > 1000) {
+    canvasBox = el.getBoundingClientRect();
+    canvasBoxAt = now;
+  }
+  return canvasBox;
+}
+
 export type WorldRect = { x: number; y: number; w: number; h: number };
 
 const elCache = new Map<string, HTMLElement>();
@@ -59,7 +89,7 @@ const dom = {
   },
 
   canvasRect(): DOMRect {
-    return document.getElementById('pen-canvas')?.getBoundingClientRect() ?? new DOMRect(0, 0, innerWidth, innerHeight);
+    return cachedCanvasRect();
   },
 
   /** Ancestor chain of node keys for an element inside the world, outermost first. */
