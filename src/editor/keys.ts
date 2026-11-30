@@ -1,6 +1,6 @@
 // Global keyboard shortcuts (mirroring pen.dev / Figma conventions).
 import { useStore, applyProps } from './store';
-import { smoothZoomBy, smoothZoomTo, zoomSettings } from './smoothZoom';
+import { arrowPan, smoothZoomBy, smoothZoomTo, zoomSettings } from './smoothZoom';
 import { currentTree } from './tree';
 import {
   copySelection,
@@ -172,6 +172,7 @@ export function installShortcuts() {
       case 'ArrowUp':
       case 'ArrowDown': {
         e.preventDefault();
+        if (!s.selection.length) return arrowPan(e.key, e.shiftKey);
         const d = e.shiftKey ? 10 : 1;
         return nudge(e.key === 'ArrowLeft' ? -d : e.key === 'ArrowRight' ? d : 0, e.key === 'ArrowUp' ? -d : e.key === 'ArrowDown' ? d : 0);
       }

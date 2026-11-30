@@ -332,7 +332,7 @@ export async function handleAgentRequest(method: string, params: any): Promise<a
       const ids: string[] = (params.ids ?? []).filter((k: string) => tree.byKey.has(k));
       s.select(ids);
       // Agents never move the user's viewport unless they explicitly ask to.
-      if (params.zoom === true && ids.length) zoomToKeys(ids, 2);
+      if (params.zoom === true && ids.length) zoomToKeys(ids, 2, true);
       return { selected: ids };
     }
     case 'screenshot': {

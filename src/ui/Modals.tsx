@@ -232,6 +232,8 @@ const SHORTCUTS: [string, [string, string][]][] = [
       ['Zoom in / out', 'Ctrl + / -, Ctrl + wheel'],
       ['Fine zoom', 'Ctrl Shift + wheel'],
       ['Drag zoom (right/up = in)', 'Z + drag, Ctrl Space + drag'],
+      ['Pan the view (nothing selected)', 'Arrows (Shift ×4)'],
+      ['Throw the view', 'Space-drag and let go while moving'],
       ['Zoom to fit', 'Shift 1'],
       ['Zoom to selection', 'Shift 2'],
       ['Zoom to 100%', 'Shift 0'],
@@ -475,9 +477,10 @@ function ZoomSettingsSection() {
   return (
     <div style={{ display: 'grid', gap: 12, borderTop: '1px solid var(--sep)', paddingTop: 14 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <b>Zoom</b>
+        <b>Movement</b>
         <button className="rp-btn" style={{ padding: '0 12px' }} onClick={() => setZoomSettings({ ...ZOOM_DEFAULTS })}>Reset</button>
       </div>
+      <div style={{ color: 'var(--muted)', fontSize: 11, textTransform: 'uppercase', letterSpacing: 0.4 }}>Zoom</div>
       <Slider label="Smoothness" hint="How softly the view glides to the new zoom. 0 = instant." value={z.smoothness} min={0} max={1} step={0.05} format={v => (v === 0 ? 'Off' : pct(v))} onChange={v => setZoomSettings({ smoothness: v })} />
       <Slider label="Mouse wheel step" hint="How much one notch of the wheel zooms." value={z.wheelStep} min={0.02} max={0.6} step={0.01} format={pct} onChange={v => setZoomSettings({ wheelStep: v })} />
       <Slider label="Fine zoom (Ctrl Shift + wheel)" hint="The wheel step is divided by this while Ctrl and Shift are held." value={z.fineFactor} min={2} max={12} step={1} format={v => `÷${v}`} onChange={v => setZoomSettings({ fineFactor: v })} />
@@ -497,6 +500,14 @@ function ZoomSettingsSection() {
       </label>
       <CheckRow checked={z.wheelZooms} label="Mouse wheel zooms without Ctrl (Ctrl + wheel pans)" onChange={v => setZoomSettings({ wheelZooms: v })} />
       <CheckRow checked={z.smoothTrackpad} label="Smooth touchpad zooming too" onChange={v => setZoomSettings({ smoothTrackpad: v })} />
+      <div style={{ color: 'var(--muted)', fontSize: 11, textTransform: 'uppercase', letterSpacing: 0.4, marginTop: 4 }}>Pan</div>
+      <Slider label="Scroll smoothness" hint="How softly a mouse-wheel scroll glides. 0 = instant. Touchpads always follow your fingers." value={z.panSmoothness} min={0} max={1} step={0.05} format={v => (v === 0 ? 'Off' : pct(v))} onChange={v => setZoomSettings({ panSmoothness: v })} />
+      <Slider label="Scroll speed" value={z.scrollSpeed} min={0.25} max={3} step={0.05} format={v => `${v.toFixed(2)}×`} onChange={v => setZoomSettings({ scrollSpeed: v })} />
+      <CheckRow checked={z.momentum} label="Momentum: the view coasts when you let go of a drag-pan while moving" onChange={v => setZoomSettings({ momentum: v })} />
+      {z.momentum && <Slider label="Coast distance" value={z.momentumGlide} min={0} max={1} step={0.05} format={pct} onChange={v => setZoomSettings({ momentumGlide: v })} />}
+      <Slider label="Arrow keys pan (nothing selected)" hint="Screen pixels per press; Shift moves 4x. 0 = off." value={z.arrowPan} min={0} max={300} step={10} format={v => (v === 0 ? 'Off' : `${v} px`)} onChange={v => setZoomSettings({ arrowPan: v })} />
+      <div style={{ color: 'var(--muted)', fontSize: 11, textTransform: 'uppercase', letterSpacing: 0.4, marginTop: 4 }}>Jumps</div>
+      <Slider label="Zoom to fit / selection / layer" hint="How long the view takes to travel there. 0 = cut straight there." value={z.flyMs} min={0} max={900} step={20} format={v => (v === 0 ? 'Instant' : `${v} ms`)} onChange={v => setZoomSettings({ flyMs: v })} />
     </div>
   );
 }

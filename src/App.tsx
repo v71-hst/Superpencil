@@ -65,7 +65,7 @@ export function App() {
     if (!doc) return;
     // Skip the initial fit if the user already started panning/zooming.
     const before = useStore.getState().view;
-    requestAnimationFrame(() => requestAnimationFrame(() => useStore.getState().view === before && zoomToFit()));
+    requestAnimationFrame(() => requestAnimationFrame(() => useStore.getState().view === before && zoomToFit(true)));
   }, [file?.name, file?.path]);
 
   useEffect(() => {

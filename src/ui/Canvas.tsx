@@ -11,7 +11,7 @@ import { setSceneFrames, useSceneVersion, type SceneFrame } from '../skia/scene'
 import { pickAt, colorFromChain } from '../editor/eyedropper';
 import { useStore, keySource, applyProps } from '../editor/store';
 import { useTree, ancestry, currentTree, type Tree } from '../editor/tree';
-import { dragZoomFactor, dragZoomTo, isWheelNotch, wheelZoom, zoomSettings } from '../editor/smoothZoom';
+import { dragZoomFactor, dragZoomTo, isWheelNotch, releasePan, stopCamera, wheelPan, wheelZoom, zoomSettings } from '../editor/smoothZoom';
 import { canvasRect, clientToWorld, elFor, isAbsolutelyPositioned, markUserViewChange, moveNode, parentLayoutOf, screenRectOf, worldRectOf, zoomBy } from '../editor/ops';
 import { allIds, displayName, locate, newId } from '../model/doc';
 import type { PenNode, RNode } from '../model/types';
@@ -39,7 +39,7 @@ function unionRect(rs: Rect[]): Rect {
 type Rect = { x: number; y: number; w: number; h: number };
 
 type Drag =
-  | { kind: 'pan'; sx: number; sy: number; vx: number; vy: number }
+  | { kind: 'pan'; sx: number; sy: number; vx: number; vy: number; samples: { t: number; x: number; y: number }[] }
   | { kind: 'zoomDrag'; sx: number; sy: number; zoom: number }
   | {
       kind: 'move';
@@ -249,12 +249,7 @@ export function Canvas() {
       if (zooms) {
         wheelZoom(e, e.clientX, e.clientY);
       } else {
-        const { view } = useStore.getState();
-        const dx = e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX;
-        const dy = e.shiftKey && !e.deltaX ? 0 : e.deltaY;
-        const mul = e.deltaMode === 1 ? 16 : 1;
-        markUserViewChange();
-        useStore.getState().setView({ x: view.x - dx * mul, y: view.y - dy * mul });
+        wheelPan(e);
       }
     };
     // Ctrl+wheel / touchpad pinch anywhere in the editor (panels, toolbar, labels) zooms the canvas. Letting it
@@ -307,6 +302,8 @@ export function Canvas() {
     // (pointercancel) and can auto-scroll the canvas container, shifting the whole view.
     if (e.pointerType === 'mouse') e.preventDefault();
     const s = useStore.getState();
+    // Any press catches a view that is still coasting or gliding, where it is.
+    stopCamera();
     if (s.editingKey) (document.activeElement as HTMLElement)?.blur?.();
     if (!tree) return;
     (document.activeElement as HTMLElement)?.blur?.();
@@ -318,7 +315,7 @@ export function Canvas() {
       return;
     }
     if (e.button === 1 || panning || (e.button === 0 && e.altKey && e.shiftKey === false && false)) {
-      drag.current = { kind: 'pan', sx: e.clientX, sy: e.clientY, vx: s.view.x, vy: s.view.y };
+      drag.current = { kind: 'pan', sx: e.clientX, sy: e.clientY, vx: s.view.x, vy: s.view.y, samples: [{ t: performance.now(), x: e.clientX, y: e.clientY }] };
       capture(e);
       return;
     }
@@ -528,6 +525,9 @@ export function Canvas() {
     if (d.kind === 'pan') {
       markUserViewChange();
       s.setView({ x: d.vx + e.clientX - d.sx, y: d.vy + e.clientY - d.sy });
+      const now = performance.now();
+      d.samples.push({ t: now, x: e.clientX, y: e.clientY });
+      while (d.samples.length > 2 && now - d.samples[0].t > 100) d.samples.shift();
       return;
     }
     if (d.kind === 'pen') {
@@ -695,6 +695,14 @@ export function Canvas() {
   const onPointerUp = (e: React.PointerEvent) => {
     const d = drag.current;
     drag.current = null;
+    if (d?.kind === 'pan') {
+      // Let go while moving: the view coasts on (momentum). Speed from the last ~80 ms of the drag; a pause before
+      // letting go means no coasting.
+      const now = performance.now();
+      const recent = d.samples.filter(p => now - p.t <= 80);
+      const a = recent[0], b = recent[recent.length - 1];
+      if (a && b && b.t - a.t > 8 && now - b.t < 50) releasePan((b.x - a.x) / (b.t - a.t), (b.y - a.y) / (b.t - a.t));
+    }
     const s = useStore.getState();
     setDraft(null);
     if (!d) return;

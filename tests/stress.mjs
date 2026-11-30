@@ -14,6 +14,10 @@ page.on('pageerror', e => errors.push(String(e).slice(0, 300)));
 page.on('console', m => { if (m.type() === 'error' && !/404/.test(m.text())) errors.push('[console] ' + m.text().slice(0, 300)); });
 if (process.env.PERF) await page.evaluateOnNewDocument(() => localStorage.setItem('pen.perfMode', '1'));
 await page.goto(url, { waitUntil: 'domcontentloaded' });
+// It checks that each drag pans by exactly the distance dragged, so no coasting after a fast drag (momentum is
+// tested in smoothzoom.mjs).
+await page.evaluate(() => localStorage.setItem('pen.zoomSettings', JSON.stringify({ momentum: false })));
+await page.reload({ waitUntil: 'domcontentloaded' });
 await new Promise(r => setTimeout(r, 5000));
 await page.evaluate(() => {
   // Record every view change with a stack, to explain unexpected moves.
@@ -27,6 +31,8 @@ await page.evaluate(() => {
   });
 });
 const view = () => page.evaluate(() => ({ ...window.__penStore.getState().view }));
+// The view glides, coasts and travels (smoothZoom.ts): measure a step from where the view comes to rest.
+const still = () => page.waitForFunction(() => !window.__penCamera?.moving(), { timeout: 5000, polling: 16 }).catch(() => {});
 const ui = () => page.evaluate(() => ({ scrolled: [document.getElementById('pen-canvas').scrollLeft, document.getElementById('pen-canvas').scrollTop, document.documentElement.scrollTop, document.body.scrollTop].some(v => v !== 0), toolbar: !!document.querySelector('.toolbar'), canvas: !!document.getElementById('pen-world'), roots: document.getElementById('pen-world')?.children.length ?? 0, crashed: !!document.querySelector('.home-card h1') }));
 const clearLog = () => page.evaluate(() => (window.__vlog = []));
 const vlog = () => page.evaluate(() => window.__vlog);
@@ -46,6 +52,7 @@ for (let step = 1; step <= steps; step++) {
   const y = 80 + Math.round(rnd() * 820);
   if (process.env.TRACE && step >= Number(process.env.TRACE) - 4 && step <= Number(process.env.TRACE)) console.log('step', step, action, x, y, JSON.stringify(await page.evaluate((x, y) => { const s = window.__penStore.getState(); const el = document.elementFromPoint(x, y); return { tool: s.tool, editing: s.editingKey, active: document.activeElement?.tagName + '.' + (document.activeElement?.className || ''), at: el?.tagName + ' ' + (el?.dataset?.k || '') + ' ' + String(el?.className?.baseVal ?? el?.className ?? '').slice(0, 30), sel: s.selection.slice(0, 2), modal: s.modal }; }, x, y)));
   await clearLog();
+  await still();
   const before = await view();
   let expect = 'none'; // 'none' = view must not change; 'any'; 'zoomAt'; 'pan'
   let detail = {};
@@ -154,6 +161,7 @@ for (let step = 1; step <= steps; step++) {
     report(step, 'harness', String(e).slice(0, 200));
   }
   await new Promise(r => setTimeout(r, 40 + Math.round(rnd() * 160)));
+  await still();
   const after = await view();
   const u = await ui();
   if (!u.toolbar || !u.canvas || u.crashed) report(step, 'ui-lost', { action, ...u });

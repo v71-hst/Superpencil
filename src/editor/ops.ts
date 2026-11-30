@@ -13,6 +13,7 @@ import { applyProps, keySource, useStore } from './store';
 import { builderIndex, currentTree } from './tree';
 import { parseSizing } from '../model/props';
 import { viewChangeSource } from './diagnostics';
+import { flyTo, smoothZoomTo } from './smoothZoom';
 import { svgToNodes, looksLikeSvg } from '../model/svgImport';
 import { vectorizeImage, type VectorizeOptions } from '../render/vectorize';
 import { makeUrlResolver } from './fileio';
@@ -671,7 +672,7 @@ export function figmaSummary(r: FigmaResult): string {
 
 // ---------- viewport ----------
 
-export function zoomToRect(r: { x: number; y: number; w: number; h: number }, maxZoom = 1, pad = 80) {
+export function zoomToRect(r: { x: number; y: number; w: number; h: number }, maxZoom = 1, pad = 80, instant = false) {
   const c = canvasRect();
   const { leftOpen, selection } = useStore.getState();
   // The panels and the top bar lie over the canvas: fit into what is left (see styles.css for their sizes).
@@ -684,8 +685,8 @@ export function zoomToRect(r: { x: number; y: number; w: number; h: number }, ma
   const zoom = Math.max(0.02, Math.min(maxZoom, availW / Math.max(r.w, 1), availH / Math.max(r.h, 1)));
   const x = left + pad + (availW - r.w * zoom) / 2 - r.x * zoom;
   const y = top + pad + (availH - r.h * zoom) / 2 - r.y * zoom;
-  viewChangeSource('zoomTo');
-  useStore.getState().setView({ x, y, zoom });
+  // Travels there (smoothZoom.ts flyTo; Settings > Movement sets how long, 0 cuts straight there).
+  flyTo({ x, y, zoom }, instant);
 }
 
 /** Bounds from document positions for top-level nodes with fixed sizes (no rendering needed). */
@@ -705,7 +706,7 @@ export function markUserViewChange() {
   viewChangeSource('user');
 }
 
-export function zoomToKeys(keys: string[], maxZoom = 1) {
+export function zoomToKeys(keys: string[], maxZoom = 1, instant = false) {
   // Document positions first; otherwise measure whatever is on the page right now (top-level frames always are,
   // as live DOM, a bitmap or a placeholder), so a zoom-to almost never has to wait for a frame.
   const fromProps = keys.map(k => propsRect(k) ?? (elFor(k) ? worldRectOf(k) : null));
@@ -716,7 +717,7 @@ export function zoomToKeys(keys: string[], maxZoom = 1) {
     const y0 = Math.min(...rects.map(r => r.y));
     const x1 = Math.max(...rects.map(r => r.x + r.w));
     const y1 = Math.max(...rects.map(r => r.y + r.h));
-    zoomToRect({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, maxZoom);
+    zoomToRect({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, maxZoom, 80, instant);
   };
   // Bounds known from the document: apply right away, so a late frame can't override the user's next zoom.
   if (fromProps.every(Boolean)) return apply();
@@ -727,7 +728,7 @@ export function zoomToKeys(keys: string[], maxZoom = 1) {
   });
 }
 
-export function zoomToFit() {
+export function zoomToFit(instant = false) {
   const tree = currentTree();
   if (!tree?.roots.length) {
     viewChangeSource('zoomTo');
@@ -735,7 +736,7 @@ export function zoomToFit() {
   }
   const hidden = canvasHiddenIds(useStore.getState());
   const shown = tree.roots.filter(r => r.props.enabled !== false && !hidden.has(r.key));
-  zoomToKeys((shown.length ? shown : tree.roots).map(r => r.key), 1);
+  zoomToKeys((shown.length ? shown : tree.roots).map(r => r.key), 1, instant);
 }
 
 export function zoomBy(factor: number, cx?: number, cy?: number) {
@@ -751,5 +752,5 @@ export function zoomBy(factor: number, cx?: number, cy?: number) {
 }
 
 export function setZoom(z: number) {
-  zoomBy(z / useStore.getState().view.zoom);
+  smoothZoomTo(z);
 }

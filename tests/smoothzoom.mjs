@@ -93,6 +93,7 @@ await wheel(-100);
 ok('smoothness 0 is instant, the step is the setting, and the plain wheel zooms', close((await view()).zoom, 1.4), (await view()).zoom.toFixed(4));
 const before = await view();
 await wheel(100, { ctrlKey: true });
+await sleep(500);
 const after = await view();
 ok('with "wheel zooms", Ctrl+wheel pans instead', after.zoom === before.zoom && after.y !== before.y, JSON.stringify({ before, after }));
 await page.evaluate(() => localStorage.removeItem('pen.zoomSettings'));
@@ -107,5 +108,68 @@ await sleep(30);
 await setView({ zoom: 0.5, x: 10, y: 10 });
 await sleep(400);
 ok('a view change from elsewhere stops the glide', (await view()).zoom === 0.5, (await view()).zoom);
+// ---- pan, momentum, flights, arrows ----
+const traceView = ms => page.evaluate(ms => new Promise(r => { const out = []; const t0 = performance.now(); const iv = setInterval(() => { const v = window.__penStore.getState().view; out.push({ ...v }); if (performance.now() - t0 > ms) { clearInterval(iv); r(out); } }, 8); }), ms);
+await setView({ zoom: 1, x: 0, y: 0 });
+await wheel(100);
+const scroll = await traceView(500);
+const mid = new Set(scroll.filter(v => v.y < -1 && v.y > -99).map(v => v.y.toFixed(1))).size;
+ok('a wheel notch scroll glides', mid >= 4 && Math.abs(scroll.at(-1).y + 100) < 0.6, `${mid} in between, ends at ${scroll.at(-1).y.toFixed(2)}`);
+await setView({ zoom: 1, x: 0, y: 0 });
+await wheel(7.5);
+ok('a touchpad scroll follows at once', Math.abs((await view()).y + 7.5) < 1e-6, (await view()).y);
+
+// Momentum: a fast space-drag let go while moving keeps going, then stops; a click catches it.
+await setView({ zoom: 1, x: 0, y: 0 });
+await page.mouse.move(400, 450);
+await page.keyboard.down('Space');
+await page.mouse.down();
+for (let i = 1; i <= 8; i++) {
+  await page.mouse.move(400 + i * 40, 450);
+  await sleep(10);
+}
+await page.mouse.up();
+await page.keyboard.up('Space');
+const atRelease = (await view()).x;
+await sleep(150);
+const coasting = (await view()).x;
+await sleep(1500);
+const stopped = (await view()).x;
+await sleep(200);
+ok('a flick-pan coasts on and then stops', coasting > atRelease + 20 && stopped >= coasting && Math.abs((await view()).x - stopped) < 0.01, JSON.stringify({ atRelease, coasting, stopped }));
+await setView({ zoom: 1, x: 0, y: 0 });
+await page.keyboard.down('Space');
+await page.mouse.down();
+for (let i = 1; i <= 8; i++) {
+  await page.mouse.move(400 + i * 40, 450);
+  await sleep(10);
+}
+await page.mouse.up();
+await page.keyboard.up('Space');
+await sleep(60);
+await page.mouse.down({ button: 'middle' });
+await page.mouse.up({ button: 'middle' });
+const caught = (await view()).x;
+await sleep(300);
+ok('a press catches a coasting view', Math.abs((await view()).x - caught) < 0.01, `${caught} -> ${(await view()).x}`);
+
+// Zoom to fit travels: in-between views, ending exactly where an instant fit ends.
+await page.evaluate(async () => { const o = await import('/src/editor/ops.ts'); o.zoomToFit(true); });
+const fitView = await view();
+await setView({ zoom: 3, x: -2000, y: -900 });
+await page.evaluate(async () => { const o = await import('/src/editor/ops.ts'); o.zoomToFit(); });
+const fly = await traceView(700);
+const flyMid = fly.filter(v => Math.abs(v.zoom - 3) > 0.01 && Math.abs(v.zoom / fitView.zoom - 1) > 0.01).length;
+const end = await view();
+ok('zoom to fit travels there instead of cutting', flyMid >= 5 && close(end.zoom, fitView.zoom, 1e-6) && Math.abs(end.x - fitView.x) < 0.01 && Math.abs(end.y - fitView.y) < 0.01, `${flyMid} views on the way`);
+
+// Arrows with nothing selected pan (with a selection they still nudge: features.mjs).
+await page.evaluate(() => window.__penStore.getState().select([]));
+await setView({ zoom: 1, x: 0, y: 0 });
+await page.mouse.click(5, 5).catch(() => {});
+await page.evaluate(() => document.querySelector('[tabindex]')?.focus?.());
+await page.keyboard.press('ArrowRight');
+await sleep(500);
+ok('arrow keys pan the view when nothing is selected', Math.abs((await view()).x + 60) < 0.6, (await view()).x);
 ok('no page errors', errors.length === 0, errors.slice(0, 2).join(' | '));
 await browser.close();

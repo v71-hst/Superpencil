@@ -40,7 +40,8 @@ import { useStore, isDirty, type Tool } from '../editor/store';
 
 import { setPerfMode } from '../editor/perf';
 import { currentTree, useTree } from '../editor/tree';
-import { setZoom, zoomBy, zoomToFit, zoomToKeys, clientToWorld, insertSvg } from '../editor/ops';
+import { smoothZoomBy } from '../editor/smoothZoom';
+import { setZoom, zoomToFit, zoomToKeys, clientToWorld, insertSvg } from '../editor/ops';
 import { openLocalFile, reloadFromDisk, saveDoc, saveDocAs, saveCopyAs, newDocument } from '../editor/fileio';
 import { allIds, displayName, newId } from '../model/doc';
 import { useMenu, layerIconFor, type MenuItem } from './common';
@@ -344,8 +345,8 @@ function ZoomMenu() {
             anchor: (e.currentTarget as HTMLElement).getBoundingClientRect(),
             align: 'right',
             items: [
-              { label: 'Zoom in', kbd: 'Ctrl+=', onClick: () => zoomBy(1.25) },
-              { label: 'Zoom out', kbd: 'Ctrl+-', onClick: () => zoomBy(1 / 1.25) },
+              { label: 'Zoom in', kbd: 'Ctrl+=', onClick: () => smoothZoomBy(1.25) },
+              { label: 'Zoom out', kbd: 'Ctrl+-', onClick: () => smoothZoomBy(1 / 1.25) },
               { label: 'Zoom to fit', kbd: 'Shift+1', onClick: zoomToFit },
               { label: 'Zoom to selection', kbd: 'Shift+2', onClick: () => zoomToKeys(useStore.getState().selection, 8) },
               { sep: true },
