@@ -107,11 +107,11 @@ export function installShortcuts() {
       }
       if (e.key === '=' || e.key === '+') {
         e.preventDefault();
-        return smoothZoomBy(1 + Math.max(0.1, zoomSettings().wheelStep) * (e.shiftKey && (e.ctrlKey || e.metaKey) ? 1 / zoomSettings().fineFactor : 1.6));
+        return zoomSettings().classic ? smoothZoomBy(1.25, undefined, undefined, true) : smoothZoomBy(1 + Math.max(0.1, zoomSettings().wheelStep) * (e.shiftKey && (e.ctrlKey || e.metaKey) ? 1 / zoomSettings().fineFactor : 1.6));
       }
       if (e.key === '-') {
         e.preventDefault();
-        return smoothZoomBy(1 / (1 + Math.max(0.1, zoomSettings().wheelStep) * (e.shiftKey && (e.ctrlKey || e.metaKey) ? 1 / zoomSettings().fineFactor : 1.6)));
+        return zoomSettings().classic ? smoothZoomBy(1 / 1.25, undefined, undefined, true) : smoothZoomBy(1 / (1 + Math.max(0.1, zoomSettings().wheelStep) * (e.shiftKey && (e.ctrlKey || e.metaKey) ? 1 / zoomSettings().fineFactor : 1.6)));
       }
       if (e.key === '0') {
         e.preventDefault();
@@ -172,7 +172,7 @@ export function installShortcuts() {
       case 'ArrowUp':
       case 'ArrowDown': {
         e.preventDefault();
-        if (!s.selection.length) return arrowPan(e.key, e.shiftKey);
+        if (!s.selection.length && !zoomSettings().classic) return arrowPan(e.key, e.shiftKey);
         const d = e.shiftKey ? 10 : 1;
         return nudge(e.key === 'ArrowLeft' ? -d : e.key === 'ArrowRight' ? d : 0, e.key === 'ArrowUp' ? -d : e.key === 'ArrowDown' ? d : 0);
       }

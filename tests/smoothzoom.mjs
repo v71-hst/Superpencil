@@ -171,5 +171,35 @@ await page.evaluate(() => document.querySelector('[tabindex]')?.focus?.());
 await page.keyboard.press('ArrowRight');
 await sleep(500);
 ok('arrow keys pan the view when nothing is selected', Math.abs((await view()).x + 60) < 0.6, (await view()).x);
+// Classic movement (Settings > Movement > Style): everything at once, as before 1.2.0.
+await settings({ classic: true });
+await page.reload({ waitUntil: 'domcontentloaded' });
+await page.waitForFunction(() => window.__penStore?.getState().doc, { timeout: 60000 });
+await sleep(1500);
+await setView({ zoom: 1, x: 0, y: 0 });
+await wheel(-100, { ctrlKey: true });
+ok('classic: a wheel notch zooms at once, about 42%', close((await view()).zoom, Math.exp(0.35)), (await view()).zoom.toFixed(4));
+await setView({ zoom: 1, x: 0, y: 0 });
+await wheel(100);
+ok('classic: a wheel scroll moves at once', Math.abs((await view()).y + 100) < 1e-6, (await view()).y);
+await page.evaluate(async () => { const o = await import('/src/editor/ops.ts'); o.zoomToFit(true); });
+const cFit = await view();
+await setView({ zoom: 3, x: -2000, y: -900 });
+await page.evaluate(async () => { const o = await import('/src/editor/ops.ts'); o.zoomToFit(); });
+ok('classic: zoom to fit cuts straight there', close((await view()).zoom, cFit.zoom, 1e-6), (await view()).zoom);
+await setView({ zoom: 1, x: 0, y: 0 });
+await page.mouse.move(400, 450);
+await page.keyboard.down('Space');
+await page.mouse.down();
+for (let i = 1; i <= 8; i++) {
+  await page.mouse.move(400 + i * 40, 450);
+  await sleep(10);
+}
+await page.mouse.up();
+await page.keyboard.up('Space');
+const cRel = (await view()).x;
+await sleep(300);
+ok('classic: a flick-pan does not coast', Math.abs((await view()).x - cRel) < 0.01 && !(await page.evaluate(() => window.__penCamera.moving())), `${cRel} -> ${(await view()).x}`);
+await page.evaluate(() => localStorage.removeItem('pen.zoomSettings'));
 ok('no page errors', errors.length === 0, errors.slice(0, 2).join(' | '));
 await browser.close();

@@ -480,6 +480,19 @@ function ZoomSettingsSection() {
         <b>Movement</b>
         <button className="rp-btn" style={{ padding: '0 12px' }} onClick={() => setZoomSettings({ ...ZOOM_DEFAULTS })}>Reset</button>
       </div>
+      <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }} title="Smooth: zoom and scrolling glide, flicks coast, jumps travel. Classic: everything happens at once, like before 1.2.0, which draws the canvas less often and suits slower PCs.">
+        Style
+        <Select
+          value={z.classic ? 'classic' : 'smooth'}
+          options={[
+            { value: 'smooth', label: 'Smooth' },
+            { value: 'classic', label: 'Classic (faster)' },
+          ]}
+          onChange={v => setZoomSettings({ classic: v === 'classic' })}
+          style={{ width: 180 }}
+        />
+      </label>
+      {z.classic && <div style={{ color: 'var(--muted)', lineHeight: 1.5 }}>Everything moves at once, as before 1.2.0: no glide, no coasting, the wheel zooms about 40% a notch, and arrow keys only nudge. Fine zoom (Ctrl Shift + wheel) and Z + drag still work.</div>}
       <div style={{ color: 'var(--muted)', fontSize: 11, textTransform: 'uppercase', letterSpacing: 0.4 }}>Zoom</div>
       <Slider label="Smoothness" hint="How softly the view glides to the new zoom. 0 = instant." value={z.smoothness} min={0} max={1} step={0.05} format={v => (v === 0 ? 'Off' : pct(v))} onChange={v => setZoomSettings({ smoothness: v })} />
       <Slider label="Mouse wheel step" hint="How much one notch of the wheel zooms." value={z.wheelStep} min={0.02} max={0.6} step={0.01} format={pct} onChange={v => setZoomSettings({ wheelStep: v })} />

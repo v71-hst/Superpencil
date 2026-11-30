@@ -47,6 +47,11 @@ export type ZoomSettings = {
   // ---- flights ----
   /** Zoom to fit / selection / layer / 100%: travel time in ms (0 = cut straight there). */
   flyMs: number;
+  /**
+   * Classic movement: the way the canvas moved before 1.2.0, for slower PCs. Every input applies at once (no glide,
+   * no coasting, no travelling), the wheel zooms about 40% a notch, and arrows only nudge. Fewest draws per second.
+   */
+  classic: boolean;
 };
 
 export const ZOOM_DEFAULTS: ZoomSettings = {
@@ -64,6 +69,7 @@ export const ZOOM_DEFAULTS: ZoomSettings = {
   momentumGlide: 0.35,
   arrowPan: 60,
   flyMs: 320,
+  classic: false,
 };
 
 const KEY = 'pen.zoomSettings';
@@ -293,7 +299,7 @@ export function smoothZoomBy(factor: number, cx?: number, cy?: number, instant =
 export function smoothZoomTo(zoom: number, cx?: number, cy?: number) {
   const cur = useStore.getState().view;
   zooming = false;
-  smoothZoomBy(zoom / cur.zoom, cx, cy);
+  smoothZoomBy(zoom / cur.zoom, cx, cy, settings.classic);
 }
 
 /** Pan the view by (dx, dy) screen pixels, gliding unless `instant` (or pan smoothness is 0). */
@@ -316,7 +322,7 @@ export function flyTo(to: View, instant = false) {
   if (!raf) freshRect();
   stopCamera();
   const from = { ...useStore.getState().view };
-  if (instant || settings.flyMs <= 0 || same(from, to)) {
+  if (instant || settings.classic || settings.flyMs <= 0 || same(from, to)) {
     put(to, 'zoomTo');
     lastSet = null;
     return;
@@ -331,7 +337,7 @@ export function flyTo(to: View, instant = false) {
 
 /** Let go of a drag-pan moving at (vx, vy) px/ms: coast if momentum is on. */
 export function releasePan(vx: number, vy: number) {
-  if (!settings.momentum) return;
+  if (!settings.momentum || settings.classic) return;
   const speed = Math.hypot(vx, vy);
   // Only a real flick coasts (0.6 px/ms is about a third of the screen in half a second); a careful pan stops dead.
   if (speed < 0.6) return;
@@ -355,6 +361,13 @@ export function isWheelNotch(e: WheelEvent) {
  * become fixed steps that glide; touchpad deltas are applied as they come unless "smooth touchpad" is on.
  */
 export function wheelZoom(e: WheelEvent, cx: number, cy: number) {
+  if (settings.classic) {
+    // As before 1.2.0: one step per event, at once.
+    const fine = e.shiftKey && (e.ctrlKey || e.metaKey) ? settings.fineFactor : 1;
+    const f = Math.exp((-(e.deltaY || (e.shiftKey ? e.deltaX : 0)) * (e.deltaMode === 1 ? 0.05 : 0.0035)) / fine);
+    smoothZoomBy(Math.min(4, Math.max(0.25, f)), cx, cy, true);
+    return;
+  }
   const fine = e.shiftKey && (e.ctrlKey || e.metaKey);
   // Shift turns vertical wheel movement into horizontal on some systems.
   const dy = e.deltaY || (e.shiftKey ? e.deltaX : 0);
@@ -375,7 +388,7 @@ export function wheelPan(e: WheelEvent) {
   const dx = (e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX) * mul;
   const dy = (e.shiftKey && !e.deltaX ? 0 : e.deltaY) * mul;
   if (!dx && !dy) return;
-  smoothPanBy(-dx, -dy, !isWheelNotch(e));
+  smoothPanBy(-dx, -dy, settings.classic || !isWheelNotch(e));
 }
 
 /** Arrow keys with nothing selected. */

@@ -119,7 +119,8 @@ just say "polish this" or "review this screen".
   Flick a Space-drag and the view coasts (a click catches it). Zoom to fit / selection / a layer travels there instead
   of cutting. Arrow keys pan when nothing is selected. Settings → Movement sets all of it: zoom and scroll smoothness,
   step per wheel notch, fine-zoom divider, touchpad, scroll and drag speed, momentum and how far it coasts, arrow pan
-  distance, travel time, where zoom aims, and whether the plain wheel zooms.
+  distance, travel time, where zoom aims, and whether the plain wheel zooms. **Style → Classic (faster)** brings back
+  the old instant movement for slower PCs: it draws the canvas far less often.
 - Select, deep-select (Ctrl+click), move, resize, draw shapes, text, frames, notes and pen paths. Undo and redo go
   through VS Code.
 - **Smart guides**: dragged layers snap to the edges and centres of their neighbours and parent, and to equal
