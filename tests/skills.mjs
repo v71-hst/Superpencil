@@ -7,7 +7,11 @@ import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const server = process.argv[2] ?? path.join(here, '..', 'dist', 'mcp.cjs');
-const NAMES = ['un-ai', 'interface', 'layout', 'typography', 'colors', 'ui', 'writing', 'transitions', 'transitions-dev', 'accessibility', 'polish', 'interface-review'];
+const NAMES = [
+  'un-ai', 'interface', 'layout', 'typography', 'colors', 'ui', 'writing', 'transitions', 'transitions-dev', 'accessibility', 'polish', 'interface-review',
+  'landing', 'mobile', 'app-screens', 'decks', 'roblox-ui', 'data-tables', 'charts', 'board', 'flow-map',
+  'kit', 'tokens', 'responsive', 'vector-art', 'generative', 'import-cleanup', 'to-code',
+];
 
 const p = spawn(process.execPath, [server], { stdio: ['pipe', 'pipe', 'inherit'] });
 let buf = '';
@@ -50,7 +54,7 @@ const tools = (await call('tools/list', {})).result.tools.map(t => t.name);
 ok('tools list_design_skills and get_design_skill exist', tools.includes('list_design_skills') && tools.includes('get_design_skill'));
 
 const index = (await tool('list_design_skills', {})).content[0].text;
-ok('the index names all 12 skills with when to use each', NAMES.every(n => new RegExp(`^- ${n} \\(.+\\): use when \\S`, 'm').test(index)), `${index.length} chars`);
+ok(`the index names all ${NAMES.length} skills with when to use each`, NAMES.every(n => new RegExp(`^- ${n} \\(.+\\): use when \\S`, 'm').test(index)), `${index.length} chars`);
 ok('the index says which skills to load for which task', /Which to load/.test(index) && /Game UI/.test(index));
 
 const sizes = [];
@@ -68,6 +72,9 @@ ok('each skill comes whole: idea, rules, editor specifics, checklist, mistakes',
 
 const several = (await tool('get_design_skill', { names: ['Un AI', 'a11y', 'Better Colours', 'nope'] })).content[0].text;
 ok('several at once, by alias, with unknown names reported', several.startsWith('# Un-AI') && /^# Better accessibility$/m.test(several) && /^# Better colors$/m.test(several) && /Not found: nope/.test(several));
+
+const byAlias = (await tool('get_design_skill', { names: ['roblox', 'components', 'dark-mode', 'slides'] })).content[0].text;
+ok('the new skills answer to their aliases', /^# Better Roblox UI$/m.test(byAlias) && /^# Better component kits$/m.test(byAlias) && /^# Better design tokens$/m.test(byAlias) && /^# Better decks$/m.test(byAlias));
 
 const bad = await tool('get_design_skill', { names: ['nope'] });
 ok('only unknown names is an error that lists the skills', bad.isError === true && /un-ai, interface, layout/.test(bad.content[0].text));

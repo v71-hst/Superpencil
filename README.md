@@ -86,8 +86,9 @@ How working together goes:
 
 ### Design skills
 
-The MCP server carries twelve design skills, written for this editor. A chat loads the ones that fit before it
-designs, restyles or reviews, and runs each skill's checklist before it calls the work finished:
+The MCP server carries 28 design skills, written for this editor. A chat loads the ones that fit before it
+designs, restyles or reviews, and runs each skill's checklist before it calls the work finished. Twelve are about craft
+and apply to every design:
 
 | Skill | What it covers |
 |---|---|
@@ -103,6 +104,27 @@ designs, restyles or reviews, and runs each skill's checklist before it calls th
 | `accessibility` | WCAG 2.2 AA: contrast, target sizes, focus, colour-blind-safe choices |
 | `polish` | The finishing pass, in order |
 | `interface-review` | A structured critique with ranked findings |
+
+Seven are for a kind of work, and seven for a technique:
+
+| Skill | What it covers |
+|---|---|
+| `landing` | Marketing, product, pricing and game store pages |
+| `mobile` | Phone apps and phone-sized game menus |
+| `app-screens` | Web and desktop apps, dashboards, admin tools |
+| `decks` | Slides, pitch decks, talks |
+| `roblox-ui` | Roblox HUDs, shops, inventories, menus, built the way Studio builds them |
+| `data-tables` | Tables, leaderboards, comparison grids |
+| `charts` | Bars, lines, donuts, rings, stat tiles, game stat bars |
+| `board` | Planning, research, comparisons and mood boards on the canvas |
+| `flow-map` | Site maps, user flows, game loops, wiring prototypes |
+| `kit` | Component kits: states, slots, overrides, libraries |
+| `tokens` | Variables and themes: naming, dark mode, scales |
+| `responsive` | Phone, tablet and desktop versions of one design |
+| `vector-art` | Logos, icons, illustrations, AI Pen drawings |
+| `generative` | Script nodes and shaders |
+| `import-cleanup` | Turning Figma, HTML and SVG imports into clean, structured layers |
+| `to-code` | Turning a design into HTML, CSS, React or Tailwind |
 
 You do not have to do anything: the chat is told to use them. To start one yourself, the skills are also in the
 chat's slash menu (in Claude Code: `/mcp__pen-editor__polish`, `/mcp__pen-editor__interface-review`, and so on), or
@@ -223,6 +245,17 @@ just say "polish this" or "review this screen".
 ## What's new
 
 ### 1.3.0
+- **16 new design skills** (28 in all): landing pages, mobile, app screens, decks, Roblox UI, tables, charts, boards,
+  flow maps, component kits, tokens, responsive design, vector art, scripts and shaders, import clean-up, design to
+  code.
+- **Roblox screens**: frames at Roblox Studio's device sizes (Shapes menu → Roblox screen…, or a frame's *Roblox screen*
+  field), with Roblox's 58 px top bar and each phone's notch and home bar shaded on the canvas, landscape or portrait.
+- **Quick switcher** (Ctrl+P): jump to any frame, layer, component or saved view; type `>` for commands.
+- **Saved views**: Ctrl+Alt+1–9 saves where you are, Alt+1–9 travels back. Kept in the design.
+- **Paste in place** (Ctrl+Shift+V), **replace with clipboard**, **copy / paste style** (Ctrl+Alt+C / V), **select
+  matching** (same fill, stroke, font, type, or every instance of a component) and **copy as PNG**, all in the
+  right-click menu.
+- **Auto-scroll**: drag a layer, a selection box or a handle to the edge of the canvas and it scrolls.
 - **Copy between designs**: copy layers in one design and paste them into another open one; their variables, components
   (as plain layers when the other design lacks them) and files come along, and they land in view.
 - **Right-click menu** on the canvas and the layers panel, including **Copy node ID**, copy name, copy as SVG and
