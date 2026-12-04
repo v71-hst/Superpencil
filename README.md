@@ -256,6 +256,8 @@ just say "polish this" or "review this screen".
   matching** (same fill, stroke, font, type, or every instance of a component) and **copy as PNG**, all in the
   right-click menu.
 - **Auto-scroll**: drag a layer, a selection box or a handle to the edge of the canvas and it scrolls.
+- **Smoother vectorize**: traced pictures come out as a few smooth curves with sharp corners only where the shape has
+  them, instead of jagged edges with little notches (on a test icon: 173 pieces down to 26).
 - **Copy between designs**: copy layers in one design and paste them into another open one; their variables, components
   (as plain layers when the other design lacks them) and files come along, and they land in view.
 - **Right-click menu** on the canvas and the layers panel, including **Copy node ID**, copy name, copy as SVG and
