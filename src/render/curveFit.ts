@@ -75,9 +75,14 @@ function smooth(p: Pt[], fixed: Set<number>, passes: number): Pt[] {
   return cur;
 }
 
-/** Indices of corners: local maxima of the turning angle above the threshold, at least `span` apart. */
+/**
+ * Indices of corners: local maxima of the turning angle above the threshold, at least `span` apart. The turn is
+ * measured over `span` and over twice that, taking the larger: a corner in an anti-aliased picture is spread over a
+ * few pixels, and only the longer measure sees all of its turn (gentle curves still turn little over either).
+ */
 function corners(p: Pt[], span: number, angle: number): number[] {
-  const turn = turning(p, span);
+  const short = turning(p, span), long = turning(p, span * 2);
+  const turn = short.map((t, i) => Math.max(t, long[i] * 0.85));
   const n = p.length;
   const found: number[] = [];
   for (let i = 0; i < n; i++) {

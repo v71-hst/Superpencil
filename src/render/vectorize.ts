@@ -12,6 +12,8 @@ export type VectorizeOptions = {
   colors?: number;
   /** 0 = smooth/simple … 1 = detailed. */
   detail?: number;
+  /** Fine-tuning of the curve fitting (tests); the detail level sets sensible values. */
+  fit?: Partial<FitOptions>;
 };
 
 type Segment = { type: 'L' | 'Q'; x1: number; y1: number; x2: number; y2: number; x3?: number; y3?: number };
@@ -64,7 +66,7 @@ export async function vectorizeImage(url: string, opts: VectorizeOptions = {}): 
     blurradius: detail < 0.3 ? 2 : 0,
     colorquantcycles: 3,
   });
-  const fo = fitOptions(detail);
+  const fo = { ...fitOptions(detail), ...(opts.fit ?? {}) };
   const back = 1 / scale;
   const paths: string[] = [];
   td.layers.forEach((layer, li) => {
