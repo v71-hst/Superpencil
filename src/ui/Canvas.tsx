@@ -11,6 +11,7 @@ import { setSceneFrames, useSceneVersion, type SceneFrame } from '../skia/scene'
 import { pickAt, colorFromChain } from '../editor/eyedropper';
 import { useStore, keySource, applyProps } from '../editor/store';
 import { useTree, ancestry, currentTree, type Tree } from '../editor/tree';
+import { openContextMenu } from './ContextMenu';
 import { dragZoomFactor, dragZoomTo, isWheelNotch, releasePan, stopCamera, wheelPan, wheelZoom, zoomSettings } from '../editor/smoothZoom';
 import { canvasRect, clientToWorld, elFor, isAbsolutelyPositioned, markUserViewChange, moveNode, parentLayoutOf, screenRectOf, worldRectOf, zoomBy } from '../editor/ops';
 import { allIds, displayName, locate, newId } from '../model/doc';
@@ -884,7 +885,20 @@ export function Canvas() {
       onLostPointerCapture={e => drag.current && onPointerUp(e)}
       onDragStart={e => e.preventDefault()}
       onPointerLeave={() => useStore.getState().hover && useStore.getState().set({ hover: null })}
-      onContextMenu={e => e.preventDefault()}
+      onContextMenu={e => {
+        e.preventDefault();
+        const t = e.target as HTMLElement;
+        if (t.closest('.island, .menu, .popover, [data-editing]')) return;
+        const s = useStore.getState();
+        if (tree && (tool === 'select' || tool === 'scale')) {
+          // Right-click on a layer that isn't selected selects it first; on empty canvas, keeps the selection.
+          const lk = t.closest<HTMLElement>('[data-label-k]')?.dataset.labelK;
+          const chain = nodeChainAtEvent(e as any, t);
+          const k = lk ?? (chain.length ? pickFromChain(chain, s.selection, tree, e.ctrlKey || e.metaKey) : null);
+          if (k && !s.selection.includes(k)) s.select([k]);
+        }
+        openContextMenu(e.clientX, e.clientY, 'canvas');
+      }}
     >
       <SkiaLayer />
       {failure && (

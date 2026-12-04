@@ -14,6 +14,7 @@ import { builderIndex, currentTree } from './tree';
 import { parseSizing } from '../model/props';
 import { viewChangeSource } from './diagnostics';
 import { flyTo, smoothZoomTo } from './smoothZoom';
+import { buildPayload, prepareForeignPaste, readClipboard, writeClipboard, type CopyPayload } from './crossCopy';
 import { svgToNodes, looksLikeSvg } from '../model/svgImport';
 import { vectorizeImage, type VectorizeOptions } from '../render/vectorize';
 import { makeUrlResolver } from './fileio';
@@ -132,21 +133,28 @@ export async function copySelection(cut = false) {
   if (!nodes.length) return;
   useStore.setState({ clipboard: nodes });
   try {
-    await navigator.clipboard.writeText(JSON.stringify({ penNodes: nodes }));
+    // VS Code's clipboard in the extension (every open design can read it), the system clipboard in a browser.
+    await writeClipboard(JSON.stringify(buildPayload(nodes, useStore.getState().doc!)));
   } catch {
     /* clipboard permission denied: internal clipboard still works */
   }
   if (cut) deleteSelection();
 }
 
-export async function paste() {
-  let nodes = useStore.getState().clipboard;
+/** Paste. `at`: a point in the design (the right-click menu's "Paste here") where the pasted layers' top-left goes. */
+export async function paste(at?: { x: number; y: number }) {
+  let nodes: PenNode[] | null = null;
   let text = '';
+  let sameFile = true;
+  let sourceDir: string | undefined;
+  let readable = true;
   try {
-    text = await navigator.clipboard.readText();
+    ({ text, sameFile, sourceDir } = await readClipboard());
   } catch {
-    /* clipboard not readable */
+    readable = false;
   }
+  // Only when the clipboard can't be read at all: the layers last copied in this tab.
+  if (!readable) nodes = useStore.getState().clipboard;
   // Layers copied in Figma arrive as HTML with Figma's data inside.
   let html = '';
   try {
@@ -194,9 +202,20 @@ export async function paste() {
     }
     return;
   }
+  let note = '';
+  let foreign = false;
   try {
-    const parsed = JSON.parse(text);
-    if (parsed?.penNodes) nodes = parsed.penNodes;
+    const parsed: CopyPayload = JSON.parse(text);
+    if (Array.isArray(parsed?.penNodes)) {
+      nodes = parsed.penNodes;
+      if (!sameFile) {
+        // Copied in another design: bring what the layers depend on (components, variables, files).
+        foreign = true;
+        const r = await prepareForeignPaste(parsed, sourceDir);
+        nodes = r.nodes;
+        note = r.note;
+      }
+    }
   } catch {
     /* not pen data */
   }
@@ -210,17 +229,46 @@ export async function paste() {
     if (n && n.type === 'frame' && !n.instanceOf) parentKey = sel;
     else parentKey = realParentId(sel);
   }
+  if (at) parentKey = null;
+  // Where top-level layers go: at the requested point, or for a paste from another design (whose positions mean
+  // nothing here) in the middle of the view. Same-design pastes keep their positions, as before.
+  let shift: { dx: number; dy: number } | null = null;
+  if (!parentKey && (at || foreign)) {
+    const placed = nodes.filter(n => typeof n.x === 'number' && typeof n.y === 'number');
+    if (placed.length) {
+      const x0 = Math.min(...placed.map(n => n.x as number));
+      const y0 = Math.min(...placed.map(n => n.y as number));
+      const x1 = Math.max(...placed.map(n => (n.x as number) + (typeof n.width === 'number' ? n.width : 0)));
+      const y1 = Math.max(...placed.map(n => (n.y as number) + (typeof n.height === 'number' ? n.height : 0)));
+      let tx: number, ty: number;
+      if (at) {
+        tx = at.x;
+        ty = at.y;
+      } else {
+        const c = canvasRect();
+        const mid = clientToWorld(c.left + c.width / 2, c.top + c.height / 2);
+        tx = mid.x - (x1 - x0) / 2;
+        ty = mid.y - (y1 - y0) / 2;
+      }
+      shift = { dx: Math.round(tx - x0), dy: Math.round(ty - y0) };
+    }
+  }
   const created: string[] = [];
   useStore.getState().edit(d => {
     const ids = allIds(d);
     const list = parentKey ? (locate(d, parentKey)!.node.children ??= []) : d.children;
     for (const n of nodes!) {
       const copy = cloneWithNewIds(n, ids);
+      if (shift && typeof copy.x === 'number' && typeof copy.y === 'number') {
+        copy.x += shift.dx;
+        copy.y += shift.dy;
+      }
       list.push(copy);
       created.push(copy.id);
     }
   });
   useStore.getState().select(created);
+  if (note) useStore.getState().notify(note);
 }
 
 export function groupSelection(asFrame = false) {

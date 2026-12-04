@@ -2,6 +2,7 @@
 // .spen is Superpencil's own extension (the default for new files); .pen is pen.dev's. Both hold the same JSON.
 import * as vscode from 'vscode';
 import { fetchPage } from './fetchPage';
+import { copyAssets } from './copyAssets';
 import * as path from 'node:path';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -364,6 +365,46 @@ class PenEditorProvider implements vscode.CustomTextEditorProvider {
               result = await fetchPage(String(m.url));
             } catch (e) {
               result = { error: e instanceof Error ? e.message : String(e) };
+            }
+            post({ type: 'response', id: m.id, result });
+            break;
+          }
+          case 'clipboardWrite': {
+            // Copied layers: note which design they came from, so another design can tell and fetch their files.
+            let text = String(m.text ?? '');
+            try {
+              const p = JSON.parse(text);
+              if (p && Array.isArray(p.penNodes)) text = JSON.stringify({ ...p, source: document.uri.fsPath });
+            } catch {
+              /* plain text */
+            }
+            await vscode.env.clipboard.writeText(text);
+            post({ type: 'response', id: m.id, result: true });
+            break;
+          }
+          case 'clipboardRead': {
+            const text = await vscode.env.clipboard.readText();
+            let sameFile = true;
+            let sourceDir: string | undefined;
+            try {
+              const p = JSON.parse(text);
+              if (p && Array.isArray(p.penNodes) && typeof p.source === 'string') {
+                sameFile = path.resolve(p.source).toLowerCase() === document.uri.fsPath.toLowerCase();
+                sourceDir = path.dirname(p.source);
+              }
+            } catch {
+              /* plain text */
+            }
+            post({ type: 'response', id: m.id, result: { text, sameFile, sourceDir } });
+            break;
+          }
+          case 'copyAssets': {
+            // Pasting layers from another design: bring the files they point at (see copyAssets.ts).
+            let result: any = { map: {}, copied: 0 };
+            try {
+              result = copyAssets(String(m.sourceDir ?? ''), path.dirname(document.uri.fsPath), (m.paths ?? []) as string[]);
+            } catch {
+              /* nothing copied */
             }
             post({ type: 'response', id: m.id, result });
             break;

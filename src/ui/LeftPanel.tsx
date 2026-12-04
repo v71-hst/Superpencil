@@ -1,5 +1,6 @@
 // Left island: Layers / Sections / Slides / Components / Libraries tabs.
 import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { openContextMenu } from './ContextMenu';
 import { ChevronRight, Component, Eye, EyeOff, FileDown, Layers, LayoutGrid, Library, Monitor, Play, Plus, Search, Diamond, Minus } from 'lucide-react';
 import { useStore, keySource, applyProps } from '../editor/store';
 import { useTree, type Tree } from '../editor/tree';
@@ -240,6 +241,14 @@ const LayerRow = memo(function LayerRow({
       onPointerEnter={() => useStore.getState().set({ hover: n.key })}
       onPointerLeave={() => useStore.getState().hover === n.key && useStore.getState().set({ hover: null })}
       onDoubleClick={() => setRenaming(true)}
+      onContextMenu={e => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (renaming) return;
+        const s = useStore.getState();
+        if (!s.selection.includes(n.key)) s.select([n.key]);
+        openContextMenu(e.clientX, e.clientY, 'layers');
+      }}
     >
       {drop === 'before' && <div className="drop-indicator" style={{ top: -1, left: depth * 12 + 20 }} />}
       {drop === 'after' && <div className="drop-indicator" style={{ bottom: -1, left: depth * 12 + 20 }} />}

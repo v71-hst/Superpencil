@@ -1,0 +1,179 @@
+// The right-click menu, on the canvas and on layer rows. It acts on the selection (a right-click on a layer that is
+// not selected selects it first, as in other design tools). Everything in it also has a shortcut or a panel button;
+// the menu is where you find them, plus the things that had no other way in: copying a layer's id or name, copying
+// it as SVG, and pasting where you clicked.
+import React, { useSyncExternalStore } from 'react';
+import {
+  ArrowDownToLine,
+  ArrowUpToLine,
+  ClipboardPaste,
+  Component,
+  Copy,
+  Eye,
+  EyeOff,
+  Frame,
+  Group,
+  Hash,
+  Pencil,
+  Scissors,
+  CopyPlus,
+  Trash2,
+  Type,
+  Ungroup,
+  Unlink,
+  ZoomIn,
+  FileCode,
+  MousePointerClick,
+} from 'lucide-react';
+import { Menu, type MenuItem } from './common';
+import { applyProps, keySource, useStore } from '../editor/store';
+import { currentTree } from '../editor/tree';
+import {
+  clientToWorld,
+  copySelection,
+  deleteSelection,
+  detachInstance,
+  duplicateSelection,
+  goToComponent,
+  groupSelection,
+  paste,
+  reorder,
+  selectAll,
+  toggleComponent,
+  ungroupSelection,
+  zoomToFit,
+  zoomToKeys,
+} from '../editor/ops';
+import { writeClipboard } from '../editor/crossCopy';
+import { nodeToSvg } from '../export/svg';
+
+type Open = { x: number; y: number; where: 'canvas' | 'layers' } | null;
+let open: Open = null;
+const listeners = new Set<() => void>();
+const set = (v: Open) => {
+  open = v;
+  listeners.forEach(l => l());
+};
+
+/** Opens the menu at a screen point. */
+export function openContextMenu(x: number, y: number, where: 'canvas' | 'layers') {
+  set({ x, y, where });
+}
+
+async function copyText(text: string, what: string) {
+  try {
+    await writeClipboard(text);
+    useStore.getState().notify(`Copied ${what}`);
+  } catch {
+    useStore.getState().notify(`Could not copy ${what}`);
+  }
+}
+
+function items(o: NonNullable<Open>): MenuItem[] {
+  const s = useStore.getState();
+  const tree = currentTree();
+  const sel = s.selection.filter(k => tree?.byKey.has(k));
+  const nodes = sel.map(k => tree!.byKey.get(k)!);
+  const one = nodes.length === 1 ? nodes[0] : null;
+  const real = sel.filter(k => keySource(k).kind === 'real');
+  const world = clientToWorld(o.x, o.y);
+  const pasteHere = o.where === 'canvas' ? [{ label: 'Paste here', icon: <MousePointerClick />, onClick: () => void paste({ x: Math.round(world.x), y: Math.round(world.y) }) }] : [];
+
+  if (!nodes.length) {
+    return [
+      { label: 'Paste', icon: <ClipboardPaste />, kbd: 'Ctrl+V', onClick: () => void paste() },
+      ...pasteHere,
+      { sep: true },
+      { label: 'Select all', kbd: 'Ctrl+A', onClick: selectAll },
+      { label: 'Zoom to fit', icon: <ZoomIn />, kbd: 'Shift+1', onClick: () => zoomToFit() },
+    ];
+  }
+
+  // What the selection's ids are, for scripts, MCP prompts and the Roblox side: real ids, and instance children's
+  // full paths ("instance/child") which apply_operations accepts.
+  const ids = sel.join(', ');
+  const names = nodes.map(n => n.props.name ?? n.type).join(', ');
+  const hidden = nodes.every(n => n.props.enabled === false);
+  const isInstance = !!one?.instanceOf && keySource(one.key).kind === 'real';
+  const isComponent = !!one && one.props.reusable === true;
+  const canGroup = real.length >= 1;
+
+  const out: MenuItem[] = [
+    { label: 'Cut', icon: <Scissors />, kbd: 'Ctrl+X', disabled: !real.length, onClick: () => void copySelection(true) },
+    { label: 'Copy', icon: <Copy />, kbd: 'Ctrl+C', onClick: () => void copySelection() },
+    { label: 'Paste', icon: <ClipboardPaste />, kbd: 'Ctrl+V', onClick: () => void paste() },
+    ...pasteHere,
+    { label: 'Duplicate', icon: <CopyPlus />, kbd: 'Ctrl+D', disabled: !real.length, onClick: duplicateSelection },
+    { label: 'Delete', icon: <Trash2 />, kbd: 'Del', disabled: !real.length, onClick: deleteSelection },
+    { sep: true },
+    { label: nodes.length > 1 ? `Copy ${nodes.length} node IDs` : 'Copy node ID', icon: <Hash />, onClick: () => void copyText(ids, nodes.length > 1 ? 'node IDs' : `node ID ${ids}`) },
+    { label: nodes.length > 1 ? 'Copy names' : 'Copy name', icon: <Type />, onClick: () => void copyText(names, nodes.length > 1 ? 'names' : `"${names}"`) },
+    {
+      label: 'Copy as SVG',
+      icon: <FileCode />,
+      disabled: !one,
+      onClick: async () => {
+        try {
+          const { dataUrl } = await nodeToSvg(one!.key);
+          const comma = dataUrl.indexOf(',');
+          const body = dataUrl.slice(comma + 1);
+          const svg = dataUrl.slice(0, comma).includes(';base64') ? new TextDecoder().decode(Uint8Array.from(atob(body), c => c.charCodeAt(0))) : decodeURIComponent(body);
+          await copyText(svg, 'SVG');
+        } catch (e) {
+          useStore.getState().notify(`Could not make an SVG: ${e instanceof Error ? e.message : e}`);
+        }
+      },
+    },
+    { sep: true },
+    { label: 'Bring to front', icon: <ArrowUpToLine />, kbd: 'Ctrl+Shift+]', disabled: !real.length, onClick: () => reorder('front') },
+    { label: 'Send to back', icon: <ArrowDownToLine />, kbd: 'Ctrl+Shift+[', disabled: !real.length, onClick: () => reorder('back') },
+    { sep: true },
+    { label: 'Group', icon: <Group />, kbd: 'Ctrl+G', disabled: !canGroup, onClick: () => groupSelection() },
+    { label: 'Frame selection', icon: <Frame />, kbd: 'Ctrl+Alt+G', disabled: !canGroup, onClick: () => groupSelection(true) },
+    { label: 'Ungroup', icon: <Ungroup />, kbd: 'Ctrl+Shift+G', disabled: !nodes.some(n => n.type === 'group' || n.type === 'frame'), onClick: ungroupSelection },
+  ];
+  if (one && keySource(one.key).kind === 'real') {
+    out.push({ sep: true });
+    if (isInstance) {
+      out.push({ label: 'Go to main component', icon: <Component />, onClick: () => goToComponent(one.key) });
+      out.push({ label: 'Detach instance', icon: <Unlink />, onClick: () => detachInstance(one.key) });
+    } else {
+      out.push({ label: isComponent ? 'Remove component' : 'Create component', icon: <Component />, kbd: 'Ctrl+Alt+K', onClick: toggleComponent });
+    }
+  }
+  out.push(
+    { sep: true },
+    {
+      label: hidden ? 'Show' : 'Hide',
+      icon: hidden ? <Eye /> : <EyeOff />,
+      kbd: 'Ctrl+Shift+H',
+      disabled: !real.length,
+      onClick: () => s.edit(d => real.forEach(k => applyProps(d, k, { enabled: hidden ? undefined : false }))),
+    },
+    {
+      label: 'Rename',
+      icon: <Pencil />,
+      kbd: 'Ctrl+R',
+      disabled: !one || keySource(one.key).kind !== 'real',
+      onClick: () => {
+        // The layers panel renames in place; open it if it is closed.
+        if (!useStore.getState().leftOpen) useStore.setState({ leftOpen: true });
+        setTimeout(() => document.querySelector<HTMLElement>(`[data-row="${CSS.escape(one!.key)}"]`)?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })), 50);
+      },
+    },
+    { label: 'Zoom to selection', icon: <ZoomIn />, kbd: 'Shift+2', onClick: () => zoomToKeys(sel, 8) },
+  );
+  return out;
+}
+
+export function ContextMenuHost() {
+  const o = useSyncExternalStore(
+    l => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    () => open,
+  );
+  if (!o) return null;
+  return <Menu anchor={new DOMRect(o.x, o.y, 0, 0)} items={items(o)} onClose={() => set(null)} placement="below" />;
+}

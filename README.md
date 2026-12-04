@@ -130,6 +130,11 @@ just say "polish this" or "review this screen".
 - **Measure**: hold Alt and hover another layer to read the distances between it and the selection.
 - **Eyedropper** (I): click a layer to copy its colour, or apply it to the selection (Shift: as stroke).
 - **Find & replace** (Ctrl+F) across text, layer names and variable references.
+- **Copy between designs**: copy layers in one open design and paste them into another. What they depend on comes
+  with them: missing colour variables are added, instances of components the other design doesn't have arrive as
+  plain layers, and pictures, shaders and scripts are copied next to the other design. Pasted layers land in view.
+- **Right-click menu** on the canvas and on layers: cut, copy, paste, *paste here*, duplicate, delete, **copy node
+  ID**, copy name, copy as SVG, arrange, group, frame, component actions, show/hide, rename, zoom to selection.
 - **Mixed selections**: select shapes and text together and edit fill, stroke and typography at once.
 
 **Design system**
@@ -216,6 +221,12 @@ just say "polish this" or "review this screen".
 ---
 
 ## What's new
+
+### 1.3.0
+- **Copy between designs**: copy layers in one design and paste them into another open one; their variables, components
+  (as plain layers when the other design lacks them) and files come along, and they land in view.
+- **Right-click menu** on the canvas and the layers panel, including **Copy node ID**, copy name, copy as SVG and
+  *Paste here*.
 
 ### 1.2.0
 - **Smooth movement you can tune**: each wheel notch glides to a smaller zoom step (15% by default, was about 40% at

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { ContextMenuHost } from './ui/ContextMenu';
 import { useStore } from './editor/store';
 import { installShortcuts } from './editor/keys';
 import { openDroppedFile, isDesignFile, openFromWorkspace, watchFile } from './editor/fileio';
@@ -138,6 +139,7 @@ export function App() {
         <Home />
       )}
       <Modals />
+      <ContextMenuHost />
       <Presenter />
       <Toast />
       <FpsMeter />
