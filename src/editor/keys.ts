@@ -1,6 +1,9 @@
 // Global keyboard shortcuts (mirroring pen.dev / Figma conventions).
 import { useStore, applyProps } from './store';
 import { arrowPan, smoothZoomBy, smoothZoomTo, zoomSettings } from './smoothZoom';
+import { copyStyle, pasteStyle } from './layerTools';
+import { goToView, saveView } from './savedViews';
+import { openQuickSwitcher } from '../ui/QuickSwitcher';
 import { currentTree } from './tree';
 import {
   copySelection,
@@ -48,6 +51,17 @@ export function installShortcuts() {
     if (!s.doc || typing(e) || s.modal || s.presenting !== null) return;
 
     if (mod) {
+      // Ctrl+P: quick switcher (frames, layers, components, views, commands).
+      if (k === 'p' && !e.shiftKey && !e.altKey) {
+        e.preventDefault();
+        e.stopPropagation();
+        return openQuickSwitcher();
+      }
+      // Ctrl+Alt+1..9: save the view in that slot (savedViews.ts).
+      if (e.altKey && /^Digit[1-9]$/.test(e.code)) {
+        e.preventDefault();
+        return saveView(Number(e.code.slice(5)));
+      }
       // In VS Code, undo/redo belong to the text document (VS Code routes Ctrl+Z there).
       if (inVsCode && (k === 'z' || k === 'y')) {
         flushEdits();
@@ -61,11 +75,16 @@ export function installShortcuts() {
         e.preventDefault();
         return s.redo();
       }
-      if (k === 'c') return void copySelection();
+      if (k === 'c' && !e.altKey) return void copySelection();
       if (k === 'x') return void copySelection(true);
       if (k === 'v') {
         e.preventDefault();
-        return void paste();
+        if (e.altKey) return void pasteStyle();
+        return void paste(undefined, e.shiftKey ? 'inPlace' : 'normal');
+      }
+      if (k === 'c' && e.altKey) {
+        e.preventDefault();
+        return void copyStyle();
       }
       if (k === 'd') {
         e.preventDefault();
@@ -133,6 +152,10 @@ export function installShortcuts() {
       return;
     }
 
+    if (e.altKey && !e.shiftKey && /^Digit[1-9]$/.test(e.code)) {
+      e.preventDefault();
+      return goToView(Number(e.code.slice(5)));
+    }
     if (e.shiftKey && e.code === 'KeyP') return s.set({ tool: 'aipen' });
     if (e.shiftKey && (e.code === 'Digit1' || e.key === '!')) return zoomToFit();
     if (e.shiftKey && (e.code === 'Digit2' || e.key === '@')) return zoomToKeys(s.selection, 8);

@@ -132,17 +132,31 @@ export async function copySelection(cut = false) {
   const nodes = selectionAsNodes();
   if (!nodes.length) return;
   useStore.setState({ clipboard: nodes });
+  // Where each copied layer was: its parent and its place in the design, for paste in place.
+  const places = useStore
+    .getState()
+    .selection.filter(k => currentTree()?.byKey.has(k))
+    .map(k => {
+      const r = worldRectOf(k);
+      return { parent: keySource(k).kind === 'real' ? realParentId(k) : null, x: r ? Math.round(r.x) : 0, y: r ? Math.round(r.y) : 0 };
+    });
   try {
     // VS Code's clipboard in the extension (every open design can read it), the system clipboard in a browser.
-    await writeClipboard(JSON.stringify(buildPayload(nodes, useStore.getState().doc!)));
+    await writeClipboard(JSON.stringify({ ...buildPayload(nodes, useStore.getState().doc!), places }));
   } catch {
     /* clipboard permission denied: internal clipboard still works */
   }
   if (cut) deleteSelection();
 }
 
-/** Paste. `at`: a point in the design (the right-click menu's "Paste here") where the pasted layers' top-left goes. */
-export async function paste(at?: { x: number; y: number }) {
+export type PasteMode = 'normal' | 'inPlace' | 'replace';
+
+/**
+ * Paste. `at`: a point in the design (the right-click menu's "Paste here") where the pasted layers' top-left goes.
+ * mode 'inPlace' (Ctrl+Shift+V): exactly where the layers were when copied, in the same parent when it exists here.
+ * mode 'replace': each selected layer is swapped for a copy of the clipboard, in its place.
+ */
+export async function paste(at?: { x: number; y: number }, mode: PasteMode = 'normal') {
   let nodes: PenNode[] | null = null;
   let text = '';
   let sameFile = true;
@@ -204,10 +218,12 @@ export async function paste(at?: { x: number; y: number }) {
   }
   let note = '';
   let foreign = false;
+  let places: { parent: string | null; x: number; y: number }[] | null = null;
   try {
-    const parsed: CopyPayload = JSON.parse(text);
+    const parsed: CopyPayload & { places?: { parent: string | null; x: number; y: number }[] } = JSON.parse(text);
     if (Array.isArray(parsed?.penNodes)) {
       nodes = parsed.penNodes;
+      if (Array.isArray(parsed.places) && parsed.places.length === nodes.length) places = parsed.places;
       if (!sameFile) {
         // Copied in another design: bring what the layers depend on (components, variables, files).
         foreign = true;
@@ -220,6 +236,8 @@ export async function paste(at?: { x: number; y: number }) {
     /* not pen data */
   }
   if (!nodes?.length) return;
+  if (mode === 'replace') return replaceSelectionWith(nodes, note);
+  if (mode === 'inPlace') return pasteInPlace(nodes, places, foreign, note);
   const { selection } = useStore.getState();
   const tree = currentTree();
   let parentKey: string | null = null;
@@ -269,6 +287,62 @@ export async function paste(at?: { x: number; y: number }) {
   });
   useStore.getState().select(created);
   if (note) useStore.getState().notify(note);
+}
+
+/** Ctrl+Shift+V: where the layers were when copied (same parent if it is in this design, else the same place on the canvas). */
+function pasteInPlace(nodes: PenNode[], places: { parent: string | null; x: number; y: number }[] | null, foreign: boolean, note: string) {
+  const created: string[] = [];
+  useStore.getState().edit(d => {
+    const ids = allIds(d);
+    nodes.forEach((n, i) => {
+      const copy = cloneWithNewIds(n, ids);
+      const p = places?.[i];
+      const parent = p?.parent && !foreign ? locate(d, p.parent) : null;
+      if (parent && parent.node.type !== 'ref') {
+        (parent.node.children ??= []).push(copy);
+      } else {
+        // Top level, at the position it had on the canvas.
+        if (p) {
+          copy.x = p.x;
+          copy.y = p.y;
+        }
+        d.children.push(copy);
+      }
+      created.push(copy.id);
+    });
+  });
+  useStore.getState().select(created);
+  if (note) useStore.getState().notify(note);
+}
+
+/** Right-click "Replace with clipboard": each selected layer is swapped for the copied layers, in its place. */
+function replaceSelectionWith(nodes: PenNode[], note: string) {
+  const targets = useStore.getState().selection.filter(k => keySource(k).kind === 'real');
+  if (!targets.length) return useStore.getState().notify('Select the layers to replace first');
+  const created: string[] = [];
+  useStore.getState().edit(d => {
+    const ids = allIds(d);
+    for (const key of targets) {
+      const loc = locate(d, key);
+      if (!loc) continue;
+      const old = loc.node;
+      const copies = nodes.map(n => cloneWithNewIds(n, ids));
+      // The first copied layer takes the replaced layer's position; the others keep their offsets from it.
+      const first = copies[0];
+      const ox = typeof first.x === 'number' ? first.x : 0, oy = typeof first.y === 'number' ? first.y : 0;
+      for (const c of copies) {
+        if (typeof old.x === 'number' && typeof c.x === 'number') c.x = old.x + (c.x - ox);
+        else if (typeof old.x === 'number') c.x = old.x;
+        if (typeof old.y === 'number' && typeof c.y === 'number') c.y = old.y + (c.y - oy);
+        else if (typeof old.y === 'number') c.y = old.y;
+        if (old.layoutPosition) c.layoutPosition = old.layoutPosition;
+      }
+      loc.siblings.splice(loc.index, 1, ...copies);
+      created.push(...copies.map(c => c.id));
+    }
+  });
+  useStore.getState().select(created);
+  useStore.getState().notify(`Replaced ${targets.length} layer${targets.length > 1 ? 's' : ''}${note ? '. ' + note : ''}`);
 }
 
 export function groupSelection(asFrame = false) {

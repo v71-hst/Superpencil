@@ -1,5 +1,6 @@
 // Modal dialogs: keyboard shortcuts, variables & themes, settings, about.
 import React, { useEffect, useState } from 'react';
+import { setRobloxSettings, useRobloxSettings } from '../editor/robloxScreens';
 import { Plus, Trash2, X } from 'lucide-react';
 import { useStore } from '../editor/store';
 import { defaultTheme, resolveVariable, isVarRef } from '../model/resolve';
@@ -221,6 +222,9 @@ const SHORTCUTS: [string, [string, string][]][] = [
       ['Hide / show', 'Ctrl Shift H'],
       ['Bring forward / send backward', 'Ctrl ] / ['],
       ['Bring to front / send to back', 'Ctrl Shift ] / ['],
+      ['Paste in place', 'Ctrl Shift V'],
+      ['Copy / paste style', 'Ctrl Alt C / V'],
+      ['More actions', 'Right-click a layer'],
       ['Nudge', 'Arrows (Shift ×10)'],
       ['Select parent / children', 'Esc / Enter'],
       ['Deep select', 'Ctrl click'],
@@ -235,6 +239,8 @@ const SHORTCUTS: [string, [string, string][]][] = [
       ['Pan the view (nothing selected)', 'Arrows (Shift ×4)'],
       ['Throw the view', 'Space-drag and let go while moving'],
       ['Zoom to fit', 'Shift 1'],
+      ['Save the view / go back to it', 'Ctrl Alt 1–9 / Alt 1–9'],
+      ['Go to anything (frames, layers, commands)', 'Ctrl P'],
       ['Zoom to selection', 'Shift 2'],
       ['Zoom to 100%', 'Shift 0'],
       ['Toggle sidebar', 'Ctrl \\'],
@@ -457,6 +463,18 @@ function Settings() {
       </label>
       <CheckRow checked={useStore.getState().leftOpen} label="Show layers sidebar" onChange={v => useStore.setState({ leftOpen: v })} />
       <ZoomSettingsSection />
+      <RobloxSettingsSection />
+    </div>
+  );
+}
+
+function RobloxSettingsSection() {
+  const rs = useRobloxSettings();
+  return (
+    <div style={{ display: 'grid', gap: 12, borderTop: '1px solid var(--sep)', paddingTop: 14 }}>
+      <b>Roblox screens</b>
+      <CheckRow checked={rs.overlay} label="Shade what Roblox's UI and the device cover on device frames" onChange={v => setRobloxSettings({ overlay: v })} />
+      <Slider label="Roblox top bar height" hint="58 px since Roblox's 2024 top bar (it was 36). Change it if Roblox changes it again." value={rs.topBar} min={0} max={100} step={1} format={v => `${v} px`} onChange={v => setRobloxSettings({ topBar: v })} />
     </div>
   );
 }

@@ -24,6 +24,7 @@ import {
   ZoomIn,
   FileCode,
   MousePointerClick,
+  Image as ImageIcon,
 } from 'lucide-react';
 import { Menu, type MenuItem } from './common';
 import { applyProps, keySource, useStore } from '../editor/store';
@@ -45,6 +46,7 @@ import {
   zoomToKeys,
 } from '../editor/ops';
 import { writeClipboard } from '../editor/crossCopy';
+import { copyAsPng, copyStyle, MATCH_LABEL, matchKinds, pasteStyle, selectMatching } from '../editor/layerTools';
 import { nodeToSvg } from '../export/svg';
 
 type Open = { x: number; y: number; where: 'canvas' | 'layers' } | null;
@@ -77,12 +79,13 @@ function items(o: NonNullable<Open>): MenuItem[] {
   const one = nodes.length === 1 ? nodes[0] : null;
   const real = sel.filter(k => keySource(k).kind === 'real');
   const world = clientToWorld(o.x, o.y);
-  const pasteHere = o.where === 'canvas' ? [{ label: 'Paste here', icon: <MousePointerClick />, onClick: () => void paste({ x: Math.round(world.x), y: Math.round(world.y) }) }] : [];
+  const pasteHere: MenuItem[] = o.where === 'canvas' ? [{ label: 'Paste here', icon: <MousePointerClick />, onClick: () => void paste({ x: Math.round(world.x), y: Math.round(world.y) }) }] : [];
 
   if (!nodes.length) {
     return [
       { label: 'Paste', icon: <ClipboardPaste />, kbd: 'Ctrl+V', onClick: () => void paste() },
       ...pasteHere,
+      { label: 'Paste in place', kbd: 'Ctrl+Shift+V', onClick: () => void paste(undefined, 'inPlace') },
       { sep: true },
       { label: 'Select all', kbd: 'Ctrl+A', onClick: selectAll },
       { label: 'Zoom to fit', icon: <ZoomIn />, kbd: 'Shift+1', onClick: () => zoomToFit() },
@@ -103,6 +106,8 @@ function items(o: NonNullable<Open>): MenuItem[] {
     { label: 'Copy', icon: <Copy />, kbd: 'Ctrl+C', onClick: () => void copySelection() },
     { label: 'Paste', icon: <ClipboardPaste />, kbd: 'Ctrl+V', onClick: () => void paste() },
     ...pasteHere,
+    { label: 'Paste in place', kbd: 'Ctrl+Shift+V', onClick: () => void paste(undefined, 'inPlace') },
+    { label: 'Replace with clipboard', disabled: !real.length, onClick: () => void paste(undefined, 'replace') },
     { label: 'Duplicate', icon: <CopyPlus />, kbd: 'Ctrl+D', disabled: !real.length, onClick: duplicateSelection },
     { label: 'Delete', icon: <Trash2 />, kbd: 'Del', disabled: !real.length, onClick: deleteSelection },
     { sep: true },
@@ -124,6 +129,12 @@ function items(o: NonNullable<Open>): MenuItem[] {
         }
       },
     },
+    { label: 'Copy as PNG', icon: <ImageIcon />, disabled: !one, onClick: () => void copyAsPng() },
+    { sep: true },
+    { label: 'Copy style', kbd: 'Ctrl+Alt+C', disabled: !one, onClick: () => void copyStyle() },
+    { label: 'Paste style', kbd: 'Ctrl+Alt+V', onClick: () => void pasteStyle() },
+    { sep: true },
+    ...(one ? matchKinds(one).map(k => ({ label: `Select: ${MATCH_LABEL[k].toLowerCase()}`, icon: k === 'instances' ? <Component /> : undefined, onClick: () => selectMatching(k) })) : []),
     { sep: true },
     { label: 'Bring to front', icon: <ArrowUpToLine />, kbd: 'Ctrl+Shift+]', disabled: !real.length, onClick: () => reorder('front') },
     { label: 'Send to back', icon: <ArrowDownToLine />, kbd: 'Ctrl+Shift+[', disabled: !real.length, onClick: () => reorder('back') },

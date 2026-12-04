@@ -1,6 +1,7 @@
 // Editor chrome: the top bar (sidebar toggle, file name, tools, AI lock, zoom menu, Present), the Sections viewer
 // bar, the layer search of the left panel, and toasts.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ROBLOX_DEVICES, createRobloxScreen, robloxSettings, setRobloxSettings } from '../editor/robloxScreens';
 import {
   ChevronDown,
   ChevronLeft,
@@ -35,12 +36,15 @@ import {
   Type,
   Pipette,
   FileInput,
+  Smartphone,
 } from 'lucide-react';
 import { useStore, isDirty, type Tool } from '../editor/store';
 
 import { setPerfMode } from '../editor/perf';
 import { currentTree, useTree } from '../editor/tree';
 import { smoothZoomBy } from '../editor/smoothZoom';
+import { goToView, savedViews, saveView } from '../editor/savedViews';
+import { openQuickSwitcher } from './QuickSwitcher';
 import { setZoom, zoomToFit, zoomToKeys, clientToWorld, insertSvg } from '../editor/ops';
 import { openLocalFile, reloadFromDisk, saveDoc, saveDocAs, saveCopyAs, newDocument } from '../editor/fileio';
 import { allIds, displayName, newId } from '../model/doc';
@@ -122,6 +126,7 @@ function Tools() {
     { label: 'Components', icon: <Component />, onClick: () => useStore.setState({ leftOpen: true, leftTab: 'components' }) },
     { label: 'Variables & themes', icon: <Palette />, onClick: () => useStore.setState({ modal: 'variables' }) },
     { sep: true },
+    { label: 'Go to anything…', icon: <Search />, kbd: 'Ctrl+P', onClick: openQuickSwitcher },
     { label: 'Find & replace', icon: <Search />, kbd: 'Ctrl+F', onClick: () => useStore.setState({ modal: 'find' }) },
     { label: 'Design lint', icon: <ShieldCheck />, onClick: () => useStore.setState({ modal: 'lint' }) },
     { label: 'Review AI edits before they apply', icon: <ListChecks />, kbd: reviewMode ? 'On' : 'Off', onClick: () => setReviewMode(!reviewMode) },
@@ -160,6 +165,24 @@ function Tools() {
             checked: shapeTool === s.tool,
             onClick: () => useStore.setState({ shapeTool: s.tool, tool: s.tool }),
           })),
+          {
+            label: 'Roblox screen…',
+            icon: <Smartphone />,
+            onClick: () => {
+              // A second menu, at the same place: the device sizes, grouped.
+              const btn = document.querySelector<HTMLElement>('.tool-caret');
+              const anchor = btn?.getBoundingClientRect() ?? new DOMRect(200, 40, 0, 0);
+              setTimeout(() =>
+                menu.open({
+                  anchor,
+                  items: (['Phone', 'Tablet', 'Computer', 'Console'] as const).flatMap((g, gi) => [
+                    ...(gi ? [{ sep: true as const }] : []),
+                    ...ROBLOX_DEVICES.filter(d => d.group === g).map(d => ({ label: d.name, kbd: `${d.w}×${d.h}`, onClick: () => createRobloxScreen(d.id) })),
+                  ]),
+                }),
+              );
+            },
+          },
           { label: 'Script', icon: <Code />, onClick: () => insertScript() },
           { label: 'Import Image or SVG...', icon: <ImagePlus />, onClick: () => importImage() },
           { label: 'Import web page or HTML...', icon: <Code />, onClick: () => useStore.setState({ modal: 'importHtml' }) },
@@ -354,6 +377,20 @@ function ZoomMenu() {
               { label: '100%', kbd: 'Shift+0', onClick: () => setZoom(1) },
               { label: '200%', onClick: () => setZoom(2) },
               { sep: true },
+              // Saved views (Ctrl+Alt+1..9 saves, Alt+1..9 goes there).
+              ...Object.entries(savedViews())
+                .sort(([a], [b]) => Number(a) - Number(b))
+                .map(([slot, v]) => ({ label: `View ${slot}${v.name ? ': ' + v.name : ''}`, kbd: `Alt+${slot}`, onClick: () => goToView(Number(slot)) })),
+              {
+                label: 'Save this view…',
+                kbd: 'Ctrl+Alt+1–9',
+                onClick: () => {
+                  const used = savedViews();
+                  const slot = [1, 2, 3, 4, 5, 6, 7, 8, 9].find(n => !used[n]) ?? 9;
+                  saveView(slot);
+                },
+              },
+              { sep: true },
               {
                 label: 'Performance mode',
                 icon: <Zap />,
@@ -363,6 +400,7 @@ function ZoomMenu() {
                   useStore.getState().notify(perfMode ? 'Performance mode off' : 'Performance mode on: uses less memory, pictures are less sharp');
                 },
               },
+              { label: 'Roblox safe areas', icon: <Smartphone />, kbd: robloxSettings().overlay ? 'On' : 'Off', onClick: () => setRobloxSettings({ overlay: !robloxSettings().overlay }) },
               { label: 'Sections viewer (one section at a time)', icon: <LayoutGrid />, kbd: viewer === 'sections' ? 'On' : 'Off', onClick: () => setViewer(viewer === 'sections' ? 'classic' : 'sections') },
             ],
           })

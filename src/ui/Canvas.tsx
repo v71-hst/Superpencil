@@ -494,7 +494,55 @@ export function Canvas() {
     canvasRef.current!.setPointerCapture(e.pointerId);
   };
 
+  // ---- auto-scroll at the edges ----
+  // Dragging a layer, a selection box, a resize handle or a new shape near the edge of the canvas scrolls it, faster
+  // the closer to the edge. Each step pans the view and moves the drag's starting point with the design, then replays
+  // the last pointer move, so whatever is being dragged keeps up with the scroll.
+  const lastMove = useRef<React.PointerEvent | null>(null);
+  const moveRef = useRef<(e: React.PointerEvent) => void>(() => {});
+  const edgeRaf = useRef(0);
+  const replaying = useRef(false);
+  const edgeT = useRef(0);
+  const edgeStep = () => {
+    edgeRaf.current = 0;
+    const d = drag.current, e = lastMove.current;
+    if (!d || !e || !(d.kind === 'move' || d.kind === 'marquee' || d.kind === 'resize' || d.kind === 'draw')) return;
+    if (d.kind === 'move' && !d.moved) return;
+    const c = canvasRect();
+    // Speed in screen px per second (1500 at the very edge), so it scrolls the same on a 60 Hz and a 175 Hz screen.
+    const now = performance.now();
+    const dt = Math.min(50, Math.max(1, now - (edgeT.current || now - 16)));
+    edgeT.current = now;
+    const EDGE = 48, MAX = 1.5 * dt;
+    const push = (dist: number) => (dist < EDGE ? MAX * Math.pow(1 - Math.max(0, dist) / EDGE, 2) : 0);
+    // The panels lie over the canvas: their inner edges count as the edges.
+    const s = useStore.getState();
+    const left = c.left + (s.leftOpen ? 248 : 0), right = c.right - (s.rightOpen && s.selection.length ? 248 : 0), top = c.top + 40;
+    const vx = push(e.clientX - left) - push(right - e.clientX);
+    const vy = push(e.clientY - top) - push(c.bottom - e.clientY);
+    if (!vx && !vy) {
+      edgeT.current = 0;
+      return;
+    }
+    markUserViewChange();
+    s.setView({ x: s.view.x + vx, y: s.view.y + vy });
+    d.sx += vx;
+    d.sy += vy;
+    // Replay the last move without it scheduling another step (that doubled the loop every frame).
+    replaying.current = true;
+    try {
+      moveRef.current(e);
+    } finally {
+      replaying.current = false;
+    }
+    edgeRaf.current = requestAnimationFrame(edgeStep);
+  };
+
   const onPointerMove = (e: React.PointerEvent) => {
+    if (!replaying.current) {
+      lastMove.current = e;
+      if (drag.current && !edgeRaf.current) edgeRaf.current = requestAnimationFrame(edgeStep);
+    }
     // A release outside the webview (or a lost pointer capture) can swallow pointerup. If no button is down any
     // more, finish the gesture instead of letting a stale drag yank the view or the selection around.
     if (drag.current && e.buttons === 0 && e.pointerType === 'mouse') {
@@ -693,9 +741,13 @@ export function Canvas() {
     }
   };
 
+  moveRef.current = onPointerMove;
+
   const onPointerUp = (e: React.PointerEvent) => {
     const d = drag.current;
     drag.current = null;
+    if (edgeRaf.current) cancelAnimationFrame(edgeRaf.current);
+    edgeRaf.current = 0;
     if (d?.kind === 'pan') {
       // Let go while moving: the view coasts on (momentum). Speed from the last ~80 ms of the drag; a pause before
       // letting go means no coasting.

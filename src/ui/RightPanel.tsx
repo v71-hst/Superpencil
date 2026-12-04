@@ -1,5 +1,7 @@
 // Right island: the design/properties panel for the current selection.
 import { nodeToHtml, nodeToHtmlDocument } from '../export/html';
+import { ROBLOX_DEVICES, deviceById, setFrameDevice } from '../editor/robloxScreens';
+import { currentTree as currentTreeForPanel } from '../editor/tree';
 import { nodeToSvg } from '../export/svg';
 import { renderNodeImage } from '../skia/offscreen';
 import React, { useState } from 'react';
@@ -162,6 +164,7 @@ export function RightPanel() {
         {isFrame || n.type !== 'group' ? <LayoutSection {...ctx} /> : null}
         <AppearanceSection {...ctx} />
         {!multi && <SlotSection {...ctx} />}
+        {!multi && <RobloxScreenSection n={n} p={p} />}
         {n.type === 'script' && (
           <Section title="Script">
             <ScriptControls props={p} theme={n.theme} set={set} />
@@ -520,6 +523,30 @@ function LayoutSection({ n, p, r, set }: Ctx) {
  * its own content. On a frame of a component: mark it as a slot and name the components suggested for it. On the
  * slot inside an instance: put components in (they become that instance's children of the slot), or clear it.
  */
+/** Top-level frames: size it like a Roblox screen (and show what Roblox's UI covers on it). */
+function RobloxScreenSection({ n, p }: { n: RNode; p: any }) {
+  const tree = useStore.getState().doc ? currentTreeForPanel() : null;
+  if (n.type !== 'frame' || tree?.parent.get(n.key) || keySource(n.key).kind !== 'real') return null;
+  const dev = deviceById(p.robloxDevice);
+  const portrait = !!p.robloxPortrait;
+  return (
+    <Section title="Roblox screen">
+      <div className="row2">
+        <Select
+          value={(dev?.id ?? 'none') as string}
+          options={[{ value: 'none', label: 'Not a device' }, ...ROBLOX_DEVICES.map(d => ({ value: d.id, label: `${d.name} · ${portrait ? `${d.h}×${d.w}` : `${d.w}×${d.h}`}` }))]}
+          onChange={v => setFrameDevice(n.key, v === 'none' ? null : v, portrait)}
+          style={{ width: '100%' }}
+        />
+        <button className="rp-btn" disabled={!dev} title="Turn between landscape and portrait" onClick={() => dev && setFrameDevice(n.key, dev.id, !portrait)}>
+          {portrait ? 'Portrait' : 'Landscape'}
+        </button>
+      </div>
+      {dev && <div className="hint">Shaded on the canvas: what Roblox's top bar{dev.left || dev.bottom ? ' and the device' : ''} cover. Keep buttons and text out of it (a ScreenGui does that by default).</div>}
+    </Section>
+  );
+}
+
 function SlotSection({ n, r, set }: Ctx) {
   const doc = useStore(s => s.doc);
   const menu = useMenu();

@@ -264,6 +264,24 @@ function themeKind(): 'dark' | 'light' {
   return k === vscode.ColorThemeKind.Light || k === vscode.ColorThemeKind.HighContrastLight ? 'light' : 'dark';
 }
 
+/** Copy / paste style, shared by every design open in this window. */
+let styleClip: any = null;
+
+/** A PNG onto the system clipboard as a picture (Windows, macOS, Linux with xclip or wl-copy). */
+async function copyImageToClipboard(png: Buffer) {
+  const file = path.join(os.tmpdir(), `superpencil-copy-${process.pid}.png`);
+  fs.writeFileSync(file, png);
+  const q = (s: string) => s.replace(/'/g, "''");
+  const cmd =
+    process.platform === 'win32'
+      ? `powershell -NoProfile -STA -Command "Add-Type -AssemblyName System.Windows.Forms; Add-Type -AssemblyName System.Drawing; $i=[System.Drawing.Image]::FromFile('${q(file)}'); [System.Windows.Forms.Clipboard]::SetImage($i); $i.Dispose()"`
+      : process.platform === 'darwin'
+        ? `osascript -e 'set the clipboard to (read (POSIX file "${file}") as «class PNGf»)'`
+        : `(command -v wl-copy >/dev/null && wl-copy --type image/png < "${file}") || xclip -selection clipboard -t image/png -i "${file}"`;
+  const r = await run(cmd);
+  if (!r.ok) throw new Error(process.platform === 'linux' ? 'install xclip or wl-clipboard to copy pictures' : 'the system clipboard refused the picture');
+}
+
 function dataUrlToBuffer(dataUrl: string): Buffer {
   const comma = dataUrl.indexOf(',');
   const meta = dataUrl.slice(0, comma);
@@ -363,6 +381,23 @@ class PenEditorProvider implements vscode.CustomTextEditorProvider {
             let result: any;
             try {
               result = await fetchPage(String(m.url));
+            } catch (e) {
+              result = { error: e instanceof Error ? e.message : String(e) };
+            }
+            post({ type: 'response', id: m.id, result });
+            break;
+          }
+          case 'styleClipboard': {
+            // Copy / paste style (Ctrl+Alt+C / V): kept here so every open design shares it.
+            if (m.style) styleClip = m.style;
+            post({ type: 'response', id: m.id, result: m.style ? true : styleClip });
+            break;
+          }
+          case 'clipboardImage': {
+            // Copy as PNG: a VS Code page may not put pictures on the clipboard, so the extension does.
+            let result: any = true;
+            try {
+              await copyImageToClipboard(dataUrlToBuffer(String(m.dataUrl)));
             } catch (e) {
               result = { error: e instanceof Error ? e.message : String(e) };
             }

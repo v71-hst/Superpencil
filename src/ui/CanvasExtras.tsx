@@ -1,6 +1,7 @@
 // Canvas overlays beyond selection: smart guides, auto-layout gap handles, distances to the hovered layer (Alt),
 // prototype links, comment pins, and the banners for component-state editing and pending AI changes (review mode).
 import React, { useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { coveredAreas, deviceById, useRobloxSettings } from '../editor/robloxScreens';
 import { Check, Trash2, Undo2 } from 'lucide-react';
 import { useStore } from '../editor/store';
 import type { Tree } from '../editor/tree';
@@ -34,6 +35,7 @@ export function CanvasExtras({ tree, draft, onGapStart, dragging }: { tree: Tree
         {draft?.scaleLabel && <ScaleLabel {...draft.scaleLabel} />}
         {!dragging && <Measurements />}
         <SlotMarks tree={tree} />
+        <RobloxSafeAreas tree={tree} />
         {!dragging && <GapHandles tree={tree} onGapStart={onGapStart} />}
         <PrototypeArrows tree={tree} />
         <CommentPins tree={tree} />
@@ -92,6 +94,29 @@ function ScaleLabel({ value, x, y }: { value: number; x: number; y: number }) {
  * Empty component slots get a hatched mark on the canvas (editor chrome: it is not part of the design, so it never
  * shows in exports or screenshots). Only slots of frames in view are measured.
  */
+/** Shading over device frames (robloxScreens.ts): Roblox's top bar, notches and the home bar. Canvas chrome only. */
+function RobloxSafeAreas({ tree }: { tree: Tree }) {
+  const view = useStore(s => s.view);
+  const rs = useRobloxSettings();
+  if (!rs.overlay || view.zoom < 0.05) return null;
+  const out: React.ReactNode[] = [];
+  for (const n of tree.roots) {
+    const dev = deviceById(n.props.robloxDevice);
+    if (!dev || n.props.enabled === false) continue;
+    const r = propsRect(n.key);
+    if (!r) continue;
+    for (const [i, a] of coveredAreas(dev, r.w, r.h, !!n.props.robloxPortrait).entries()) {
+      const w = a.w * view.zoom, h = a.h * view.zoom;
+      out.push(
+        <div key={n.key + i} className="roblox-cover" style={{ left: view.x + (r.x + a.x) * view.zoom, top: view.y + (r.y + a.y) * view.zoom, width: w, height: h }}>
+          {w > 70 && h > 14 && <span>{a.label}</span>}
+        </div>,
+      );
+    }
+  }
+  return <>{out}</>;
+}
+
 function SlotMarks({ tree }: { tree: Tree }) {
   const view = useStore(s => s.view);
   const doc = useStore(s => s.doc);
