@@ -294,8 +294,9 @@ export function SkiaLayer() {
         noteViewChange();
         // Synchronously, so the canvas moves in the same frame as the boxes and overlays above it; but at most twice per
         // screen refresh: a fast wheel or trackpad sends several view changes per refresh, and each was a whole draw.
-        // Further changes in the same refresh are drawn once, on the next frame.
-        if (viewDraws < 2) {
+        // Further changes in the same refresh are drawn once, on the next frame. Performance mode allows one: on a slow
+        // PC a second whole draw in the same refresh costs more than the smoothness it adds.
+        if (viewDraws < (useStore.getState().perfMode ? 1 : 2)) {
           viewDraws++;
           drawNow();
           if (!viewDrawReset) viewDrawReset = requestAnimationFrame(() => ((viewDraws = 0), (viewDrawReset = 0)));

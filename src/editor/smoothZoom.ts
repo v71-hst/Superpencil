@@ -188,7 +188,10 @@ function step(t: number) {
   raf = 0;
   const cur = useStore.getState().view;
   if (lastSet && !same(cur, lastSet)) return stopCamera();
-  const dt = Math.min(64, Math.max(1, t - lastT));
+  // Glides and coasting are worked out exactly for any step length, so a slow frame (a slow PC, a heavy design)
+  // never stretches a move: it lands when it would have anyway. The cap only guards against a tab coming back
+  // after a long pause.
+  const dt = Math.min(250, Math.max(1, t - lastT));
   lastT = t;
 
   if (flight) {
@@ -246,10 +249,12 @@ function step(t: number) {
   }
 
   if (velX || velY) {
-    x += velX * dt;
-    y += velY * dt;
-    // Friction: glide 0 -> 60 ms, 0.35 -> 218 ms, 1 -> 510 ms time constant.
-    const decay = Math.exp(-dt / (60 + settings.momentumGlide * 450));
+    // Friction: glide 0 -> 60 ms, 0.35 -> 218 ms, 1 -> 510 ms time constant. The distance is the exact integral
+    // of the slowing speed over the step, so a long frame covers the same ground as several short ones.
+    const tau = 60 + settings.momentumGlide * 450;
+    const decay = Math.exp(-dt / tau);
+    x += velX * tau * (1 - decay);
+    y += velY * tau * (1 - decay);
     velX *= decay;
     velY *= decay;
     if (Math.hypot(velX, velY) < 0.01) velX = velY = 0;

@@ -10,6 +10,8 @@ const page = await browser.newPage();
 await page.setViewport({ width: 1400, height: 900 });
 const errors = [];
 page.on('pageerror', e => errors.push(String(e).slice(0, 300)));
+// PEN_PERF=1: run everything with performance mode on (the camera must behave the same).
+if (process.env.PEN_PERF) await page.evaluateOnNewDocument(() => localStorage.setItem('pen.perfMode', '1'));
 await page.goto(url, { waitUntil: 'domcontentloaded' });
 await page.waitForFunction(() => window.__penStore?.getState().doc, { timeout: 60000 });
 await new Promise(r => setTimeout(r, 1500));
@@ -40,12 +42,20 @@ const close = (a, b, tol = 0.002) => Math.abs(a / b - 1) < tol;
 await setView({ zoom: 1, x: 0, y: 0 });
 const w0 = await worldAt(await view(), P);
 
-// One notch: glides (several values in between), ends at exactly +15%.
-await wheel(-100, { ctrlKey: true });
-const seen = await trace(450);
+// One notch: glides (several values in between), ends at exactly +15%. The values are read every animation frame
+// in the page, starting in the same task as the notch: how many frames there are depends on the machine (a stalled
+// frame now lands as far into the glide as the clock says), so the check is that the zoom does not reach the step
+// at once and passes through values on the way.
+const glide = await page.evaluate(P => new Promise(r => {
+  const z = () => window.__penStore.getState().view.zoom;
+  document.elementFromPoint(P.x, P.y).dispatchEvent(new WheelEvent('wheel', { deltaY: -100, deltaMode: 0, clientX: P.x, clientY: P.y, ctrlKey: true, bubbles: true, cancelable: true }));
+  const first = z(), out = [], t0 = performance.now();
+  const f = () => { out.push(z()); if (performance.now() - t0 < 650) requestAnimationFrame(f); else r({ first, out }); };
+  requestAnimationFrame(f);
+}), P);
 const v1 = await view();
-const between = new Set(seen.filter(z => z > 1.001 && z < 1.149).map(z => z.toFixed(4))).size;
-ok('a wheel notch glides instead of jumping', between >= 4, `${between} values in between`);
+const between = new Set(glide.out.filter(z => z > 1.001 && z < 1.149).map(z => z.toFixed(4))).size;
+ok('a wheel notch glides instead of jumping', glide.first < 1.001 && between >= 2, `first ${glide.first.toFixed(4)}, ${between} values in between`);
 ok('it ends at one step (15%)', close(v1.zoom, 1.15), v1.zoom.toFixed(4));
 const w1 = await worldAt(v1, P);
 ok('the point under the pointer stays put', Math.hypot(w1.x - w0.x, w1.y - w0.y) < 0.05, JSON.stringify({ w0, w1 }));

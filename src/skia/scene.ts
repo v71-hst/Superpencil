@@ -4,6 +4,7 @@
 // images that the GPU uploads on first draw, so they survive a lost graphics context and re-upload on restore.
 // A frame is only handed to Skia once its texture is ready and the surface can draw; until then, or if anything
 // fails, Roots keeps showing the snapshot <img>, so a frame is never left with nothing.
+import { perfLimits } from '../editor/perfLimits';
 import { noteLiveDrawn, resetLiveShaders, setLiveSurface } from './liveShaders';
 import { useSyncExternalStore } from 'react';
 import type { Canvas as SkCanvas, CanvasKit, Image as SkImage, Paint, SkPicture, Surface } from 'canvaskit-wasm';
@@ -283,7 +284,9 @@ export function drawScene(c: SkCanvas, ck: CanvasKit, visible: { x: number; y: n
   // a little time on that work (less while the view is moving) and draws every other frame from what already exists:
   // its copy, even a blurrier one, or failing that its colour. Then it draws again. Close up, the few frames on screen
   // are recorded on the spot.
-  const until = now + (now - lastViewChange < 150 ? 5 : 14);
+  // Performance mode lowers both (perfLimits.ts), so a camera move keeps its frames short on a slow PC.
+  const lim = perfLimits();
+  const until = now + (now - lastViewChange < 150 ? lim.moveWorkMs : lim.stillWorkMs);
   let more = false;
   let placeholderPaint: Paint | null = null;
   // Far-zoom copies are drawn as sprites of shared textures (farAtlas.ts): anything drawn another way flushes the

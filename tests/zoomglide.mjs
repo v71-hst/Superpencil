@@ -10,6 +10,8 @@ const page = await browser.newPage();
 await page.setViewport({ width: 1600, height: 1000 });
 // PEN_ZOOM='{"smoothness":0}' etc.: zoom settings for the run (smoothZoom.ts).
 if (process.env.PEN_ZOOM) await page.evaluateOnNewDocument(z => localStorage.setItem('pen.zoomSettings', z), process.env.PEN_ZOOM);
+// PEN_PERF=1: performance mode on for the run.
+if (process.env.PEN_PERF) await page.evaluateOnNewDocument(() => localStorage.setItem('pen.perfMode', '1'));
 await page.goto(url, { waitUntil: 'domcontentloaded' });
 await page.waitForFunction(() => window.__penStore?.getState().doc && window.__penAgent, { timeout: 90000 });
 await new Promise(r => setTimeout(r, 8000));
