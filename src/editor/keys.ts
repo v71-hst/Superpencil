@@ -1,5 +1,5 @@
 // Global keyboard shortcuts (mirroring pen.dev / Figma conventions).
-import { useStore, applyProps } from './store';
+import { useStore } from './store';
 import { arrowPan, smoothZoomBy, smoothZoomTo, zoomSettings } from './smoothZoom';
 import { copyStyle, pasteStyle } from './layerTools';
 import { goToView, saveView } from './savedViews';
@@ -20,6 +20,7 @@ import {
   zoomBy,
   zoomToFit,
   zoomToKeys,
+  toggleLayersHidden,
 } from './ops';
 import { saveDoc, saveDocAs } from './fileio';
 import { confirmDiscard, stepSection } from '../ui/Chrome';
@@ -105,10 +106,7 @@ export function installShortcuts() {
       }
       if (k === 'h' && e.shiftKey) {
         e.preventDefault();
-        const tree = currentTree();
-        return s.edit(d => {
-          for (const key of s.selection) applyProps(d, key, { enabled: tree?.byKey.get(key)?.props.enabled === false ? undefined : false });
-        });
+        return toggleLayersHidden(s.selection);
       }
       if (k === 'r') {
         e.preventDefault();

@@ -62,6 +62,31 @@ export function insertNode(node: PenNode, parentKey: string | null, index?: numb
   useStore.getState().select([node.id]);
 }
 
+/**
+ * Hide or show layers: the eye in the layers panel, Ctrl+Shift+H and the context menu all come here.
+ * Showing removes the layer's own "hidden" where that is enough; inside an instance, or while a component state is
+ * being edited, the hidden it inherits (from the component, or from the base design) would still apply, so showing
+ * writes an explicit `enabled: true` there. (Removing the override alone left such layers hidden, and the next click
+ * "showed" them again: the toggle looked dead or seemed to flip on its own.)
+ */
+export function setLayersHidden(keys: string[], hide: boolean) {
+  if (!keys.length) return;
+  const stateView = !!useStore.getState().stateView;
+  useStore.getState().edit(d => {
+    for (const key of keys) {
+      const inherits = stateView || keySource(key).kind !== 'real';
+      applyProps(d, key, { enabled: hide ? false : inherits ? true : undefined });
+    }
+  });
+}
+
+/** Ctrl+Shift+H / the context menu: all hidden -> show them all; otherwise hide them all (never flip each one). */
+export function toggleLayersHidden(keys: string[]) {
+  const tree = currentTree();
+  const allHidden = keys.length > 0 && keys.every(k => tree?.byKey.get(k)?.props.enabled === false);
+  setLayersHidden(keys, !allHidden);
+}
+
 export function deleteSelection() {
   const { selection } = useStore.getState();
   if (!selection.length) return;

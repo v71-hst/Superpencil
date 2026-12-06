@@ -7,7 +7,7 @@ import { useTree, type Tree } from '../editor/tree';
 import { displayName, allIds, newId, locate } from '../model/doc';
 import type { RNode } from '../model/types';
 import { SkiaStage } from './SkiaStage';
-import { moveNode, toggleComponent, zoomToKeys, clientToWorld, worldRectOf } from '../editor/ops';
+import { moveNode, setLayersHidden, toggleComponent, zoomToKeys, clientToWorld, worldRectOf } from '../editor/ops';
 import { elementAtPoint } from '../editor/measure';
 import { layerIconFor } from './common';
 import { printSlides } from './Present';
@@ -283,10 +283,13 @@ const LayerRow = memo(function LayerRow({
       <span className={'row-actions' + (hidden ? ' pinned' : '')}>
         <button
           title={hidden ? 'Show' : 'Hide'}
+          // Kept away from the row: a press would select it or start a drag, a quick second click would open rename.
           onPointerDown={e => e.stopPropagation()}
+          onPointerUp={e => e.stopPropagation()}
+          onDoubleClick={e => e.stopPropagation()}
           onClick={e => {
             e.stopPropagation();
-            useStore.getState().edit(d => applyProps(d, n.key, { enabled: hidden ? undefined : false }));
+            setLayersHidden([n.key], !hidden);
           }}
         >
           {hidden ? <EyeOff /> : <Eye />}

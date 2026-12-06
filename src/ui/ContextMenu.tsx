@@ -27,7 +27,7 @@ import {
   Image as ImageIcon,
 } from 'lucide-react';
 import { Menu, type MenuItem } from './common';
-import { applyProps, keySource, useStore } from '../editor/store';
+import { keySource, useStore } from '../editor/store';
 import { currentTree } from '../editor/tree';
 import {
   clientToWorld,
@@ -44,6 +44,7 @@ import {
   ungroupSelection,
   zoomToFit,
   zoomToKeys,
+  setLayersHidden,
 } from '../editor/ops';
 import { writeClipboard } from '../editor/crossCopy';
 import { copyAsPng, copyStyle, MATCH_LABEL, matchKinds, pasteStyle, selectMatching } from '../editor/layerTools';
@@ -158,8 +159,8 @@ function items(o: NonNullable<Open>): MenuItem[] {
       label: hidden ? 'Show' : 'Hide',
       icon: hidden ? <Eye /> : <EyeOff />,
       kbd: 'Ctrl+Shift+H',
-      disabled: !real.length,
-      onClick: () => s.edit(d => real.forEach(k => applyProps(d, k, { enabled: hidden ? undefined : false }))),
+      disabled: !sel.length,
+      onClick: () => setLayersHidden(sel, !hidden),
     },
     {
       label: 'Rename',
