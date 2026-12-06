@@ -60,7 +60,7 @@ export function focusSections(ids: string[]) {
   useStore.getState().edit(d => {
     const list = sectionsOf(d);
     const bad = ids.filter(id => !list.some(x => x.id === id));
-    if (bad.length) throw new Error(`sections not found: ${bad.join(', ')} (use list_sections)`);
+    if (bad.length) throw new Error(`sections not found: ${bad.join(', ')} (use sections, action list)`);
     for (const x of list) {
       if (ids.includes(x.id)) delete x.hidden;
       else x.hidden = true;
@@ -98,7 +98,7 @@ export function updateSection(id: string, change: { name?: string; add?: string[
   useStore.getState().edit(d => {
     const list = sectionsOf(d);
     const s = list.find(x => x.id === id);
-    if (!s) throw new Error(`section "${id}" not found (use list_sections)`);
+    if (!s) throw new Error(`section "${id}" not found (use sections, action list)`);
     if (change.name) s.name = change.name;
     if (change.add?.length) {
       const top = topLevelIds(d);
@@ -135,7 +135,7 @@ export function deleteSection(id: string) {
   useStore.getState().edit(d => {
     const list = sectionsOf(d);
     const i = list.findIndex(x => x.id === id);
-    if (i < 0) throw new Error(`section "${id}" not found (use list_sections)`);
+    if (i < 0) throw new Error(`section "${id}" not found (use sections, action list)`);
     list.splice(i, 1);
     (d as any).sections = [...list];
     if (!list.length) delete (d as any).sections;

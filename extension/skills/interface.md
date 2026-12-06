@@ -39,7 +39,7 @@ Write the answers in your reply or in a `context` note beside the frame. They ar
 
 ## In Superpencil
 
-- One top-level frame per screen or state, named for it ("Shop", "Shop – empty", "Shop – purchase failed"). Put the frames of a flow in a row, in order, and group them in a section (`create_section`).
+- One top-level frame per screen or state, named for it ("Shop", "Shop – empty", "Shop – purchase failed"). Put the frames of a flow in a row, in order, and group them in a section (`sections` (create)).
 - Wire the flow with `link` (`{ "to": "<frame id>", "transition": "slide-left" }`, back buttons `"__back"`) so the user can press through it in Present mode. A flow that cannot be clicked through has gaps you have not seen.
 - Interactive components get `states` (`hover`, `pressed`, `disabled`; `focus`, `selected`, `error` where relevant).
 - Use slots in components for the parts that vary (a card body, dialog actions) so every dialog and card stays the same component.

@@ -35,7 +35,7 @@ const t0 = Date.now();
 const shot = await Promise.race([page.evaluate(key => window.__penAgent('screenshot', { id: key }).then(r => ({ w: r.width, h: r.height, bytes: r.dataUrl.length })), key), sleep(20000).then(() => null)]);
 ok('screenshot of a background tab comes back', !!shot && shot.bytes > 2000, shot ? `${shot.w}×${shot.h} in ${Date.now() - t0}ms` : 'no answer in 20s');
 const layout = await Promise.race([page.evaluate(key => window.__penAgent('checkLayout', { id: key }).then(r => r.length), key), sleep(20000).then(() => null)]);
-ok('check_layout of a background tab comes back', layout !== null, `${layout} issue(s)`);
+ok('lint_design layout_only of a background tab comes back', layout !== null, `${layout} issue(s)`);
 // Performance mode: after 20s in the background the frames are let go.
 await sleep(22000);
 const asleep = await page.evaluate(() => ({ asleep: window.__penStore.getState().asleep, perf: window.__penStore.getState().perfMode }));

@@ -38,7 +38,7 @@ A chart exists to make one comparison obvious. Before choosing a chart type or a
 - **Bars** are frames in an auto-layout row or column: a horizontal frame with `alignItems: "end"` holding one rectangle per value, each with a height computed from the value (value / max × plot height). For horizontal bars, a vertical frame of rows, each row a label, a bar rectangle with a computed width and a value text.
 - **Donuts and rings** are `ellipse` nodes with `innerRadius` (0.7–0.8 for a ring), `startAngle` and `sweepAngle`. One ellipse per segment in a `layout: "none"` frame, each starting where the last ended; a full-sweep ellipse underneath is the track. Put the centre text in the same frame, centred.
 - **Lines and areas** are `path` nodes: compute the points, write the SVG path data in a `viewBox` the size of the plot, and set stroke only for a line or a gradient fill for an area. `insert_svg` is a quick way to bring a whole line chart in as editable paths.
-- **Charts that should react to data**: a `script` node. Write the generator with `write_asset` (inputs for the values, colours and labels), and the chart redraws when its `inputs` change. Good for bars, sparklines, radars and heatmaps that repeat across a file.
+- **Charts that should react to data**: a `script` node. Write the generator with `asset` (inputs for the values, colours and labels), and the chart redraws when its `inputs` change. Good for bars, sparklines, radars and heatmaps that repeat across a file.
 - Colours come from variables: one accent, one or two neutrals for the rest, a track colour, a gridline colour. Check them in both themes.
 - Build the stat tile, the legend item and the axis label as components; a dashboard of six tiles is six instances with overrides.
 - Use tabular or mono digits for values so they do not jitter between tiles.
@@ -51,7 +51,7 @@ A chart exists to make one comparison obvious. Before choosing a chart type or a
 - [ ] Values are labelled directly, or the legend is next to what it explains.
 - [ ] No more than five hues; the important series is the only saturated one.
 - [ ] Bar heights and angles were computed from the numbers, not placed by eye.
-- [ ] Text contrast and size pass `lint_design`; `check_layout` shows no clipped labels.
+- [ ] `lint_design` passes for text contrast and size and shows no clipped labels.
 - [ ] The chart is still understandable in greyscale.
 
 ## Common mistakes

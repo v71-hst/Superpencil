@@ -40,7 +40,7 @@ Good UI is a small system applied without exceptions: a few sizes, a few radii, 
 - Put the system in variables: `$radius-control`, `$radius-card`, `$border`, `$surface`, `$accent`, `$shadow` colours, so components stay consistent and themes work.
 - Shadows: `effect: [{ "type": "shadow", "shadowType": "outer", "offset": { "x": 0, "y": 1 }, "blur": 2, "color": "#0000000F" }, { "type": "shadow", "shadowType": "outer", "offset": { "x": 0, "y": 8 }, "blur": 24, "spread": -4, "color": "#00000014" }]`.
 - Borders: `stroke` with `strokeWidth: 1` and `strokeAlignment: "inner"` so sizes stay exact.
-- Icons: `{ "type": "icon", "library": "lucide", "icon": "search", "width": 20, "height": 20, "fill": "$text-muted" }`. `check_layout` reports icon names that do not exist.
+- Icons: `{ "type": "icon", "library": "lucide", "icon": "search", "width": 20, "height": 20, "fill": "$text-muted" }`. `lint_design` reports icon names that do not exist.
 - Nested radii: inner = outer − padding (a 16-radius card with 8 padding holds 8-radius children).
 
 ## Check before you finish

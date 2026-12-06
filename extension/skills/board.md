@@ -42,9 +42,9 @@ A board is a working surface that makes thinking visible: sources on one side, w
 - Groups are frames with `layout: "vertical"` (or a wrapping row of cards built as horizontal frames inside a vertical one), a heading text first, then the cards. Auto layout keeps gaps even when cards are added.
 - Comparison grids: load `data-tables`; a small table of text cells is clearer than coloured cards.
 - Pictures for a mood board are rectangles with an image fill (`mode: "cover"`); pull palettes out as small swatch rows using the file's variables or new ones.
-- Each zone or topic becomes a section (`create_section`), which lets the user step through the board in the Sections viewer and lets you hide finished parts with `focus_sections`.
+- Each zone or topic becomes a section (`sections` (create)), which lets the user step through the board in the Sections viewer and lets you hide finished parts with `sections` (focus).
 - Connect cards to designs: place the board to the left of the screens it informs, and when a decision turns into work, add a `prompt` node next to the target frame.
-- Users can pin comments on the board; read them with `get_comments`, act, and answer with `reply_comment`.
+- Users can pin comments on the board; read them with `comments`, act, and answer with `comments` (id, text).
 - Draw connectors sparingly: a `line` or a simple `path` between two frames. Position and grouping usually say enough.
 
 ## Check before you finish
@@ -56,7 +56,7 @@ A board is a working surface that makes thinking visible: sources on one side, w
 - [ ] Facts have sources; assumptions and open questions are marked.
 - [ ] Options are compared on the same criteria in a grid.
 - [ ] Next steps exist and are concrete.
-- [ ] `check_layout` shows no overflowing card text.
+- [ ] `lint_design` shows no overflowing card text.
 
 ## Common mistakes
 

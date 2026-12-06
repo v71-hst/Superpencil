@@ -36,7 +36,7 @@ Code built from a design should be the code a careful developer would have writt
 
 ## In Superpencil
 
-- Inspect with `get_tree` for the outline, `get_nodes` (with a depth) for exact properties of the frame you are building, `get_variables` for tokens and `list_components` for the component inventory.
+- Inspect with `get_tree` for the outline, `get_nodes` (with a depth) for exact properties of the frame you are building, `variables` for tokens and `list_components` for the component inventory.
 - `export_node` with format `html` writes a self-contained HTML fragment. It is absolutely positioned with inline styles, built to look identical to the canvas: use it as a visual reference or a quick static mock, not as production markup. Write the real code from the node data.
 - `export_node` with format `svg` for custom vector artwork and `png` (scale 2) for raster assets; they are saved next to the design file, from where you copy them into the project.
 - Shader fills and shader effects have no CSS equivalent and are left out of the HTML export. Recreate them with a canvas, a CSS gradient or animation, or a still exported as PNG, and tell the user which you chose.
@@ -47,7 +47,7 @@ Code built from a design should be the code a careful developer would have writt
 
 ## Check before you finish
 
-- [ ] No literal colours, spacing or radii in component code; all refer to tokens that match `get_variables`.
+- [ ] No literal colours, spacing or radii in component code; all refer to tokens that match `variables`.
 - [ ] Each design component maps to one code component with the same name or an obvious equivalent.
 - [ ] No absolute positioning where the design used auto layout.
 - [ ] Headings, buttons, links, labels and landmarks are semantic; images have alt text.

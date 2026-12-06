@@ -39,7 +39,7 @@ Screens are easy to design one at a time and easy to get wrong as a set: dead en
 - Use transitions as part of the map's language: `slide-left` for going deeper, `slide-up` for sheets and modal tasks, `dissolve` for tab switches, `instant` for state changes on the same screen.
 - Read what is wired already: `get_nodes` on a frame shows each child's `link`; `search_nodes` finds screens by name; `get_editor_state` lists the top-level frames.
 - Mapping an existing site: `import_html` with its URL brings a page in as layers so you can see its real navigation and links; a `browser` node keeps the live page beside the map for reference. Record each discovered page as a box before importing more.
-- One section per flow (`create_section`, named for the goal: "Checkout", "First session"), with the map at the left of the section and its screens to the right.
+- One section per flow (`sections` (create), named for the goal: "Checkout", "First session"), with the map at the left of the section and its screens to the right.
 - Mark problems and questions with `note` nodes placed on the map where they occur, not in a list elsewhere.
 
 ## Check before you finish

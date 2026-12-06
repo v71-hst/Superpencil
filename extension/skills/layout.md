@@ -35,7 +35,7 @@ A layout is a set of decisions about what belongs together, what comes first, an
 
 ## Check before you finish
 
-- [ ] `check_layout` on every frame you touched: no overflowing text, no clipped content, no zero-size nodes.
+- [ ] `lint_design` on every frame you touched: no overflowing text, no clipped content, no zero-size nodes.
 - [ ] `screenshot` at the frame's real size and look at it small (max_size 400): do the groups still read as groups?
 - [ ] Every gap and padding is on the scale. No 13, 18, 22.
 - [ ] No more than three left edges per screen region.

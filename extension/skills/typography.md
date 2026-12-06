@@ -24,7 +24,7 @@ Most of an interface is text. Typography is how that text is ranked and how comf
 - One family is enough for most interfaces; two is the limit (one for display, one for text). A second family earns its place by being clearly different, not slightly different.
 - `fontFamily` takes Google Fonts names. Dependable text faces: Inter, IBM Plex Sans, Source Sans 3, DM Sans, Manrope, Figtree, Public Sans. With more character for headings: Space Grotesk, Sora, Bricolage Grotesque, Fraunces (serif), Playfair Display (serif), Instrument Serif. Monospace for code and data: JetBrains Mono, IBM Plex Mono, Roboto Mono. Game UI often wants something bolder and rounder: Fredoka, Baloo 2, Lilita One, Bangers (titles only), Russo One, Chakra Petch.
 - Check that the weights you use exist in the family before relying on them (many display faces have one weight).
-- Use the family the file already uses unless you were asked to change it. Look first: `search_nodes` for text nodes, `get_variables` for a font variable.
+- Use the family the file already uses unless you were asked to change it. Look first: `search_nodes` for text nodes, `variables` for a font variable.
 
 ## In Superpencil
 
@@ -37,7 +37,7 @@ Most of an interface is text. Typography is how that text is ranked and how comf
 
 - [ ] Count the distinct font sizes on the screen: six or fewer. Count the weights: three or fewer.
 - [ ] Squint at a small screenshot: can you tell level 1, level 2 and body apart without reading?
-- [ ] `check_layout`: no overflowing or overlapping text; then read every text for an orphaned single word on the last line of a heading and fix it by width or wording.
+- [ ] `lint_design`: no overflowing or overlapping text; then read every text for an orphaned single word on the last line of a heading and fix it by width or wording.
 - [ ] Body line height is at least 1.4; no heading above 32 px has a line height over 1.25.
 - [ ] `lint_design` reports no tiny or low-contrast text.
 - [ ] Long text has a width; short labels do not wrap.

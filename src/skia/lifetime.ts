@@ -1,6 +1,6 @@
 // CanvasKit objects live in WebAssembly memory and are never garbage-collected: each one must be freed with
 // .delete(). Every object the Skia renderer keeps goes through own() / free() (or a Scope for objects used within one
-// draw), so diagnose_editor can report the live count and a leak shows up as a growing number.
+// draw), so editor_debug can report the live count and a leak shows up as a growing number.
 
 type Deletable = { delete(): void };
 

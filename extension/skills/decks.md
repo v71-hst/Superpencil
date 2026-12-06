@@ -34,7 +34,7 @@ A slide is a billboard, not a document. The audience has a few seconds to take i
 - Charts: load `charts`; a chart that should stay live as numbers change can be a `script` node with the values as inputs.
 - Pictures are image fills with `mode: "cover"`; add a gradient or solid scrim rectangle between picture and text when the text sits on top.
 - Link each slide to the next with `link` (`dissolve` or `instant`) on a full-size transparent rectangle placed last in the slide, or just present in order; the user runs the deck in Present mode.
-- Put slides in sections by chapter (`create_section`) for long decks. Export with `export_node` as PNG at scale 1 or 2 for sharing; one call per slide.
+- Put slides in sections by chapter (`sections` (create)) for long decks. Export with `export_node` as PNG at scale 1 or 2 for sharing; one call per slide.
 - Speaker notes: a `note` node placed beside the slide (outside the frame), not on it.
 
 ## Check before you finish
@@ -46,7 +46,7 @@ A slide is a billboard, not a document. The audience has a few seconds to take i
 - [ ] One accent colour, used for emphasis only.
 - [ ] Every chart has a title that states its message and no more than the series needed.
 - [ ] The last slide is the ask or the next step.
-- [ ] `check_layout` reports no overflow, including on slides with long titles.
+- [ ] `lint_design` reports no overflow, including on slides with long titles.
 
 ## Common mistakes
 

@@ -29,8 +29,8 @@ A landing page is an argument, not a brochure. A stranger arrives with a questio
 ## In Superpencil
 
 - One top-level frame per page, `layout: "vertical"`, fixed width, height `"fit_content"`, `clip: true`. Each section is a child frame with width `"fill_container"` and its own padding; inside it, one content frame capped at the content width.
-- Build the header, button, plan card and footer once as components (`reusable: true`) and instantiate them. Read `list_components` and `get_variables` first: a file that already has a button has your button.
-- Colours, the type scale and the section spacing go in variables with `set_variables`, so a restyle is one edit.
+- Build the header, button, plan card and footer once as components (`reusable: true`) and instantiate them. Read `list_components` and `variables` first: a file that already has a button has your button.
+- Colours, the type scale and the section spacing go in variables (the `variables` tool), so a restyle is one edit.
 - Real pictures are image fills (`mode: "cover"`) on a rectangle or frame; crop with the fill's `transform` instead of distorting. A product screen designed elsewhere in the file can be shown by instantiating it, or by exporting it with `export_node` and using the PNG as a fill.
 - A custom mark or illustration: `insert_svg` or AI Pen, never a pile of hand-placed rectangles. Standard pictograms are `icon` nodes.
 - Wire the buttons with `link` so the page works in Present mode (hero button to the sign-up frame, logo to the top frame).
@@ -43,7 +43,7 @@ A landing page is an argument, not a brochure. A stranger arrives with a questio
 - [ ] `screenshot` of the whole page at max_size 400: the sections have visibly different shapes, and the buttons are easy to find.
 - [ ] Headings read as a paragraph on their own.
 - [ ] No invented numbers, logos or quotes; placeholders are marked as placeholders in a `note`.
-- [ ] `check_layout` and `lint_design` are clean; every text node that should wrap has a width.
+- [ ] `lint_design` is clean; every text node that should wrap has a width.
 - [ ] The primary button uses the same label everywhere.
 
 ## Common mistakes

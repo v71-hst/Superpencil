@@ -92,10 +92,38 @@ async function registerMcp(context: vscode.ExtensionContext, interactive: boolea
     await context.globalState.update('mcpRegistered', true);
     const hook = command === 'node' ? installAiPenHook() : 'Install Node.js to also get AI Pen requests delivered to Claude automatically.';
     vscode.window.showInformationMessage(`Superpencil MCP server registered with Claude Code as "${MCP_NAME}". Start a new Claude chat (or run /mcp) to use it. ${hook}`);
+    const note = toolSearchNote();
+    if (note) vscode.window.showWarningMessage(note);
   } else {
     await vscode.env.clipboard.writeText(cmd);
     vscode.window.showErrorMessage(`Registering the MCP server failed: ${r.out.slice(0, 300)} — the command was copied to your clipboard.`);
   }
+}
+
+/**
+ * Claude Code loads an MCP server's tool definitions only when a chat needs them (tool search), unless a setting turns
+ * that off: then all of Superpencil's tools take up context in every chat. Says so (never changes the settings).
+ */
+function toolSearchNote(): string | null {
+  const read = (file: string) => {
+    try {
+      return JSON.parse(fs.readFileSync(file, 'utf8'))?.env ?? {};
+    } catch {
+      return {};
+    }
+  };
+  const env: Record<string, string | undefined> = { ...read(path.join(os.homedir(), '.claude', 'settings.json')), ...process.env };
+  const ts = String(env.ENABLE_TOOL_SEARCH ?? '').trim().toLowerCase();
+  const why =
+    ts === 'false' || ts === '0'
+      ? 'ENABLE_TOOL_SEARCH is "false"'
+      : ts.startsWith('auto')
+        ? `ENABLE_TOOL_SEARCH is "${ts}" (Superpencil's tools are under that threshold, so they load in full)`
+        : env.CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS
+          ? 'CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS is set'
+          : null;
+  if (!why) return null;
+  return `Superpencil: ${why} in your Claude Code settings or environment, so Claude loads all of Superpencil's tool definitions (about 5,600 tokens) into every chat instead of only when a chat uses them. Remove that setting (in ~/.claude/settings.json under "env") to load them on demand.`;
 }
 
 /**

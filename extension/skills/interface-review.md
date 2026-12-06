@@ -16,7 +16,7 @@ Work through the passes in order. Each pass has one question. Take notes as you 
 
 **2. Structure and flow.** `get_tree` (depth 3–4). Does the layer structure match what is seen (groups are groups, lists are lists)? One primary action? Is there a way back, a next step, and the empty/error/loading states (interface skill)? Follow the `link`s: any dead ends?
 
-**3. Layout.** Screenshot at full size. Alignment (count the left edges), spacing rhythm (is inside tighter than outside?), values on a scale, consistent padding, line lengths, nothing crowding an edge (layout skill). `check_layout` for overflow, clipping, overlap.
+**3. Layout.** Screenshot at full size. Alignment (count the left edges), spacing rhythm (is inside tighter than outside?), values on a scale, consistent padding, line lengths, nothing crowding an edge (layout skill). `lint_design` for overflow, clipping, overlap.
 
 **4. Typography.** Count sizes and weights. Is the hierarchy visible when you squint? Line heights, measure, alignment, orphans (typography skill).
 
@@ -63,28 +63,28 @@ Offer to apply the fixes; apply them only when asked, or when the user asked for
 2. **Review the design that exists, for the goal it has.** Do not redesign it into your own preference. A loud, dense, maximal game shop can be a correct design.
 3. **Separate what is wrong from what is different.** Unusual is fine if it is consistent and serves the user.
 4. **Check before claiming.** Compute the contrast, read the actual gap values from `get_nodes`, look at the real screenshot. Do not report problems inferred from the tree alone, and do not report things you did not look at as fine.
-5. **Do not move the user's view.** Use `screenshot` by id; do not zoom the canvas (`set_selection` with zoom) unless asked to show something.
+5. **Do not move the user's view.** Use `screenshot` by id; do not zoom the canvas (`selection` with ids and zoom) unless asked to show something.
 6. **Say what you did not review** (states that are not drawn, flows not linked, frames in hidden sections).
 
 ## After fixes
 
-Re-run the passes that had findings, `check_layout` and `lint_design`, and screenshot again. Report what changed and anything that remains, in the same order as the original findings.
+Re-run the passes that had findings, `lint_design`, and screenshot again. Report what changed and anything that remains, in the same order as the original findings.
 
 ## In Superpencil
 
-- Scope first: `get_selection` (the user may have picked what they want reviewed), else `get_editor_state` for the list of top-level frames. In a file with sections, `list_sections` and say which ones you covered; frames in hidden sections can still be read and screenshotted.
+- Scope first: `selection` (the user may have picked what they want reviewed), else `get_editor_state` for the list of top-level frames. In a file with sections, `sections` (list) and say which ones you covered; frames in hidden sections can still be read and screenshotted.
 - Looking: `screenshot` with `id` and `max_size` (400–500 for the first glance, the default for detail, `scale` 2–4 on one component for edges). It never moves the user's view.
-- Measuring: `get_tree` for structure and sizes, `get_nodes` for exact gaps, padding, fills and fonts, `get_variables` and `list_components` for the system the file already has.
-- Automatic checks: `check_layout` (overflow, clipping, overlap, missing icons/fonts/variables) and `lint_design` (contrast, tiny text, literals that duplicate a variable, fractional positions, leftovers). Group their output by cause in the report; do not paste it.
+- Measuring: `get_tree` for structure and sizes, `get_nodes` for exact gaps, padding, fills and fonts, `variables` and `list_components` for the system the file already has.
+- Automatic checks: `lint_design` (overflow, clipping, overlap, missing icons/fonts/variables, contrast, tiny text, literals that duplicate a variable, fractional positions, leftovers). Group its output by cause in the report; do not paste it.
 - Words: `search_nodes` with type text to read every string in one list.
-- If the user has pinned comments, `get_comments` first: they are part of the brief. Reply with `reply_comment` when a comment is answered by the review.
+- If the user has pinned comments, `comments` first: they are part of the brief. Reply with `comments` (id, text) when a comment is answered by the review.
 - Fixing (only when asked): one `apply_operations` batch per finding or per group, so each is one undo step; fix components rather than instances.
 
 ## Check before you finish
 
 - [ ] The brief (or your stated assumption about it) is at the top of the report.
 - [ ] You looked at a real screenshot of every frame you report on, small and full size.
-- [ ] `check_layout` and `lint_design` were run, and their results are grouped and ranked, not pasted.
+- [ ] `lint_design` was run, and its results are grouped and ranked, not pasted.
 - [ ] Every finding has where, what (with a number), why and a concrete fix.
 - [ ] Findings are ordered by severity, and there are no more than about twelve.
 - [ ] The report says what works, and what was not reviewed.

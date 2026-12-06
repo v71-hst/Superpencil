@@ -7,7 +7,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import * as crypto from 'node:crypto';
-import { GUIDE } from './guide';
+import { GUIDE, GUIDE_TOPICS } from './guide';
 import { SKILLS, SKILL_INDEX, findSkill } from './skills';
 import { importFigFile, isFigFile } from '../src/import/figma';
 
@@ -176,11 +176,14 @@ const server = new McpServer(
   { name: 'pen-editor', version: '1.3.0' },
   {
     instructions:
-      'Edits Superpencil designs (.spen, and pen.dev .pen files; same JSON format) open in VS Code. Start with list_open_files, then select_file to choose the file this chat works on (this takes an edit lock so other chats cannot edit it at the same time). Call get_guide once for the .pen format. Before designing, restyling or reviewing anything, call list_design_skills and load the skills that fit with get_design_skill (layout, typography, colors, ui, interface, writing, accessibility, transitions, polish, interface-review, un-ai): they are how designs made here avoid looking generic. Edit with apply_operations, then screenshot to verify visually.',
+      'Superpencil: edit .spen/.pen UI designs open in VS Code (layers, layout, components, variables, vector art, screenshots, imports from HTML/Figma, reading images and videos). Start with list_open_files and select_file (takes an edit lock for this chat), read get_guide once, and before designing or reviewing load the fitting skills with design_skills (they keep designs from looking generic). Edit with apply_operations, then check with screenshot.',
   },
 );
 
-tool('list_open_files', 'List .spen/.pen designs open in Superpencil across all VS Code windows, with unsaved state and which chat (if any) holds the edit lock. include_closed also lists .spen/.pen files in the workspaces that are not open.', { include_closed: z.boolean().optional() }, async ({ include_closed }) => {
+// Descriptions start with what the tool does in plain words (tool search matches the start of a description) and
+// stay short; the how-to detail lives in get_guide topics, which cost nothing until they are read.
+
+tool('list_open_files', 'List the .spen/.pen designs open in Superpencil (all VS Code windows), with unsaved state and which chat holds each edit lock. include_closed: also files in the workspaces that are not open.', { include_closed: z.boolean().optional() }, async ({ include_closed }) => {
   const files = await allFiles(!!include_closed);
   if (!files.length) return text('No .spen/.pen files are open. Use include_closed: true to list workspace files, or ask the user to open one.');
   const lines = files.map(f => {
@@ -193,8 +196,8 @@ tool('list_open_files', 'List .spen/.pen designs open in Superpencil across all 
 
 tool(
   'select_file',
-  'Choose the .spen/.pen file this chat works on and take its edit lock (opens it in VS Code if needed). If another chat is actively editing it, the call is refused unless force is true; a holder idle for over 2 minutes is taken over with a warning. Optionally name this chat (label) so the user can see who holds the lock.',
-  { file: z.string().describe('Path, workspace-relative path, or file name'), label: z.string().optional(), force: z.boolean().optional() },
+  'Choose the design this chat works on and take its edit lock (opens it if needed). Refused while another chat is actively editing it unless force: true; a holder idle over 2 minutes is taken over. label names this chat for the user.',
+  { file: z.string().describe('Path, workspace-relative path or file name'), label: z.string().optional(), force: z.boolean().optional() },
   async ({ file, label, force }) => {
     if (label) {
       session.label = label.slice(0, 60);
@@ -220,29 +223,33 @@ tool(
   },
 );
 
-tool('release_file', 'Release this chat\'s edit lock on the selected file so another chat can edit it.', {}, async () => {
+tool('file', 'Save the selected design to disk (action "save", needs the edit lock) or release this chat\'s edit lock so another chat can edit it (action "release").', { action: z.enum(['save', 'release']) }, async ({ action }) => {
   const s = requireSelected();
-  await rpc(s.bridge, 'release', { path: s.path });
-  selected = { ...s, readOnly: true };
-  return text(`Released the lock on ${path.basename(s.path)} (still selected read-only).`);
+  if (action === 'release') {
+    await rpc(s.bridge, 'release', { path: s.path });
+    selected = { ...s, readOnly: true };
+    return text(`Released the lock on ${path.basename(s.path)} (still selected read-only).`);
+  }
+  const r = await rpc(s.bridge, 'save', { path: s.path });
+  return text(r.saved ? `Saved ${path.basename(s.path)}.` : 'Save was not completed.');
 });
 
-tool('get_editor_state', 'Summary of the selected file: top-level frames, node/component/variable counts, themes, and the user\'s current selection.', {}, async () => json(await callEditor('summary')));
+tool('get_editor_state', 'Summary of the selected design: top-level frames, node, component and variable counts, themes, and the user\'s selection.', {}, async () => json(await callEditor('summary')));
 
-tool('get_guide', 'Reference for the .pen format, node types, sizing, paints, components, and the apply_operations syntax. Read once before editing.', {}, async () => text(GUIDE));
-
+const TOPICS = Object.keys(GUIDE_TOPICS);
 tool(
-  'list_design_skills',
-  'The built-in design skills: what each one is for and which to load for which kind of task. Call this before designing, restyling, polishing or reviewing; then load the ones that fit with get_design_skill. No file needs to be selected.',
-  {},
-  async () => text(SKILL_INDEX),
+  'get_guide',
+  `Reference for the .pen format and apply_operations syntax (read once before editing). topic for more: ${TOPICS.join(', ')}.`,
+  { topic: z.enum(TOPICS as [string, ...string[]]).optional() },
+  async ({ topic }) => text(topic ? GUIDE_TOPICS[topic] : GUIDE),
 );
 
 tool(
-  'get_design_skill',
-  `Load one or more design skills (${SKILLS.map(s => s.name).join(', ')}): concrete rules, numbers, how to do it with this editor's tools, and a checklist to run before finishing. Load every skill that fits the task in one call and follow them while you work. No file needs to be selected.`,
-  { names: z.array(z.string()).min(1).max(SKILLS.length).describe('Skill names, e.g. ["un-ai", "layout", "typography"]') },
+  'design_skills',
+  `Design skills: rules, numbers and a finishing checklist for layout, typography, colors, UI, writing, accessibility, review and more. Without names: the index of skills and when to use each. names: load those skills (several in one call; e.g. ${SKILLS.slice(0, 4).map(s => s.name).join(', ')}). Load the fitting ones before designing, restyling or reviewing.`,
+  { names: z.array(z.string()).max(SKILLS.length).optional().describe('Skill names, e.g. ["un-ai", "layout"]') },
   async ({ names }) => {
+    if (!names?.length) return text(SKILL_INDEX);
     const found = new Map<string, string>();
     const unknown: string[] = [];
     for (const n of names) {
@@ -266,7 +273,7 @@ for (const s of SKILLS) {
           role: 'user' as const,
           content: {
             type: 'text' as const,
-            text: `Apply the design skill below to ${target?.trim() || 'what I have selected in Superpencil (or the whole selected file if nothing is selected)'}. Use the pen-editor tools: look at the design first (get_selection, get_tree, screenshot), make the changes with apply_operations${s.name === 'interface-review' ? ' only if I ask you to fix what you find' : ''}, then run the skill's "Check before you finish" list and tell me what you ${s.name === 'interface-review' ? 'found' : 'changed'}.\n\n${s.text}`,
+            text: `Apply the design skill below to ${target?.trim() || 'what I have selected in Superpencil (or the whole selected file if nothing is selected)'}. Use the pen-editor tools: look at the design first (selection, get_tree, screenshot), make the changes with apply_operations${s.name === 'interface-review' ? ' only if I ask you to fix what you find' : ''}, then run the skill's "Check before you finish" list and tell me what you ${s.name === 'interface-review' ? 'found' : 'changed'}.\n\n${s.text}`,
           },
         },
       ],
@@ -276,16 +283,16 @@ for (const s of SKILLS) {
 
 tool(
   'get_tree',
-  'Outline of the layer tree (one line per node with id, size, layout, fill, text). Start shallow and drill in with root_id.',
+  'Outline of the layer tree, one line per node (id, size, layout, fill, text). Start shallow; drill in with root_id.',
   { root_id: z.string().optional(), depth: z.number().int().min(1).max(20).optional(), expand_instances: z.boolean().optional() },
   async a => text(await callEditor('tree', a)),
 );
 
-tool('get_nodes', 'Full JSON for nodes by id (children truncated below depth).', { ids: z.array(z.string()).min(1), depth: z.number().int().min(0).max(10).optional() }, async a => json(await callEditor('nodes', a)));
+tool('get_nodes', 'Full JSON of nodes by id (children cut below depth).', { ids: z.array(z.string()).min(1), depth: z.number().int().min(0).max(10).optional() }, async a => json(await callEditor('nodes', a)));
 
 tool(
   'search_nodes',
-  'Find nodes by name, text content, icon name or id. Optional type filter (frame, text, icon, instance, ...) and root_id scope.',
+  'Find nodes by name, text, icon name or id; optional type filter (frame, text, icon, instance...) and root_id scope.',
   { query: z.string().optional(), type: z.string().optional(), root_id: z.string().optional(), limit: z.number().int().min(1).max(500).optional() },
   async a => {
     const r: string[] = await callEditor('search', a);
@@ -295,7 +302,7 @@ tool(
 
 tool(
   'apply_operations',
-  'Edit the selected file with an atomic batch of operations (insert, update, delete, move, duplicate, replace, scale, instantiate). All succeed or none apply; the batch is one undo step for the user. Requires the edit lock. See get_guide for the syntax.',
+  'Edit the selected design: an atomic batch of insert, update, delete, move, duplicate, replace, scale and instantiate operations (all or none; one undo step). Needs the edit lock. Syntax: get_guide.',
   { operations: z.array(z.record(z.any())).min(1), description: z.string().optional() },
   async ({ operations, description }) => {
     const r = await callEditor('applyOps', { operations, description }, true);
@@ -304,63 +311,52 @@ tool(
 );
 
 tool(
-  'get_comments',
-  'Comments the user pinned on the canvas (threads with the node they are attached to). Treat open comments as requests from the user; answer with reply_comment.',
-  { include_resolved: z.boolean().optional() },
-  async a => {
-    const r: any[] = await callEditor('comments', a);
+  'comments',
+  'Canvas comments the user pinned on layers. Without id: list the open threads (treat them as requests; include_resolved for all). With id: reply (text, shown in the editor; say briefly what you changed) and/or resolve: true. Replying needs the edit lock.',
+  { id: z.string().optional(), text: z.string().optional(), resolve: z.boolean().optional(), include_resolved: z.boolean().optional() },
+  async ({ id, text: reply, resolve, include_resolved }) => {
+    if (id) return json(await callEditor('replyComment', { id, text: reply, resolve, name: session.label }, true));
+    const r: any[] = await callEditor('comments', { include_resolved });
     return r.length ? json(r) : text('No open comments.');
   },
 );
 
 tool(
-  'reply_comment',
-  'Reply to a canvas comment thread (shown to the user in the editor) and/or mark it resolved. Reply after doing what the comment asked, briefly saying what you changed. Requires the edit lock.',
-  { id: z.string(), text: z.string().optional(), resolve: z.boolean().optional() },
-  async a => json(await callEditor('replyComment', { ...a, name: session.label }, true)),
-);
-
-tool(
-  'list_sections',
-  'Sections group top-level frames by feature or area (e.g. "HUD", "Menus", "Saber bench"). Lists each section with its frames and whether the user hid it, plus the frames not in any section. Hidden sections are not rendered on the canvas, which keeps large files fast.',
-  {},
-  async () => json(await callEditor('sections', {})),
-);
-
-tool(
-  'create_section',
-  'Group top-level frames into a named section. Use this to organise files with many top-level frames: the user can then hide or show a whole section at once in the Sections tab, and hidden frames are not rendered (big files stay fast). Frames are not moved; a frame belongs to one section at a time. Get frame ids from get_editor_state or list_sections. Leave hidden false unless the user asked to hide it. Requires the edit lock.',
-  { name: z.string(), frame_ids: z.array(z.string()), hidden: z.boolean().optional() },
-  async a => json(await callEditor('createSection', a, true)),
-);
-
-tool(
-  'update_section',
-  'Rename a section, add or remove its frames, or show/hide it (hidden: true stops its frames rendering on the canvas until shown again). To show only the sections you are working on, use focus_sections. Requires the edit lock.',
-  { id: z.string(), name: z.string().optional(), add_frame_ids: z.array(z.string()).optional(), remove_frame_ids: z.array(z.string()).optional(), hidden: z.boolean().optional() },
-  async a => json(await callEditor('updateSection', a, true)),
-);
-
-tool(
-  'focus_sections',
-  'Show only these sections and hide every other one. Do this before working on one area of a large file: hidden frames are not rendered, so the editor stays fast and screenshots are quicker. Hidden frames can still be read, edited, screenshotted and exported. Tell the user which sections you hid (they can show them again in the Sections tab). Requires the edit lock.',
-  { ids: z.array(z.string()) },
-  async a => json(await callEditor('focusSections', a, true)),
-);
-
-tool(
-  'delete_section',
-  'Delete a section (its frames stay in the file and become visible again). Requires the edit lock.',
-  { id: z.string() },
-  async a => json(await callEditor('deleteSection', a, true)),
+  'sections',
+  'Sections: named groups of top-level frames (by feature or area). Hidden sections are not rendered, which keeps big files fast. action: list | create (name, frame_ids) | update (id; name, add_frame_ids, remove_frame_ids, hidden) | focus (ids: show only these, hide the rest; tell the user) | delete (id; frames stay). Changes need the edit lock. More: get_guide topic "sections".',
+  {
+    action: z.enum(['list', 'create', 'update', 'focus', 'delete']),
+    id: z.string().optional(),
+    ids: z.array(z.string()).optional(),
+    name: z.string().optional(),
+    frame_ids: z.array(z.string()).optional(),
+    add_frame_ids: z.array(z.string()).optional(),
+    remove_frame_ids: z.array(z.string()).optional(),
+    hidden: z.boolean().optional(),
+  },
+  async ({ action, id, ids, name, frame_ids, add_frame_ids, remove_frame_ids, hidden }) => {
+    const need = (v: any, what: string) => {
+      if (v === undefined || v === null || v === '') throw new Error(`sections ${action} needs ${what}`);
+      return v;
+    };
+    if (action === 'list') return json(await callEditor('sections', {}));
+    if (action === 'create') return json(await callEditor('createSection', { name: need(name, 'name'), frame_ids: need(frame_ids, 'frame_ids'), hidden }, true));
+    if (action === 'update') return json(await callEditor('updateSection', { id: need(id, 'id'), name, add_frame_ids, remove_frame_ids, hidden }, true));
+    if (action === 'focus') return json(await callEditor('focusSections', { ids: need(ids, 'ids') }, true));
+    return json(await callEditor('deleteSection', { id: need(id, 'id') }, true));
+  },
 );
 
 tool(
   'lint_design',
-  'Design lint for the whole file or one node (id): literal colors that duplicate a variable, tiny or low-contrast text, fractional positions, empty/hidden layers, too many fonts, plus rendering problems (overflowing text, missing components/variables/icons/fonts). Run after larger edits.',
-  { id: z.string().optional() },
-  async a => {
-    const r: any[] = await callEditor('lint', a);
+  'Check a node or the whole design for problems: overflowing, overlapping or clipped text, missing icons, components, fonts or variables, zero-size nodes, and design lint (colours that duplicate a variable, tiny or low-contrast text, fractional positions, empty or hidden layers, too many fonts). layout_only: just the rendering problems. Run after larger edits.',
+  { id: z.string().optional(), layout_only: z.boolean().optional() },
+  async ({ id, layout_only }) => {
+    if (layout_only) {
+      const r: string[] = await callEditor('checkLayout', { id });
+      return text(r.length ? r.join('\n') : 'No problems found.');
+    }
+    const r: any[] = await callEditor('lint', { id });
     if (!r.length) return text('No problems found.');
     return text(r.map(i => `${i.severity}: ${i.message}${i.key ? ` [#${i.key}]` : ''}${i.fix ? ` (fix: ${JSON.stringify(i.fix.changes)})` : ''}`).join('\n'));
   },
@@ -368,7 +364,7 @@ tool(
 
 tool(
   'export_roblox',
-  'EXPERIMENTAL. Converts a frame into Luau that rebuilds it as Roblox GUI objects (Frame/TextLabel/ImageLabel with UICorner/UIStroke/UIGradient), using measured layout. Only use this when the user explicitly asks for this Roblox export; it is NOT the default way to bring designs into Roblox (keep using whatever workflow the user normally uses). Vector shapes and images become ImageLabel placeholders that need uploaded asset ids. Returns the code; save_path writes it to a .lua/.luau file.',
+  'EXPERIMENTAL Roblox export: a frame as Luau that rebuilds it as Roblox GUI objects. Use ONLY when the user explicitly asks for this export, never as the default way into Roblox. Vectors and images become ImageLabel placeholders. save_path writes a .lua/.luau file.',
   { id: z.string(), units: z.enum(['offset', 'scale']).optional(), center: z.boolean().optional(), save_path: z.string().optional() },
   async ({ id, units, center, save_path }) => {
     const r = await callEditor('exportRoblox', { id, units, center });
@@ -380,42 +376,42 @@ tool(
   },
 );
 
-tool('get_variables', 'Design tokens (variables) and themes of the selected file.', {}, async () => json(await callEditor('getVariables')));
-
 tool(
-  'set_variables',
-  'Create/update variables (merge by name; null deletes one). replace: true replaces all variables. themes optionally sets theme axes, e.g. {"Mode":["Light","Dark"]}. Requires the edit lock.',
-  { variables: z.record(z.any()), replace: z.boolean().optional(), themes: z.record(z.array(z.string())).optional() },
-  async a => json(await callEditor('setVariables', a, true)),
+  'variables',
+  'Design tokens (variables) and themes. Without arguments: read them. variables: create or update by name (null deletes one); replace: true replaces them all; themes sets theme axes, e.g. {"Mode":["Light","Dark"]}. Changes need the edit lock.',
+  { variables: z.record(z.any()).optional(), replace: z.boolean().optional(), themes: z.record(z.array(z.string())).optional() },
+  async a => {
+    if (!a.variables && !a.themes) return json(await callEditor('getVariables'));
+    return json(await callEditor('setVariables', { variables: a.variables ?? {}, replace: a.replace, themes: a.themes }, true));
+  },
 );
 
-tool('list_components', 'Reusable components in the selected file with instance counts.', {}, async () => {
+tool('list_components', 'Reusable components in the selected design, with instance counts.', {}, async () => {
   const r: string[] = await callEditor('components');
   return text(r.length ? r.join('\n') : 'No components (mark a node reusable: true to create one).');
 });
 
-tool('get_selection', 'What the user currently has selected in the editor (ids, summaries and JSON).', {}, async () => {
-  const r = await callEditor('selection');
-  return r.length ? json(r) : text('Nothing is selected in the editor.');
-});
-
 tool(
-  'set_selection',
-  'Select nodes in the editor to point the user at something. Does not move the user\'s viewport unless zoom: true (only use that when the user asked to be shown the result, since it interrupts their navigation).',
-  { ids: z.array(z.string()), zoom: z.boolean().optional() },
-  async a => json(await callEditor('setSelection', a)),
+  'selection',
+  'The user\'s selection in the editor. Without ids: what is selected (ids, summaries, JSON). ids: select those nodes to point the user at something; zoom: true also moves their view (only when they asked to be shown).',
+  { ids: z.array(z.string()).optional(), zoom: z.boolean().optional() },
+  async ({ ids, zoom }) => {
+    if (ids) return json(await callEditor('setSelection', { ids, zoom }));
+    const r = await callEditor('selection');
+    return r.length ? json(r) : text('Nothing is selected in the editor.');
+  },
 );
 
 server.registerTool(
   'screenshot',
   {
     description:
-      'Render a node (default: the user\'s selection) to a PNG image so you can check the result visually. max_size caps the longest side in pixels (default 1280). background puts transparent artwork on "dark", "light", "checker" or a #hex colour (white line art is invisible without it). sizes renders an icon preview at several pixel sizes side by side (e.g. [256, 64, 32, 16]) to check it still reads when small.',
+      'Screenshot a node (default: the selection) as a PNG to check the result. max_size: longest side (default 1280). background: "dark" | "light" | "checker" | #hex behind transparent art. sizes: an icon at several pixel sizes side by side, e.g. [256, 64, 32, 16].',
     inputSchema: {
       id: z.string().optional(),
       scale: z.number().min(0.1).max(4).optional(),
       max_size: z.number().int().min(64).max(4096).optional(),
-      background: z.string().optional().describe('"dark" | "light" | "checker" | "#RRGGBB"'),
+      background: z.string().optional(),
       sizes: z.array(z.number().int().min(8).max(1024)).max(8).optional(),
     },
   },
@@ -430,15 +426,10 @@ server.registerTool(
   }) as any,
 );
 
-tool('check_layout', 'Find problems in a node (default: whole file): overflowing or overlapping text, content hidden by clipping, missing icons/components/fonts, undefined variables, zero-size nodes.', { id: z.string().optional() }, async a => {
-  const r: string[] = await callEditor('checkLayout', a);
-  return text(r.length ? r.join('\n') : 'No problems found.');
-});
-
 tool(
   'export_node',
-  'Export a node to a file next to the .pen file (default exports/<name>.<format>). format: png | jpg | svg | html.',
-  { id: z.string(), format: z.enum(['png', 'jpg', 'svg', 'html']).optional(), scale: z.number().min(0.1).max(8).optional(), path: z.string().optional().describe('Target path, relative to the .pen file') },
+  'Export a node to a png, jpg, svg or html file next to the design (default exports/<name>.<format>).',
+  { id: z.string(), format: z.enum(['png', 'jpg', 'svg', 'html']).optional(), scale: z.number().min(0.1).max(8).optional(), path: z.string().optional().describe('Relative to the design') },
   async ({ id, format, scale, path: target }) => {
     const s = requireSelected();
     const r = await rpc(s.bridge, 'export', { path: s.path, target, params: { id, format, scale } });
@@ -448,70 +439,50 @@ tool(
 
 tool(
   'ai_pen_requests',
-  'Drawings the user asked AI Pen for: they dragged a box on the canvas and described it (kind "draw"), or asked for a change to an AI Pen drawing (kind "change", with frame_id). You are the pen: draw each one with ai_pen_draw. Tool notes tell you when requests are waiting.',
-  {},
-  async () => json(await callEditor('aiPenRequests', {})),
-);
-
-tool(
-  'ai_pen_draw',
-  [
-    'Draw with AI Pen: the user watches each call trace onto the canvas stroke by stroke under an "AI Pen" cursor. Pass request_id for a user request (its box is used), frame_id to keep drawing in an existing frame, or x/y/width/height (+parent) for a new drawing.',
-    'svg: SVG elements (<path>, <circle>, <rect>, <g>...) in the frame’s own coordinates, 0..width by 0..height (a full <svg> with its own viewBox also works). No <text> or <image>.',
-    'Draw like a designer, not in one go: (1) decide a spec first (stroke width, line caps, palette, corner radius; match artwork already in the file), (2) one call per pass: big blocking shapes/silhouette, then secondary forms, then details and highlights, (3) after each pass call screenshot on the frame_id and compare it with the request, fixing proportions in the next pass (clear: true redraws the frame, or edit single paths with apply_operations), (4) prefer few, smooth cubic Bézier paths and give shapes ids, (5) close-up check: call check_drawing on the frame and fix every joint it reports (a stroke end meeting a line must end exactly on that line’s centre), then finish with done: true.',
-    'Requests may list reference_ids (image layers under the box), and the user may attach a reference in chat: measure it with analyze_image and check with compare_to_reference rather than estimating by eye.',
-    'Requires the edit lock.',
-  ].join(' '),
-  {
-    request_id: z.string().optional().describe('From ai_pen_requests'),
-    frame_id: z.string().optional().describe('Keep drawing in this frame (returned by the first call)'),
-    svg: z.string().optional().describe('SVG elements for this pass, in frame coordinates'),
-    x: z.number().optional(),
-    y: z.number().optional(),
-    width: z.number().positive().optional(),
-    height: z.number().positive().optional(),
-    parent: z.string().optional().describe('Frame to draw into for a new drawing (default: top level)'),
-    name: z.string().optional(),
-    prompt: z.string().optional().describe('What this drawing is (stored on the frame) when there is no request'),
-    clear: z.boolean().optional().describe('Remove everything in the frame before this pass'),
-    done: z.boolean().optional().describe('Last pass: completes the request'),
-    match_aspect: z
-      .boolean()
-      .optional()
-      .describe('First pass only: the new frame keeps the box width and takes its height from the svg viewBox, so a reference drawn in its own pixel coordinates fills the frame exactly (otherwise the art is fitted inside the box)'),
-  },
-  async a => json(await callEditor('aiPenDraw', a, true)),
-);
-
-tool(
-  'ai_pen_wait',
-  'Wait for the user to ask AI Pen for a drawing (they press Shift+P on the canvas, drag a box and describe it). Returns as soon as a request is waiting in any open design, with the file to select_file; returns empty after timeout_seconds. Use it when the user wants you to keep drawing their AI Pen requests: draw each one, then call ai_pen_wait again.',
-  { timeout_seconds: z.number().int().min(1).max(600).optional() },
-  async ({ timeout_seconds }) => {
-    const until = Date.now() + (timeout_seconds ?? 240) * 1000;
+  'AI Pen drawing requests the user made on the canvas (a box plus a description, or a change to an AI Pen drawing). Draw each with ai_pen_draw. wait_seconds: wait up to that long for the next request in any open design (to keep drawing as they ask).',
+  { wait_seconds: z.number().int().min(1).max(600).optional() },
+  async ({ wait_seconds }) => {
+    if (!wait_seconds) return json(await callEditor('aiPenRequests', {}));
+    const until = Date.now() + wait_seconds * 1000;
     for (;;) {
       const pending = await pendingAll();
       if (pending.length) return json({ waiting: pending, next: 'select_file on the file (if not already selected), then draw each request with ai_pen_draw (request_id).' });
-      if (Date.now() >= until) return text('No AI Pen requests arrived. Call ai_pen_wait again to keep waiting.');
+      if (Date.now() >= until) return text('No AI Pen requests arrived. Call ai_pen_requests with wait_seconds again to keep waiting.');
       await new Promise(r => setTimeout(r, 1500));
     }
   },
 );
 
 tool(
+  'ai_pen_draw',
+  'Draw with AI Pen: the user watches each call trace onto the canvas. One call per pass (big shapes, then details), screenshot between passes, check_drawing before done: true. svg: elements in the frame\'s own coordinates (no text or images). Target: request_id, frame_id (keep drawing) or x/y/width/height. Needs the edit lock. How to draw well: get_guide topic "drawing".',
+  {
+    request_id: z.string().optional(),
+    frame_id: z.string().optional(),
+    svg: z.string().optional(),
+    x: z.number().optional(),
+    y: z.number().optional(),
+    width: z.number().positive().optional(),
+    height: z.number().positive().optional(),
+    parent: z.string().optional(),
+    name: z.string().optional(),
+    prompt: z.string().optional().describe('What it is, when there is no request'),
+    clear: z.boolean().optional().describe('Empty the frame first'),
+    done: z.boolean().optional().describe('Last pass'),
+    match_aspect: z.boolean().optional().describe('First pass: height from the svg viewBox'),
+  },
+  async a => json(await callEditor('aiPenDraw', a, true)),
+);
+
+tool(
   'analyze_image',
-  [
-    'Measure a reference image exactly instead of guessing: size, background and palette, every separate shape (bounding box, area, fill ratio, mean colour, centre, a hint like bar/disc/triangle/outline), and optional probes: colour runs along rows (probes.rows), columns (probes.cols) and circles (probes.rings: angles of arcs around a centre).',
-    'zoom returns a pixel-exact enlarged crop with a ruler in image pixels, for reading small details like lettering or icon parts.',
-    'Source: path (an image file, e.g. one the user attached; absolute or relative to the design file) or id (a node: an image layer, or any frame rendered at scale).',
-    'For 1:1 remakes: analyze_image, build the SVG from the numbers (a viewBox the size of the image keeps coordinates identical), draw it with ai_pen_draw or insert_svg, then compare_to_reference and fix what it reports.',
-  ].join(' '),
+  'Measure a reference image exactly: size, palette and every shape (box, area, colour, centre, kind), plus probes along rows, columns and rings, and zoom for a pixel-exact enlarged crop with a ruler. Source: path (image file) or id (a layer). For 1:1 remakes; details: get_guide topic "reference".',
   {
     path: z.string().optional(),
     id: z.string().optional(),
-    scale: z.number().min(0.1).max(8).optional().describe('Render scale when measuring a node (default 1)'),
-    region: z.object({ x: z.number(), y: z.number(), w: z.number(), h: z.number() }).optional().describe('Only list shapes inside this area'),
-    threshold: z.number().min(1).max(441).optional().describe('Colour distance from the background that counts as a shape (default 40)'),
+    scale: z.number().min(0.1).max(8).optional(),
+    region: z.object({ x: z.number(), y: z.number(), w: z.number(), h: z.number() }).optional(),
+    threshold: z.number().min(1).max(441).optional(),
     max_shapes: z.number().int().min(1).max(1000).optional(),
     min_area: z.number().int().min(1).optional(),
     probes: z
@@ -519,7 +490,7 @@ tool(
         rows: z.array(z.number()).max(40).optional(),
         cols: z.array(z.number()).max(40).optional(),
         rings: z.array(z.object({ cx: z.number(), cy: z.number(), r: z.number() })).max(20).optional(),
-        threshold: z.number().min(1).max(441).optional().describe("Lower (e.g. 8) to see faint background bands"),
+        threshold: z.number().min(1).max(441).optional(),
       })
       .optional(),
     zoom: z.object({ x: z.number(), y: z.number(), w: z.number(), h: z.number(), scale: z.number().min(1).max(32).optional() }).optional(),
@@ -535,22 +506,17 @@ tool(
 
 tool(
   'read_video',
-  [
-    'Look at a video. You cannot watch one, so this turns a video file into pictures you can read: frames taken at even steps through the clip, each labelled with its number and time.',
-    'Default: 12 frames over the whole video as one contact sheet, which is the way to start. Then look closer: call again with start and end around the part that matters (the frames are spread over just that part), raise count (up to 60, on several sheets), or pass times: [...] with layout: "frames" for larger stills of single moments (up to 20).',
-    'For motion or timing (an animation, a transition, a bug that flashes by) use every with a small step, e.g. start: 3, end: 4, every: 0.05.',
-    'Reads what VS Code can play: H.264 MP4 and WebM. Sound is not read. Needs one design open in Superpencil (the editor does the decoding); no file has to be selected.',
-  ].join(' '),
+  'Watch a video file (MP4, WebM) as numbered, timed frames: by default 12 frames of the whole clip on one sheet. Then narrow in with start/end, count (up to 60), every (seconds, for motion) or times with layout "frames" for large stills. No sound. Details: get_guide topic "video".',
   {
-    path: z.string().describe('The video file: an absolute path, or relative to the selected design'),
-    start: z.number().min(0).optional().describe('Seconds: where to begin (default 0)'),
-    end: z.number().min(0).optional().describe('Seconds: where to stop (default: the end of the video)'),
-    count: z.number().int().min(1).max(60).optional().describe('How many frames, spread evenly from start to end (default 12)'),
-    every: z.number().positive().optional().describe('Instead of count: one frame every this many seconds'),
-    times: z.array(z.number().min(0)).max(60).optional().describe('Instead of count: exactly these moments, in seconds'),
-    layout: z.enum(['sheet', 'frames']).optional().describe('"sheet" (default): small frames in a grid. "frames": each frame as its own larger picture'),
-    columns: z.number().int().min(1).max(8).optional().describe('Frames across a sheet (default: chosen from the shape of the video)'),
-    max_size: z.number().int().min(64).max(2048).optional().describe('layout "frames": longest side of each still in pixels (default 1024)'),
+    path: z.string().describe('Absolute, or relative to the selected design'),
+    start: z.number().min(0).optional(),
+    end: z.number().min(0).optional(),
+    count: z.number().int().min(1).max(60).optional(),
+    every: z.number().positive().optional(),
+    times: z.array(z.number().min(0)).max(60).optional(),
+    layout: z.enum(['sheet', 'frames']).optional(),
+    columns: z.number().int().min(1).max(8).optional(),
+    max_size: z.number().int().min(64).max(2048).optional(),
   },
   async a => {
     const { path: given, ...rest } = a;
@@ -568,13 +534,8 @@ tool(
 
 tool(
   'compare_to_reference',
-  'Check a drawing against the reference it copies: renders node id at the reference\'s pixel size and returns the match score, the worst areas (in reference and frame coordinates) and an image of reference | render | difference. Reference: path (image file) or reference_id (an image layer in the file). Use it after each pass of a 1:1 remake and fix the areas it lists.',
-  {
-    id: z.string(),
-    path: z.string().optional(),
-    reference_id: z.string().optional(),
-    tolerance: z.number().min(0).max(255).optional().describe('Per-channel difference still counted as a match (default 48)'),
-  },
+  'Compare a drawing with the reference it copies: match score, the worst areas, and an image of reference | render | difference. Reference: path (image file) or reference_id (an image layer). Use after each pass of a 1:1 remake.',
+  { id: z.string(), path: z.string().optional(), reference_id: z.string().optional(), tolerance: z.number().min(0).max(255).optional() },
   async ({ id, path: file, reference_id, tolerance }) => {
     if (!file && !reference_id) throw new Error('pass path or reference_id');
     const r = await callEditor('compareReference', { id, reference_id, tolerance, image: file ? readImage(file) : undefined });
@@ -587,12 +548,7 @@ tool(
 
 tool(
   'check_drawing',
-  [
-    'Close-up check for vector artwork: finds every stroke end that stops just short of (or just past) the line it meets, which shows as a bump at the join (round/square caps) or a gap, invisible at 1x but obvious zoomed in.',
-    'Returns each problem with the end to move and where to move it (in the drawing\'s own coordinates), plus magnified close-ups (red ring = the stroke end, green dot = the fix).',
-    'regions: also return close-ups of these areas (drawing coordinates) to inspect small details yourself.',
-    'Run it after the last pass of every drawing (ai_pen_draw / insert_svg) and fix what it finds before telling the user it is done.',
-  ].join(' '),
+  'Close-up check of vector artwork: finds stroke ends that stop just short of or past the line they meet (a bump or gap when zoomed in), with where to move each, and magnified close-ups. regions: extra close-ups. Run after the last pass of every drawing.',
   { id: z.string(), regions: z.array(z.object({ x: z.number(), y: z.number(), w: z.number(), h: z.number() })).max(12).optional() },
   async a => {
     const r = await callEditor('checkDrawing', a);
@@ -604,10 +560,10 @@ tool(
 
 tool(
   'insert_svg',
-  'Draw vector artwork: write SVG markup and it is converted into editable vector nodes (paths, groups) inside a new frame, scaled to width×height. Supports path/rect/circle/ellipse/line/polyline/polygon, <g> transforms, <use>, fill/stroke/opacity, linear & radial gradients and <style> class rules (no text/images/filters). Use for logos, icons, illustrations and decorative artwork. Requires the edit lock.',
+  'Insert SVG markup as editable vector layers (paths, groups) in a new frame scaled to width×height: shapes, transforms, <use>, fills, strokes, gradients and <style> classes (no text, images or filters). For logos, icons, illustrations. Needs the edit lock.',
   {
-    svg: z.string().describe('Complete <svg ...>...</svg> markup with a viewBox'),
-    parent: z.string().optional().describe('Frame id to insert into (default: top level)'),
+    svg: z.string().describe('<svg> markup with a viewBox'),
+    parent: z.string().optional(),
     index: z.number().int().optional(),
     x: z.number().optional(),
     y: z.number().optional(),
@@ -623,7 +579,7 @@ tool(
 
 tool(
   'import_html',
-  'Turn HTML into editable layers: pass html (markup, with its <style> if any) or url (a web address; the page and its stylesheets are fetched, scripts are never run, so pages built by JavaScript import empty or partly). The markup is laid out at width (default 1280; use 390 for a phone layout) and every visible element is read back: boxes become frames with their fills, borders, radii and shadows, text becomes text layers, <img> becomes picture fills, inline <svg> becomes paths. The result is ONE new top-level frame placed to the right of the existing content, with layers at free positions (layout "none"), like the page looks. Use it to bring an existing site or a code mock-up into the design, then restructure what you keep into auto layout and components. Returns the frame id, the number of layers and what could not be imported.',
+  'Import a web page (url) or HTML markup (html) as editable layers: one new frame laid out at width (default 1280; 390 for a phone), with boxes, text, images and inline SVG. Scripts never run. Details: get_guide topic "import".',
   { html: z.string().optional(), url: z.string().optional(), width: z.number().int().min(240).max(3840).optional(), name: z.string().optional() },
   async a => {
     if (!a.html && !a.url) throw new Error('import_html needs html or url');
@@ -634,7 +590,7 @@ tool(
 
 tool(
   'import_figma',
-  'Import a Figma file into the selected design. path is a .fig file on this computer (in Figma: File > Save local copy). One page is imported per call as editable layers placed to the right of the existing content: frames with auto layout, text, vectors as paths, pictures (saved in images/ next to the design), shadows, masks and image crops; component instances come in as plain layers. page is a page name or index; without it the first page that has layers is imported. list_pages: true only lists the pages and changes nothing. Returns the new top-level layer ids, the page list and what could not be converted exactly. Fonts keep Figma\'s names (check_layout reports missing ones). Afterwards, screenshot the result, and turn repeated parts into components.',
+  'Import one page of a Figma .fig file (File > Save local copy) as editable layers: auto layout, text, vectors, pictures. page: name or index (default the first with layers); list_pages: true only lists them. Details: get_guide topic "import".',
   { path: z.string(), page: z.union([z.string(), z.number().int().min(0)]).optional(), list_pages: z.boolean().optional() },
   async ({ path: file, page, list_pages }) => {
     const s = requireSelected();
@@ -665,14 +621,15 @@ tool(
       `Imported page "${r.page}" of ${path.basename(abs)}: ${layers} layers in ${done.ids.length} top-level layer${done.ids.length === 1 ? '' : 's'}${r.images.length ? `, ${r.images.length} picture${r.images.length === 1 ? '' : 's'} in images/` : ''}.\n` +
         `Top-level ids: ${done.ids.slice(0, 40).join(', ')}${done.ids.length > 40 ? `, and ${done.ids.length - 40} more` : ''}\n` +
         (r.warnings.length ? `Not exact:\n- ${r.warnings.join('\n- ')}\n` : '') +
-        `Pages:\n${pages}`,
+        `Pages:\n${pages}` +
+        '\nScreenshot the result, check fonts with lint_design, and turn repeated parts into components.',
     );
   },
 );
 
 tool(
   'remove_background',
-  'Make the background of a node\'s image fill transparent. Built in, nothing is downloaded: it removes what can be reached from the picture\'s border without crossing a clear change of colour, so it works on plain or gently graded backgrounds (icons, product shots, renders, generated art) and NOT on photos with busy backgrounds. The result is saved as a new PNG next to the design (the original stays) and the fill points at it. tolerance 0-100 (default: chosen from the picture) widens or narrows what counts as background; keep_enclosed: true leaves enclosed areas of the background colour (the hole of a ring) in place. Screenshot the node afterwards on a contrasting background to check the edges.',
+  'Remove the background of a layer\'s image fill (built in, no download): plain or gently graded backgrounds, not busy photos. Saves a new PNG next to the design. tolerance 0-100; keep_enclosed: true keeps enclosed background areas. Screenshot on a contrasting background afterwards.',
   { id: z.string(), tolerance: z.number().min(0).max(100).optional(), keep_enclosed: z.boolean().optional() },
   async a => {
     const r = await callEditor('removeBackground', a, true);
@@ -682,7 +639,7 @@ tool(
 
 tool(
   'vectorize_image',
-  'Trace a node\'s image fill into editable vector paths (placed in a new frame beside it). Works best on flat, high-contrast artwork like logos and icons; photos trace poorly. colors: 2 for a monochrome logo, ~8 for flat illustrations, up to 64. detail: 0 (smooth, few points) to 1 (detailed). Requires the edit lock.',
+  'Trace a layer\'s image fill into editable vector paths in a new frame beside it; best on flat logos and icons, poor on photos. colors: 2 (monochrome) to 64; detail: 0 smooth to 1 detailed. Needs the edit lock.',
   { id: z.string(), colors: z.number().int().min(2).max(64).optional(), detail: z.number().min(0).max(1).optional() },
   async a => {
     const r = await callEditor('vectorize', a, true);
@@ -691,36 +648,23 @@ tool(
 );
 
 tool(
-  'write_asset',
-  'Create or overwrite a script (.js) or shader (.glsl) file next to the selected .pen file (also .svg/.json/.txt/.css/.md). Script and shader nodes using it re-render automatically. Requires the edit lock. See get_guide for the script and shader formats.',
-  { path: z.string().describe('Path relative to the .pen file, e.g. "shaders/glow.glsl"'), content: z.string() },
+  'asset',
+  'Read or write a text file next to the design: scripts (.js), shaders (.glsl), .svg, .json, .txt, .css, .md. With content: create or overwrite it (nodes using it re-render; needs the edit lock); without: read it. Formats: get_guide.',
+  { path: z.string().describe('Relative to the design, e.g. "shaders/glow.glsl"'), content: z.string().optional() },
   async ({ path: rel, content }) => {
     const s = requireSelected();
+    if (content === undefined) return text((await rpc(s.bridge, 'readAsset', { path: s.path, rel })).content);
     const r = await rpc(s.bridge, 'writeAsset', { path: s.path, rel, content });
     return text(`Wrote ${r.path}. Reference it as "${r.url}" (scriptUri for script nodes, url for shader fills/effects).`);
   },
 );
 
-tool('read_asset', 'Read a text asset (script, shader, svg…) next to the selected .pen file.', { path: z.string() }, async ({ path: rel }) => {
-  const s = requireSelected();
-  const r = await rpc(s.bridge, 'readAsset', { path: s.path, rel });
-  return text(r.content);
-});
-
-tool('diagnose_editor', 'Debugging aid: the editor UI state (viewport, panels present, modal, selection), how the canvas is drawn (Skia on the graphics card or in software, frames, pictures and far-zoom copies, why Skia stopped if it did) with its live CanvasKit object count, whether performance mode is on, and the recent internal log (errors, agent requests). Use when the user reports the editor misbehaving.', {}, async () => json(await callEditor('diagnose')));
-
 tool(
-  'benchmark',
-  'Performance benchmark for the renderer work (docs/SKIA_REWORK.md). Run it ONLY when the user asks for it: it plays a fixed zoom-out, zoom-in and two pans over the selected design (about 10–20 s, the editor tab must be visible), times every frame (median, 95th percentile, worst), counts DOM elements and puts the view back. It edits nothing. Report the numbers as measured on the user\'s machine with the renderer and performance mode it names.',
-  {},
-  async () => json(await callEditor('benchmark')),
+  'editor_debug',
+  'Debugging aid when the user reports the editor misbehaving. action "diagnose" (default): UI state, how the canvas is drawn, performance mode, recent internal log. action "benchmark": ONLY when the user asks; plays a fixed zoom and pan over the design (10-20 s, tab visible) and times every frame; edits nothing.',
+  { action: z.enum(['diagnose', 'benchmark']).optional() },
+  async ({ action }) => json(await callEditor(action === 'benchmark' ? 'benchmark' : 'diagnose')),
 );
-
-tool('save_file', 'Save the selected file to disk (requires the edit lock).', {}, async () => {
-  const s = requireSelected();
-  const r = await rpc(s.bridge, 'save', { path: s.path });
-  return text(r.saved ? `Saved ${path.basename(s.path)}.` : 'Save was not completed.');
-});
 
 /**
  * `node mcp.cjs --ai-pen-hook`: run by a Claude Code UserPromptSubmit hook. Prints waiting AI Pen requests (which

@@ -27,7 +27,7 @@ Scripts and shaders are the two programmable layers of a design. A script answer
 
 ## In Superpencil
 
-- **Script node**: `{ "type": "script", "scriptUri": "./scripts/name.js", "width": ..., "height": ..., "inputs": { ... }, "clip": true }`. Write the file with `write_asset`; read an existing one with `read_asset` before changing it.
+- **Script node**: `{ "type": "script", "scriptUri": "./scripts/name.js", "width": ..., "height": ..., "inputs": { ... }, "clip": true }`. Write the file with `asset` (path, content); read an existing one with `asset` (path only) before changing it.
 - The file starts with a `/** ... */` header: `@schema 2.11` and one `@input` line per input — `number(min=, max=)`, `color`, `string`, `boolean`, `enum("a", "b")`, or `ref` (a component id to instantiate) — each with a default.
 - The body reads `pencil.width`, `pencil.height` and `pencil.input.<name>`, and must `return` an array of nodes positioned within the node's box. `Math.random()` is seeded per node, so output is stable between renders. There is no DOM and no network.
 - Generated layers are read-only. To change them, `update` the script node's `inputs` or edit the script file; every node using the file re-renders.
@@ -36,7 +36,7 @@ Scripts and shaders are the two programmable layers of a design. A script answer
 - Shaders are WebGL 1.0 fragment shaders. `gl_FragCoord` is in node units with the origin at the top-left and y down. Output premultiplied alpha.
 - Annotate uniforms in a `/** */` comment directly above each: `@resolution`, `@time`, `@mouse`, `@sdf` (signed distance to the node's outline), `@content` (the node's own rendering), `@backdrop` (what is behind it), and for user controls `@label`, `@default`, `@range min, max`, `@color`. A plain sampler uniform takes an image path.
 - Pass variables as uniform or input values (`"$accent"`) so themes apply.
-- After every `write_asset`, take a `screenshot` of the node and run `check_layout`: compile errors are drawn on the node and reported there. For animated shaders, take two screenshots a moment apart to confirm it moves and stays readable.
+- After every `asset`, take a `screenshot` of the node and run `lint_design`: compile errors are drawn on the node and reported there. For animated shaders, take two screenshots a moment apart to confirm it moves and stays readable.
 - Keep assets in `scripts/` and `shaders/` folders beside the design file, named for what they make (`bars.js`, `grain.glsl`), and reuse one file across nodes with different inputs.
 
 ## Check before you finish
@@ -45,7 +45,7 @@ Scripts and shaders are the two programmable layers of a design. A script answer
 - [ ] Every tunable value is an input or annotated uniform with a default and a range; none are hard-coded.
 - [ ] Colours come from variables and look right in each theme.
 - [ ] Resizing the node (try half and double size) keeps the result correct.
-- [ ] `check_layout` reports no script or shader errors; `screenshot` matches the intent.
+- [ ] `lint_design` reports no script or shader errors; `screenshot` matches the intent.
 - [ ] Text over a shader stays readable at every point of the animation.
 - [ ] Generated node count is modest, and heavy shaders are not on many nodes.
 - [ ] The fallback for export or the target platform is written in a `note`.

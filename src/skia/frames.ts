@@ -47,7 +47,7 @@ const keepLayer = (pending: string[]) => !pending.some(isLiveKey);
 
 const cache = new Map<string, Entry>();
 let records = 0;
-/** Time spent recording pictures (layout included), for diagnose_editor. */
+/** Time spent recording pictures (layout included), for editor_debug. */
 let recordMs = 0;
 let slowestRecordMs = 0;
 const pictureListeners = new Set<(key: string) => void>();

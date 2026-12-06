@@ -83,6 +83,9 @@ How working together goes:
   reference clip) and it can look at it: Superpencil turns the video into numbered, timed frames the chat can read,
   and the chat asks for a closer look at the parts that matter. H.264 MP4 and WebM; sound is not read.
 - **Sections.** On big files the chat groups frames into sections and shows only the ones it is working on.
+- **Light on context.** Claude Code loads the server's tool definitions only when a chat uses them (tool search):
+  about 400 tokens up front (the tool names and a short description of the server). If `ENABLE_TOOL_SEARCH` is `false` or `auto` in your Claude Code settings, all of them
+  (about 5,600 tokens) load into every chat; the extension tells you when it sees that.
 
 ### Design skills
 
@@ -231,7 +234,7 @@ just say "polish this" or "review this screen".
   **Reload Window**. Your document is never lost.
 - **Something is drawn wrong** → please open an issue with a screenshot (and the design, if you can share it).
 - **Logs**: VS Code → Output panel → **Superpencil**, or the file `~/.pen-editor/logs/webview.log`. A chat can also
-  read the live state with the `diagnose_editor` tool.
+  read the live state with the `editor_debug` tool.
 - **"claude" not found when registering MCP** → the registration command is copied to your clipboard; run it in a
   terminal where Claude Code is installed.
 - **Is it safe / will antivirus mind?** The extension is plain JavaScript and WebAssembly (no `.exe` or native code).
@@ -243,6 +246,18 @@ just say "polish this" or "review this screen".
 ---
 
 ## What's new
+
+### Unreleased
+- **Leaner MCP server**: 45 tools became 32 and their definitions shrank from about 8,800 to about 5,600 tokens (the
+  how-to detail moved into `get_guide` topics: drawing, reference, video, import, sections). Merged tools keep every
+  option: `sections` (list / create / update / focus / delete), `comments`, `selection`, `variables`, `asset`, `file`
+  (save / release), `design_skills`, `editor_debug` (diagnose / benchmark), `lint_design` (`layout_only` replaces
+  `check_layout`) and `ai_pen_requests` (`wait_seconds` replaces `ai_pen_wait`). Start a new chat after updating.
+- **Camera**: zooming while dragging the canvas no longer throws the view somewhere else (there since 1.0); a flick on
+  a busy design no longer flings the view far away; slow frames no longer stretch a glide.
+- **Performance mode** now also covers moving around: one redraw per screen refresh while the view moves.
+- **Layers panel**: hide / show works on layers inside instances, Ctrl+Shift+H hides or shows a mixed selection as a
+  whole, and double-clicking the eye no longer opens rename.
 
 ### 1.3.0
 - **16 new design skills** (28 in all): landing pages, mobile, app screens, decks, Roblox UI, tables, charts, boards,
@@ -349,7 +364,7 @@ Thanks to the user who reported the stutter and pointed at several of the causes
   again when shown.
 
 ### 0.3.0
-- **AI Pen** (Shift+P), with a hook so drawing requests are never missed, and `ai_pen_wait` for chats that keep
+- **AI Pen** (Shift+P), with a hook so drawing requests are never missed, and `ai_pen_requests` with `wait_seconds` for chats that keep
   drawing as you ask.
 - **Remaking a reference 1:1**: `analyze_image` measures a reference image exactly; `compare_to_reference` scores a
   drawing against it. `check_drawing` finds stroke ends that stop just off the line they meet.

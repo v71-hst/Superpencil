@@ -1,12 +1,13 @@
-// Reference text returned by the get_guide tool.
+// Reference text returned by the get_guide tool (GUIDE without a topic; GUIDE_TOPICS for get_guide topic).
 export const GUIDE = `# .pen format and editing guide (Superpencil MCP)
 
 ## Workflow
 1. list_open_files → select_file (takes the edit lock for this chat; opens the file if needed).
-2. get_editor_state / get_tree to orient yourself; get_selection to see what the user picked.
+2. get_editor_state / get_tree to orient yourself; selection to see what the user picked.
 3. apply_operations to edit (atomic batch = one undo step for the user).
-4. screenshot the frame you changed and check_layout, then fix anything that looks wrong.
-5. save_file when done if the user wants it saved. release_file if another chat needs the file.
+4. screenshot the frame you changed and lint_design, then fix anything that looks wrong.
+5. file (action "save") when done if the user wants it saved; file (action "release") if another chat needs it.
+More detail on demand: get_guide with topic drawing, reference, video, import or sections.
 
 ## Document
 { "version": "2.21", "children": [ ...top-level nodes ], "variables": {...}, "themes": {...} }
@@ -73,17 +74,12 @@ Any node can have link: { "to": "<top-level frame id>" | "__back", "transition":
 Clicking it in Present mode navigates. Use this to wire up flows (buttons -> screens, back buttons -> "__back").
 
 ## Comments
-The user can pin comments on the canvas. Tool results include a note when comments are waiting: read them with get_comments,
-do what they ask, then reply_comment (optionally resolve: true).
+The user can pin comments on the canvas. Tool results include a note when comments are waiting: read them with comments,
+do what they ask, then reply with comments (id, text; optionally resolve: true).
 
 ## Sections
-Files with many top-level frames should be organised into sections: named groups of top-level frames (one per feature
-or area). create_section groups frames without moving them. Frames in hidden sections are not rendered, which keeps big
-files fast, so hide what you are not working on: before working on one area, call focus_sections with the section(s)
-you need (it hides the rest) and tell the user which sections you hid. Hidden frames can still be read, edited,
-screenshotted and exported (export_node, screenshot, export_roblox all work on them). When you add new top-level frames
-to a file that has sections, add them to the right section (update_section add_frame_ids). The user can also switch the
-canvas to the Sections viewer, which shows one section at a time; tool notes say which section they are looking at.
+Files with many top-level frames should be grouped into sections (the sections tool); hidden sections are not
+rendered, so big files stay fast. get_guide topic "sections" has the details.
 
 ## apply_operations
 [
@@ -102,36 +98,14 @@ If any operation is invalid the whole batch is rejected and nothing changes.
 For logos, icons and illustrations, write SVG markup and call insert_svg (frame of editable path nodes, scaled to
 width×height). Keep it clean: a viewBox, flat fills or simple gradients, no text (add text nodes separately).
 Turn artwork you reuse into a component (reusable: true on the frame) instead of inserting copies.
-AI Pen: when the user asks for a drawing (in chat, or as an ai_pen_requests request from the canvas), draw it with
-ai_pen_draw in passes so they watch it come together: spec first (stroke, palette, radius), then big shapes, then
-details, checking a screenshot of the frame after each pass and correcting before going on. Before finishing,
-run check_drawing (close-up check) and fix every joint it reports: a stroke that meets another line must end exactly
-on that line's centre, or its round cap shows as a bump when zoomed in. Then finish with done: true.
-For white or light artwork, screenshot with background: "dark"; for icons, add sizes: [256, 64, 32, 16] to check they
-still read when small. To keep drawing requests as the user makes them, loop on ai_pen_wait.
-Remaking a reference 1:1 (an image the user attached, or reference_ids under an AI Pen box): never estimate by eye.
-analyze_image gives exact shapes, colours and positions (probes for rows/columns/arcs, zoom for small details);
-draw in the image's own pixel coordinates (an svg viewBox the size of the image; match_aspect: true on the first
-ai_pen_draw keeps its proportions); then compare_to_reference and fix the areas it reports. Do not write your own
-measuring scripts: these tools are the workflow.
-vectorize_image traces an image fill into paths (good for flat logos, poor for photos).
-A video the user gives you (a recording of a bug, an animation to copy, a reference clip): read_video turns it into
-numbered, timed frames. Start with the default sheet of the whole clip, then call it again on the part that matters
-(start/end, every: a small step for motion and timing, times + layout "frames" for larger stills). Say which frame
-numbers or times you are describing.
+AI Pen drawings (ai_pen_draw, watched by the user) go in passes: get_guide topic "drawing". Remaking a reference 1:1:
+topic "reference". Videos: topic "video". Imports (Figma, HTML, background removal, tracing): topic "import".
 Prefer icon nodes for standard UI icons and frames/shapes/gradients for decoration; use SVG for custom artwork.
-
-## Bringing things in
-import_figma brings one page of a .fig file in as editable layers (auto layout kept, instances as plain layers).
-import_html turns a web page (url) or markup (html) into one frame of editable layers at free positions; inline SVG
-becomes paths and <img> becomes picture fills. remove_background cuts a plain background out of an image fill.
-vectorize_image traces a picture into paths. After an import, keep what you need and rebuild it with auto layout,
-variables and components rather than leaving hundreds of absolutely placed layers.
 
 ## Scripts (generated content)
 A script node runs a JavaScript file and draws the nodes it returns inside its box:
 { "type": "script", "scriptUri": "./scripts/bars.js", "width": 400, "height": 300, "inputs": { "count": 8 }, "clip": true }
-Write the file with write_asset. It must start with a header declaring the schema and inputs:
+Write the file with asset (path, content). It must start with a header declaring the schema and inputs:
 /**
  * @schema 2.11
  * @input count: number(min=1, max=50) = 12
@@ -169,17 +143,101 @@ void main() {
   gl_FragColor = texture2D(u_content, cell / u_resolution);
 }
 Output is premultiplied alpha (like gl_FragColor in pen.dev). Screenshot after writing a shader: compile errors are shown on the node
-and reported by check_layout.
+and reported by lint_design.
 
 ## Design quality
-The format is only half of it. list_design_skills lists the built-in design skills (un-ai, interface, layout,
-typography, colors, ui, writing, transitions, transitions-dev, accessibility, polish, interface-review);
-get_design_skill loads them. Load the ones that fit before designing or reviewing, and run their checklists
-(check_layout, lint_design, screenshot at full size and as a thumbnail) before you call anything finished.
+The format is only half of it. design_skills lists the built-in design skills (un-ai, interface, layout,
+typography, colors, ui, writing, transitions, accessibility, polish, interface-review and more); design_skills with
+names loads them. Load the ones that fit before designing or reviewing, and run their checklists (lint_design,
+screenshot at full size and as a thumbnail) before you call anything finished.
 
 ## Tips
 - Prefer layout frames (vertical/horizontal + gap/padding) and fill_container over absolute x/y for UI.
-- Reuse existing variables and components (get_variables, list_components) to match the design system.
+- Reuse existing variables and components (variables, list_components) to match the design system.
 - Keep names meaningful: the user sees them in the layers panel.
 - Always screenshot after visual changes.
 `;
+
+// The detail the tool descriptions leave out, read only when needed (get_guide topic).
+export const GUIDE_TOPICS: Record<string, string> = {
+  drawing: `# Drawing with AI Pen (ai_pen_draw)
+The user watches each ai_pen_draw call trace onto the canvas stroke by stroke under an "AI Pen" cursor.
+Target: request_id for a request from ai_pen_requests (its box is used), frame_id to keep drawing in the frame the first
+call returned, or x/y/width/height (+ parent) for a new drawing; prompt says what it is when there is no request.
+svg: SVG elements (<path>, <circle>, <rect>, <g>...) in the frame's own coordinates, 0..width by 0..height (a full
+<svg> with its own viewBox also works). No <text> or <image>.
+Draw like a designer, not in one go:
+1. Decide a spec first: stroke width, line caps, palette, corner radius; match artwork already in the file.
+2. One call per pass: big blocking shapes and silhouette, then secondary forms, then details and highlights.
+3. After each pass, screenshot the frame_id and compare with the request; fix proportions in the next pass
+   (clear: true redraws the frame, or edit single paths with apply_operations).
+4. Prefer few, smooth cubic Bézier paths, and give shapes ids.
+5. Close-up check: check_drawing on the frame, and fix every joint it reports (a stroke end meeting a line must end
+   exactly on that line's centre, or its round cap shows as a bump when zoomed in). Then the last pass with done: true.
+For white or light artwork, screenshot with background: "dark"; for icons add sizes: [256, 64, 32, 16].
+Requests may list reference_ids (image layers under the box), and the user may attach a reference in chat: see topic
+"reference". match_aspect: true on the first pass keeps the box width and takes the height from the svg viewBox, so
+art drawn in a reference's pixel coordinates fills the frame exactly.
+To keep drawing requests as the user makes them: ai_pen_requests with wait_seconds, draw each, wait again.`,
+
+  reference: `# Remaking a reference 1:1 (analyze_image, compare_to_reference)
+Never estimate by eye. analyze_image measures the image: size, background and palette, every separate shape (bounding
+box, area, fill ratio, mean colour, centre, a hint like bar/disc/triangle/outline).
+- Source: path (an image file, e.g. one the user attached; absolute or relative to the design) or id (a layer: an image
+  layer, or any frame rendered at scale).
+- region: only list shapes inside an area. threshold (default 40): colour distance from the background that counts
+  as a shape. max_shapes, min_area limit the list.
+- probes: colour runs along rows (probes.rows), columns (probes.cols) and circles (probes.rings: arcs around a centre);
+  probes.threshold lower (e.g. 8) shows faint background bands.
+- zoom: a pixel-exact enlarged crop with a ruler in image pixels, for small details like lettering or icon parts.
+Then build the SVG from the numbers (a viewBox the size of the image keeps coordinates identical), draw it with
+ai_pen_draw (match_aspect: true) or insert_svg, and run compare_to_reference (path or reference_id; tolerance, default
+48, is the per-channel difference still counted as a match). It renders the drawing at the reference's pixel size and
+returns the score, the worst areas in reference and frame coordinates, and reference | render | difference, plus
+close-ups. Fix the areas it lists and compare again. Do not write your own measuring scripts: these tools are the
+workflow.`,
+
+  video: `# Reading a video (read_video)
+You cannot watch a video, so read_video turns one into pictures: frames taken at even steps, each labelled with its
+number and time.
+- Start with the default: 12 frames over the whole clip as one contact sheet.
+- Then look closer: start and end (seconds) around the part that matters (the frames are spread over just that part),
+  count up to 60 (on several sheets), or times: [...] with layout: "frames" for larger stills of single moments (up to
+  20; max_size sets their size, default 1024). columns sets frames across a sheet.
+- For motion or timing (an animation, a transition, a bug that flashes by) use every with a small step, e.g.
+  start: 3, end: 4, every: 0.05.
+Reads what VS Code can play: H.264 MP4 and WebM. Sound is not read. Needs one design open in Superpencil (its editor
+decodes the video); no file has to be selected. Say which frame numbers or times you are describing.`,
+
+  import: `# Bringing things in
+import_figma: path is a .fig file on this computer (in Figma: File > Save local copy). One page per call, as editable
+layers placed to the right of the existing content: frames with auto layout, text, vectors as paths, pictures (saved
+in images/ next to the design), shadows, masks and image crops; component instances come in as plain layers. page is
+a page name or index (default: the first page with layers); list_pages: true only lists the pages. Fonts keep Figma's
+names (lint_design reports missing ones).
+import_html: html (markup with its <style>) or url (the page and its stylesheets are fetched; scripts are never run,
+so pages built by JavaScript import empty or partly). Laid out at width (default 1280, 390 for a phone); boxes become
+frames with fills, borders, radii and shadows, text becomes text layers, <img> picture fills, inline <svg> paths. The
+result is ONE new top-level frame to the right of the existing content, layers at free positions (layout "none").
+remove_background: removes what can be reached from the picture's border without crossing a clear change of colour,
+so it works on plain or gently graded backgrounds (icons, product shots, renders, generated art), not busy photos. The
+result is a new PNG next to the design (the original stays) and the fill points at it. tolerance 0-100 (default:
+chosen from the picture); keep_enclosed: true leaves enclosed background areas (the hole of a ring).
+vectorize_image traces a picture into paths (good for flat logos, poor for photos).
+After an import, keep what you need and rebuild it with auto layout, variables and components rather than leaving
+hundreds of absolutely placed layers. Screenshot the result first.`,
+
+  sections: `# Sections (the sections tool)
+Sections are named groups of top-level frames, one per feature or area (e.g. "HUD", "Menus"). Organise files with many
+top-level frames into them.
+- action "create" (name, frame_ids, hidden): groups frames without moving them; a frame belongs to one section at a
+  time. Frame ids come from get_editor_state or action "list". Leave hidden false unless the user asked to hide it.
+- action "focus" (ids): shows only these sections and hides every other one. Do this before working on one area of a
+  large file: hidden frames are not rendered, so the editor and screenshots stay fast. Tell the user which sections
+  you hid (they can show them again in the Sections tab).
+- action "update" (id; name, add_frame_ids, remove_frame_ids, hidden). When you add top-level frames to a file that has
+  sections, add them to the right section.
+- action "delete" (id): the frames stay in the file and become visible again.
+Hidden frames can still be read, edited, screenshotted and exported. The user can switch the canvas to the Sections
+viewer, which shows one section at a time; tool notes say which section they are looking at.`,
+};

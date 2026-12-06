@@ -30,19 +30,19 @@ A token is a named decision. `#2B6FFF` is a value; "the colour of things you can
 
 ## In Superpencil
 
-- Read first: `get_variables` returns the file's variables and themes. Extend what exists; do not start a parallel set.
-- Write with `set_variables`. A variable is `{ "type": "color" | "number" | "string" | "boolean", "value": ... }` and is used anywhere as `"$name"`.
+- Read first: `variables` returns the file's variables and themes. Extend what exists; do not start a parallel set.
+- Write with `variables`. A variable is `{ "type": "color" | "number" | "string" | "boolean", "value": ... }` and is used anywhere as `"$name"`.
 - A themed value is a list: `"value": [ { "value": "#FFFFFF" }, { "value": "#111418", "theme": { "Mode": "Dark" } } ]`, with the axes declared in `themes: { "Mode": ["Light", "Dark"] }`. The first entry is the default.
 - More than one axis is allowed (`"Mode"` and `"Brand"`, or `"Device"`). Each role token lists only the combinations where it differs.
 - Preview a theme by setting `theme: { "Mode": "Dark" }` on a frame: everything inside, instances included, resolves in that theme. Put a Light and a Dark copy of a key screen side by side.
 - Numbers work the same way: `gap: "$space-4"`, `cornerRadius: "$radius-md"`, `fontSize: "$text-lg"`, `padding` entries. A `Device` axis can change spacing and type sizes between phone and desktop.
 - Find literals to convert with `lint_design`: it reports literal colours that duplicate a variable, with the fix. Apply the replacements in one `apply_operations` batch.
 - A shared library file (`imports`) carries its variables with its components, so a kit file is also the token source.
-- For code: `get_variables` output maps one to one to CSS custom properties; load `to-code` for the mapping and `roblox-ui` for a Luau theme table.
+- For code: `variables` output maps one to one to CSS custom properties; load `to-code` for the mapping and `roblox-ui` for a Luau theme table.
 
 ## Check before you finish
 
-- [ ] `get_variables`: every design-facing token is named by role; base tokens are not used directly on layers.
+- [ ] `variables`: every design-facing token is named by role; base tokens are not used directly on layers.
 - [ ] `lint_design` reports no literal colours that duplicate a variable.
 - [ ] One key screen `screenshot` in each theme: nothing is invisible, nothing is still a light-theme colour in dark.
 - [ ] Text-on-fill pairs meet contrast in every theme (load `accessibility`).

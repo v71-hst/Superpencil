@@ -31,9 +31,9 @@ An application is a workplace. People come back to it every day, learn where thi
 - Build the shell as one component: a horizontal frame with the sidebar (fixed width, height `"fill_container"`) and a vertical frame holding the top bar and a content `slot`. Each screen is an instance of the shell with its own content in the slot, so a navigation change is one edit.
 - Sidebar items, table rows, form fields, buttons and badges are components with `states` (hover, pressed, disabled; add your own such as selected). Mark the current navigation item by setting the instance's `state`.
 - Tables: load `data-tables`. Charts: load `charts`. Forms and dialogs: `interface` and `ui`.
-- Put surface, border, text and accent colours in variables with a Light and a Dark value, and spacing and radius in number variables. Check `get_variables` before adding any: reuse beats duplicate tokens.
+- Put surface, border, text and accent colours in variables with a Light and a Dark value, and spacing and radius in number variables. Check `variables` before adding any: reuse beats duplicate tokens.
 - A side panel or dialog over a screen: duplicate the screen frame, add a scrim rectangle and the panel with `layoutPosition: "absolute"`, and `link` the opening button to that frame with `dissolve`.
-- Organise by object: `create_section` per area (Orders, Players, Settings) and `focus_sections` on the one you are editing; app files grow past fifty frames quickly.
+- Organise by object: `sections` (create) per area (Orders, Players, Settings) and `sections` (focus) on the one you are editing; app files grow past fifty frames quickly.
 - Fill tables and lists with believable data (load `writing`): varied lengths, a long name, a zero, a negative, a missing value.
 
 ## Check before you finish
@@ -44,7 +44,7 @@ An application is a workplace. People come back to it every day, learn where thi
 - [ ] `screenshot` at max_size 400: you can tell navigation, header and content apart, and find the primary action.
 - [ ] The design still works at 1280 wide: nothing essential is cut off, the table has a plan for extra columns.
 - [ ] Empty, loading and error versions exist for at least the main collection screen.
-- [ ] `lint_design` shows no literal colours that duplicate a variable; `check_layout` is clean.
+- [ ] `lint_design` is clean: no literal colours that duplicate a variable, no layout problems.
 
 ## Common mistakes
 

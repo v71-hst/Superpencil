@@ -54,3 +54,27 @@ mean tool search works and the cost is already ~500 tokens; listed with their si
 
 Expected: ~8,800 -> ~3,500 tokens when tools load upfront; ~500 -> ~350 when deferred.
 Steps 1-3 change no tool names and are safe to do first; step 4 changes the tool API.
+
+## Done (same measuring script)
+
+| | Before | After |
+|---|---|---|
+| Tools | 45 | 32 |
+| Server instructions | 649 | 448 |
+| Tool names | 616 | 402 |
+| Descriptions | 14,855 | 7,211 |
+| Input schemas | 12,633 | 9,785 |
+| **All tool definitions** | **31,823 (~8,800 tokens)** | **20,057 (~5,600 tokens)** |
+
+- Deferred (tool search on, the normal case): names + instructions, ~1,265 -> ~850 characters, plus Claude Code's
+  `mcp__pen-editor__` prefix per name (45 -> 32 of them): about 560 -> 400 tokens.
+- Loaded upfront: ~8,800 -> ~5,600 tokens (-37%). Short of the ~3,500 estimate: the schemas keep every option, and the
+  SDK adds a `$schema` line to each (~50 characters); removing it would mean patching SDK internals.
+- The how-to text left the descriptions for `get_guide` topics: drawing, reference, video, import, sections.
+- Merged: sections (5 to 1), comments, selection, variables, asset, file (save / release), design_skills,
+  editor_debug (diagnose / benchmark), lint_design (layout_only = the old check_layout), ai_pen_requests
+  (wait_seconds = the old ai_pen_wait). Every option of the old tools is kept.
+- The extension warns once on registering when ENABLE_TOOL_SEARCH (false / auto) or
+  CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS makes all tools load in every chat. It never edits those settings.
+- Tests: tests/mcpcalls.mjs (new, 28 PASS: each merged tool reaches the right editor call, the edit lock only when
+  writing), tests/skills.mjs 12 PASS (every tool a skill names exists).

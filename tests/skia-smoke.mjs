@@ -87,7 +87,7 @@ ok('context never restored: Skia draws in software', fellBack && after.canvas &&
 ok('frames are still drawn after the fallback', after.frames > 0 && after.frames === framesBefore, `${framesBefore} -> ${after.frames} top-level frames`);
 ok('the user is told once', /drawing in software/.test(after.toast ?? ''), after.toast ?? 'no toast');
 const diag = await page.evaluate(() => window.__penAgent('diagnose', {}));
-ok('diagnose_editor reports the renderer', !diag.renderer?.failure && diag.renderer?.skia?.mode === 'software', JSON.stringify({ failure: diag.renderer?.failure, mode: diag.renderer?.skia?.mode }));
+ok('editor_debug reports the renderer', !diag.renderer?.failure && diag.renderer?.skia?.mode === 'software', JSON.stringify({ failure: diag.renderer?.failure, mode: diag.renderer?.skia?.mode }));
 const px3 = await probe();
 ok('and draws in software (readback of the known rectangle)', isRed(px3), JSON.stringify(px3));
 await page.evaluate(() => window.__penSkia.setDebugRects([]));

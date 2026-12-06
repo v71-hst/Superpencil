@@ -33,19 +33,19 @@ An import gives you a picture of a design, not a design. The layers look right b
 - `import_html` takes a URL or markup and a layout width (1280 by default; 390 for a phone view). It returns one frame of layers at free positions and reports what it could not import.
 - `insert_svg` converts SVG markup into a frame of editable paths and reports skipped elements.
 - `analyze_image` measures a picture's shapes, colours and positions, which beats estimating by eye when rebuilding from a screenshot; `vectorize_image` traces flat artwork; `remove_background` cuts a subject off a plain backdrop.
-- Take stock: `get_tree` for the outline, `get_editor_state` for counts, `lint_design` for literal colours, fractional positions, empty and hidden layers and too many fonts, `check_layout` for missing fonts, icons and overflow. The lint output is your to-do list.
-- Harvest tokens with `set_variables`, then apply lint's suggested fixes in one `apply_operations` batch.
+- Take stock: `get_tree` for the outline, `get_editor_state` for counts, `lint_design` for literal colours, fractional positions, empty and hidden layers, too many fonts, and missing fonts, icons and overflow. The lint output is your to-do list.
+- Harvest tokens with `variables`, then apply lint's suggested fixes in one `apply_operations` batch.
 - Rebuild a section by inserting a new auto-layout frame next to the raw one and using `move` to bring the keepers into it in order, rather than editing coordinates in place. For a simple region, `replace` the raw frame with a cleanly written one.
 - Convert repeats: make the best copy `reusable: true`, then `replace` the others with `ref` instances carrying their text and pictures as overrides.
 - Verify by comparison: `screenshot` the raw import and the rebuilt frame at the same size and view them together; small spacing differences from snapping to the scale are expected, missing content is not.
-- Keep raw imports in their own section (`create_section`, named "Imported") and hide it with `focus_sections`; delete it when the rebuild is accepted.
+- Keep raw imports in their own section (`sections` (create), named "Imported") and hide it with `sections` (focus); delete it when the rebuild is accepted.
 - Replace standard pictograms that came in as paths with `icon` nodes from the matching library.
 
 ## Check before you finish
 
 - [ ] The rebuilt frame matches the raw import in a side-by-side `screenshot`, apart from deliberate snapping.
 - [ ] `lint_design` reports no literal colours that duplicate a variable, no fractional positions, no empty or hidden leftovers.
-- [ ] `check_layout` reports no missing fonts, icons or components and no overflow.
+- [ ] `lint_design` reports no missing fonts, icons or components and no overflow.
 - [ ] No important layer is placed by x/y inside a frame that could use auto layout.
 - [ ] Repeated elements are instances of components (`list_components` shows them with sensible counts).
 - [ ] No layer the user will touch is still called `div`, `Frame 123` or `Group 7`.

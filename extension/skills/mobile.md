@@ -34,7 +34,7 @@ A phone screen is small, held in one hand, used in short bursts and operated wit
 - Make hit areas real: an `icon` of 24 sits inside a 44 × 44 frame with `alignItems` and `justifyContent` set to center.
 - Lay the screens out left to right in flow order and connect them with `link` (`slide-left` into a detail, `"__back"` on back buttons, `slide-up` for sheets) so the user can tap through in Present mode.
 - Use a themed variable set for light and dark (`themes: { "Mode": ["Light", "Dark"] }`) and show one key screen in both by setting `theme` on a duplicate.
-- Group each flow in a section with `create_section` once the file has more than a dozen screens.
+- Group each flow in a section with `sections` (create) once the file has more than a dozen screens.
 
 ## Check before you finish
 
@@ -44,7 +44,7 @@ A phone screen is small, held in one hand, used in short bursts and operated wit
 - [ ] No text under 12; body text is 16 or 17.
 - [ ] Loading, empty and error versions exist for the screens that fetch data.
 - [ ] Back and close work in Present mode on every screen you linked.
-- [ ] `check_layout` reports no overflowing text with the longest realistic content (long names, large prices, another language).
+- [ ] `lint_design` reports no overflowing text with the longest realistic content (long names, large prices, another language).
 
 ## Common mistakes
 

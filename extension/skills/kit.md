@@ -33,11 +33,11 @@ A component is a promise: this thing looks and behaves the same everywhere, and 
 ## In Superpencil
 
 - Any node becomes a component with `reusable: true`. Use the `instantiate` operation to place it; nodes inside an instance are addressed as `<instanceId>/<childId>`, and an `update` on such an id is stored as an override.
-- Start every task with `list_components` and `get_variables`. If the file has a kit, your job is to use it: instantiate, override, fill slots. Add to it only when nothing fits.
+- Start every task with `list_components` and `variables`. If the file has a kit, your job is to use it: instantiate, override, fill slots. Add to it only when nothing fits.
 - **States**: `states: { "hover": { "root": {...}, "descendants": { "<child>": {...} } }, ... }` on the component. An instance picks one with `state`. Hover and pressed play automatically in Present mode; other names (selected, error, loading) are set per instance.
 - **Slots**: a frame inside the component with `slot: []`, or with a list of suggested component ids. Fill it from the instance through `overrides` with a `children` array. One card with a body slot replaces five card variants.
 - **Libraries**: keep a shared kit in its own file and bring it into others with `imports: { "kit": "./kit.spen" }`. Its components appear in `list_components` as `kit:<id>` and are edited only in the library file.
-- Lay the kit out in its own section (`create_section`, named "Kit" or "Components"): one labelled row per component showing each state as an instance with `state` set, and hide it with `focus_sections` while working on screens.
+- Lay the kit out in its own section (`sections` (create), named "Kit" or "Components"): one labelled row per component showing each state as an instance with `state` set, and hide it with `sections` (focus) while working on screens.
 - To convert repeats: make the best copy the component, then `replace` the other copies with `ref` instances carrying their content as overrides, all in one `apply_operations` batch.
 - Custom marks and icons used more than once (`insert_svg` output) should be components too.
 
@@ -45,7 +45,7 @@ A component is a promise: this thing looks and behaves the same everywhere, and 
 
 - [ ] `list_components`: no near-duplicates, no component with zero instances that is not part of the kit's intended set.
 - [ ] Each interactive component has hover, pressed, focus and disabled, visible on the kit page.
-- [ ] Each component survives a long label, a short label and missing optional content (`check_layout` on test instances).
+- [ ] Each component survives a long label, a short label and missing optional content (`lint_design` on test instances).
 - [ ] `lint_design` finds no literal colours inside components.
 - [ ] Same-size controls share a height; radii come from the scale.
 - [ ] Screens contain instances, not detached copies, of anything the kit provides.

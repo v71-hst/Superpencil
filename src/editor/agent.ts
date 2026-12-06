@@ -40,19 +40,19 @@ function agentNotes(): string[] {
   const r = reviewStatus();
   if (r) notes.push(r);
   const open = openForAgent(useStore.getState().doc);
-  if (open.length) notes.push(`The user left ${open.length} open comment${open.length > 1 ? 's' : ''} on the canvas waiting for a reply: call get_comments.`);
+  if (open.length) notes.push(`The user left ${open.length} open comment${open.length > 1 ? 's' : ''} on the canvas waiting for a reply: call comments.`);
   const doc = useStore.getState().doc;
   const sections = sectionsOf(doc);
   const roots = doc?.children?.length ?? 0;
   if (!sections.length && roots >= 30)
-    notes.push(`This file has ${roots} top-level frames and no sections. Grouping them with create_section (one section per feature or area, e.g. "HUD", "Menus") lets you and the user hide whole groups, and hidden frames aren't rendered, which keeps a big file fast. Offer this to the user, or do it when they ask to organise the file.`);
+    notes.push(`This file has ${roots} top-level frames and no sections. Grouping them with the sections tool (action create) (one section per feature or area, e.g. "HUD", "Menus") lets you and the user hide whole groups, and hidden frames aren't rendered, which keeps a big file fast. Offer this to the user, or do it when they ask to organise the file.`);
   const hidden = sections.filter(x => x.hidden);
   const st = useStore.getState();
   const pen = st.aiPenRequests.filter(r => r.status === 'waiting');
   if (pen.length)
     notes.unshift(`AI Pen: the user is waiting for ${pen.length} drawing request${pen.length > 1 ? 's' : ''} (${pen.map(r => `"${r.prompt.slice(0, 60)}"`).join(', ')}). Call ai_pen_requests, then draw each with ai_pen_draw.`);
   if (sections.length && !hidden.length && roots >= 30 && st.viewer !== 'sections')
-    notes.push(`All ${sections.length} sections are visible. Before working on one area, call focus_sections with the section(s) you need: the others stop rendering, so the editor (and your screenshots) stay fast. Tell the user which sections you hid; they can show them again in the Sections tab.`);
+    notes.push(`All ${sections.length} sections are visible. Before working on one area, call sections (action focus) with the section(s) you need: the others stop rendering, so the editor (and your screenshots) stay fast. Tell the user which sections you hid; they can show them again in the Sections tab.`);
   if (hidden.length) notes.push(`Hidden sections (not drawn on the canvas): ${hidden.map(x => x.name).join(', ')}. You can still read, edit, screenshot and export their frames. Show a hidden section only if the task needs it on screen.`);
   if (st.viewer === 'sections') {
     const cur = viewerSections(doc).find(x => x.id === st.viewerSection) ?? viewerSections(doc)[0];
@@ -264,7 +264,7 @@ export async function handleAgentRequest(method: string, params: any): Promise<a
     }
     case 'focusSections': {
       const ids: string[] = params.ids ?? [];
-      if (!ids.length) throw new Error('ids is required (section ids from list_sections)');
+      if (!ids.length) throw new Error('ids is required (section ids from sections, action list)');
       focusSections(ids);
       flushEdits();
       return { ok: true, hidden: sectionsOf(useStore.getState().doc).filter(x => x.hidden).map(x => x.name), notes: agentNotes() };
@@ -285,7 +285,7 @@ export async function handleAgentRequest(method: string, params: any): Promise<a
     }
     case 'replyComment': {
       const c = commentsOf(doc).find(x => x.id === params.id);
-      if (!c) throw new Error(`comment "${params.id}" not found (use get_comments)`);
+      if (!c) throw new Error(`comment "${params.id}" not found (use comments)`);
       if (params.text) postMessage(c.id, { author: 'agent', name: params.name, text: String(params.text).slice(0, 4000), t: Date.now() });
       if (params.resolve !== undefined) setResolved(c.id, !!params.resolve);
       flushEdits();
@@ -300,7 +300,7 @@ export async function handleAgentRequest(method: string, params: any): Promise<a
     case 'getVariables':
       return { variables: doc.variables ?? {}, themes: doc.themes ?? {}, activeTheme: { ...defaultTheme(doc), ...(s.previewTheme ?? {}) } };
     case 'setVariables': {
-      agentEdit('set_variables', () => s.edit(d => {
+      agentEdit('variables', () => s.edit(d => {
         if (params.replace) d.variables = {};
         d.variables ??= {};
         for (const [k, v] of Object.entries(params.variables ?? {})) {

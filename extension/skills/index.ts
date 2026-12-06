@@ -1,4 +1,4 @@
-// The design skills served by the MCP server (list_design_skills / get_design_skill, and as MCP prompts). Each one is a
+// The design skills served by the MCP server (design_skills, and as MCP prompts). Each one is a
 // Markdown file in this folder, bundled as text (esbuild --loader:.md=text). get_guide stays the format reference;
 // these say how to design well with it.
 import accessibility from './accessibility.md';
@@ -111,7 +111,7 @@ export function findSkill(name: string): DesignSkill | undefined {
 export const SKILL_INDEX = `# Design skills (Superpencil)
 
 Short, specific guides for designing well in a .spen / .pen file. Load the ones that fit the task with
-get_design_skill (several names in one call) BEFORE you design, and follow their "Check before you finish" lists.
+design_skills (several names in one call) BEFORE you design, and follow their "Check before you finish" lists.
 get_guide is the format reference; these are about quality.
 
 ${SKILLS.map(s => `- ${s.name} (${s.title}): use when ${s.when}`).join('\n')}

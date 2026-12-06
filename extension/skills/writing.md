@@ -39,7 +39,7 @@ Cut these on sight unless the user's own material uses them: seamless, effortles
 - Text lives in `content` on text nodes. Find all of it with `search_nodes` (by type text, or by a word) and read it in one pass, the way a person would meet it.
 - The editor has Find & Replace for a term used inconsistently across a file; for the AI, `search_nodes` then one `apply_operations` batch of `update`s.
 - Instance text is overridden per instance (`overrides: { "<childId>": { "content": "Save changes" } }`); do not detach a component to change its label.
-- After changing text, run `check_layout`: longer words overflow and wrap. Fix by wording first, width second, font size last.
+- After changing text, run `lint_design`: longer words overflow and wrap. Fix by wording first, width second, font size last.
 - If the file has a `context` or `note` describing voice or product terms, follow it. If you set the vocabulary yourself, record it in a note so the next pass stays consistent.
 
 ## Check before you finish
@@ -51,7 +51,7 @@ Cut these on sight unless the user's own material uses them: seamless, effortles
 - [ ] Sentence case throughout; no stray full stops on labels; no exclamation marks.
 - [ ] Every error says what to do; every empty state offers the first action.
 - [ ] None of the give-away words above.
-- [ ] `check_layout` is clean after the changes.
+- [ ] `lint_design` is clean after the changes.
 
 ## Common mistakes
 

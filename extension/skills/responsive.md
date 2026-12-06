@@ -40,14 +40,14 @@ Responsive design is not three pictures of a page; it is one set of rules about 
 - Use a `Device` theme axis for values that change with width: `themes: { "Device": ["Desktop", "Tablet", "Phone"] }`, variables such as `page-margin`, `section-gap` and `hero-size` with a value per device, and `theme: { "Device": "Phone" }` on the phone frame. One variable edit then updates every size.
 - Name frames by page and width (`Home / 1440`, `Home / 768`, `Home / 390`), place them side by side, and keep them together in a section.
 - Write the rules down where the developer will see them: a `note` beside the frames listing each region's behaviour and the breakpoint widths.
-- Stress-test between sizes: temporarily `update` a frame's width to 320, 600 or 1024, run `check_layout`, take a `screenshot`, then set it back. Auto-layout frames show you where the next breakpoint is.
+- Stress-test between sizes: temporarily `update` a frame's width to 320, 600 or 1024, run `lint_design`, take a `screenshot`, then set it back. Auto-layout frames show you where the next breakpoint is.
 - Importing an existing page at phone width (`import_html` with width 390) is a fast way to see how a live site currently behaves before redesigning it.
 - For the code side (media queries, container queries, fluid type), load `to-code`.
 
 ## Check before you finish
 
 - [ ] Each region of the page has a named behaviour (stretch, wrap, stack, scroll, collapse, drop) recorded in a `note`.
-- [ ] `check_layout` is clean on every size, and on at least one in-between width.
+- [ ] `lint_design` is clean on every size, and on at least one in-between width.
 - [ ] `screenshot` the sizes side by side: the same content, in a sensible order, on each.
 - [ ] No horizontal page scroll at 320 wide; wide tables scroll inside their own frame.
 - [ ] Body text is 16 or more on phone; targets are 44 or more on phone and tablet.

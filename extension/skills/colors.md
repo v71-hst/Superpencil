@@ -40,8 +40,8 @@ Replace the hexes; keep the roles and check the pairs.
 
 ## In Superpencil
 
-- Define colours once with `set_variables` and reference them as `"$accent"`. Themes: `themes: { "Mode": ["Light", "Dark"] }` and themed values `[{ "value": "#FFFFFF" }, { "value": "#17181B", "theme": { "Mode": "Dark" } }]`; set `theme: { "Mode": "Dark" }` on a frame to see that subtree in dark.
-- `get_variables` before you invent anything: reuse the file's palette.
+- Define colours once with `variables` and reference them as `"$accent"`. Themes: `themes: { "Mode": ["Light", "Dark"] }` and themed values `[{ "value": "#FFFFFF" }, { "value": "#17181B", "theme": { "Mode": "Dark" } }]`; set `theme: { "Mode": "Dark" }` on a frame to see that subtree in dark.
+- `variables` before you invent anything: reuse the file's palette.
 - Fills take `"#RRGGBB"` or `"#RRGGBBAA"`. Use the alpha form for borders and overlays on dark surfaces.
 - Gradients: `{ type: "gradient", gradientType: "linear", rotation, colors: [{ color, position }] }`; mesh gradients for soft organic fields. Use them where the product has a reason, not on every button.
 - `lint_design` flags hard-coded colours that should be variables and low-contrast text. Run it.

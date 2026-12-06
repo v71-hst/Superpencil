@@ -31,7 +31,7 @@ A table is for comparing. The eye runs down a column to compare values and acros
 
 - A table is a vertical frame (`layout: "vertical"`, gap 0, width `"fill_container"`). The header and every row are horizontal frames with the same children in the same order and the same widths, so columns line up without a grid.
 - Make the row a component. Each cell is a child frame with a fixed width, or `"fill_container"` for the one flexible column; put the text inside the cell and set the cell's `justifyContent` to `end` for numeric columns. The row line is a bottom-only stroke: `strokeWidth: { "bottom": 1 }`.
-- Keep column widths in number variables (`col-status: 112`) and reference them from header and row cells, so resizing a column is one `set_variables` call.
+- Keep column widths in number variables (`col-status: 112`) and reference them from header and row cells, so resizing a column is one `variables` call.
 - Give the row `states` for hover and selected, and a `slot` in the trailing cell when actions differ per table.
 - Truncation: cell text with `textGrowth: "fixed-width-height"`, a height of one line, inside a cell with `clip: true`. Check it with a deliberately long value.
 - Many rows from data: instantiate the row once per record in a single `apply_operations` batch with `overrides` for each cell, or use a `script` node that returns the rows from an inputs array when the table is illustrative.
@@ -45,7 +45,7 @@ A table is for comparing. The eye runs down a column to compare values and acros
 - [ ] The identifying column is the easiest thing to find in a row.
 - [ ] Sample data includes a long name, a large number, a zero, an empty value and each status.
 - [ ] Lines or stripes, not both; no vertical rules unless needed.
-- [ ] `check_layout` on the table: no clipped or overflowing text you did not intend.
+- [ ] `lint_design` on the table: no clipped or overflowing text you did not intend.
 - [ ] Empty and no-results states exist, plus selection with a bulk bar if rows are selectable.
 - [ ] The table still works at the narrowest width the screen supports (which columns drop first is decided).
 

@@ -1,5 +1,5 @@
 // Design lint: style problems (hard-coded tokens, tiny or low-contrast text, off-grid values, clutter) plus the
-// rendering checks from check_layout. Shared by the Lint panel and the lint_design MCP tool.
+// rendering checks (lint_design layout_only). Shared by the Lint panel and the lint_design MCP tool.
 import { useStore } from './store';
 import { currentTree } from './tree';
 import { checkLayout } from './agent';

@@ -55,13 +55,13 @@ When someone asks for a design to "feel more premium", they are almost always as
 - Zoom in with `screenshot` on a single component (`id` of the component, `scale: 2–4`) to see edges and centring; zoom out with `max_size: 300` to judge the whole.
 - `get_nodes` with depth for the real numbers; batch the corrections into one `apply_operations` call per pass so the user gets one undo step per pass.
 - `lint_design` supplies ready-made fixes for fractional positions and literals that match a variable; apply them as updates.
-- `check_layout` after every pass that changes text or sizes.
+- `lint_design` after every pass that changes text or sizes.
 - Fix the component, not the instance: a correction made on a component reaches every use. Check `list_components` for what should be an instance and is not.
 - Do not move, rename or restyle things the user did not ask you to touch beyond what the pass needs; say what you changed, pass by pass.
 
 ## Check before you finish
 
-- [ ] `lint_design` and `check_layout` are both clean.
+- [ ] `lint_design` is clean.
 - [ ] No gap, padding, size or position value is off the scale or fractional without a reason.
 - [ ] Zoomed to 400% on three components: text and icons centred, radii nested, borders crisp.
 - [ ] No orphaned words in headings; no straight quotes; no filler text.

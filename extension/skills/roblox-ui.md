@@ -52,7 +52,7 @@ Roblox UI runs on everything from a small phone held sideways to a 4K monitor to
 - [ ] Each effect that cannot be built from corner, stroke and gradient is listed as an image asset.
 - [ ] Fonts are ones Roblox has.
 - [ ] Owned, equipped, locked and unaffordable states are designed for shop and inventory cells.
-- [ ] `check_layout` is clean with the longest item name and the largest currency number.
+- [ ] `lint_design` is clean with the longest item name and the largest currency number.
 
 ## Common mistakes
 

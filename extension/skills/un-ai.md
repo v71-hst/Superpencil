@@ -81,9 +81,9 @@ The same disease has a different face in games: clean rounded web-style cards wi
 
 ## In Superpencil
 
-- Before designing: `get_variables`, `list_components`, and a `screenshot` of existing frames — the file's own style is the first source of specificity. Read `note`/`context` layers for the brief.
+- Before designing: `variables`, `list_components`, and a `screenshot` of existing frames — the file's own style is the first source of specificity. Read `note`/`context` layers for the brief.
 - Write the one-line point of view into a `context` note beside the first frame, so later sessions keep to it.
-- Set the palette and type as variables first (`set_variables`), from the point of view — not from habit.
+- Set the palette and type as variables first (`variables`), from the point of view — not from habit.
 - Use real assets when the user has them (image fills by relative path; `import_html` for an existing site's content; `insert_svg` or AI Pen for a mark) instead of abstract decoration.
 - `search_nodes` for give-away words and filler ("seamless", "lorem", "John Doe", "Acme") before finishing.
 - Compare with a thumbnail (`screenshot`, max_size ~300): does it look like a hundred other pages at that size?

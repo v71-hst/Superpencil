@@ -47,7 +47,7 @@ const state = {
   idlePurges: 0,
 };
 let debugRects: DebugRect[] = [];
-/** What Skia holds on the graphics card (textures of pictures, copies and glyphs), for diagnose_editor. */
+/** What Skia holds on the graphics card (textures of pictures, copies and glyphs), for editor_debug. */
 let gpuUsage: () => { usedMB: number; limitMB: number } | null = () => null;
 let requestDraw: () => void = () => {};
 let readPixel: (x: number, y: number) => number[] | null = () => null;
