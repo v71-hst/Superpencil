@@ -335,6 +335,23 @@ export function flyTo(to: View, instant = false) {
   kick();
 }
 
+/**
+ * One step of a drag-pan (Space / middle mouse / hand tool) or of the drag auto-scroll: moves the view by (dx, dy)
+ * screen px at once. It goes through the loop's own bookkeeping, so a zoom glide that is under way (Ctrl+wheel or a
+ * pinch during the drag, or the wheel turning while the middle button is held) carries on around the pointer
+ * instead of being cancelled, and the drag never re-applies an offset measured at the old zoom (the cause of the
+ * view being thrown somewhere else when zooming while panning). `cx, cy`: where the pointer is now.
+ */
+export function dragPanBy(dx: number, dy: number, cx?: number, cy?: number) {
+  if (!dx && !dy) return;
+  const cur = useStore.getState().view;
+  if (zooming && cx !== undefined && cy !== undefined && settings.anchor === 'pointer') {
+    anchorX = cx;
+    anchorY = cy;
+  }
+  put({ zoom: cur.zoom, x: cur.x + dx, y: cur.y + dy }, 'user');
+}
+
 /** Let go of a drag-pan moving at (vx, vy) px/ms: coast if momentum is on. */
 export function releasePan(vx: number, vy: number) {
   if (!settings.momentum || settings.classic) return;

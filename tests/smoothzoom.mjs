@@ -171,6 +171,24 @@ await page.evaluate(() => document.querySelector('[tabindex]')?.focus?.());
 await page.keyboard.press('ArrowRight');
 await sleep(500);
 ok('arrow keys pan the view when nothing is selected', Math.abs((await view()).x + 60) < 0.6, (await view()).x);
+// Zooming in the middle of a drag-pan (Ctrl+wheel, a pinch, or the wheel turning while the middle button is held):
+// the point you grabbed stays under the pointer, and the zoom still finishes. (The pan used to be re-applied from
+// where the drag started, at the new zoom, which threw the view somewhere else on the next move.)
+await setView({ zoom: 1, x: 0, y: 0 });
+await page.mouse.move(400, 450);
+const grabbed = await worldAt(null, { x: 400, y: 450 });
+await page.mouse.down({ button: 'middle' });
+await page.mouse.move(500, 450, { steps: 4 });
+await page.evaluate(() => document.elementFromPoint(500, 450).dispatchEvent(new WheelEvent('wheel', { deltaY: -100, ctrlKey: true, clientX: 500, clientY: 450, bubbles: true, cancelable: true })));
+await sleep(60);
+await page.mouse.move(520, 450, { steps: 2 });
+await sleep(500);
+await page.mouse.move(560, 470, { steps: 4 });
+await page.mouse.up({ button: 'middle' });
+await sleep(50);
+const held = await worldAt(null, { x: 560, y: 470 });
+ok('zooming mid-pan keeps the grabbed point under the pointer', Math.hypot(held.x - grabbed.x, held.y - grabbed.y) < 0.5, JSON.stringify({ grabbed, held }));
+ok('and the zoom finishes', close((await view()).zoom, 1.15, 0.003), (await view()).zoom.toFixed(4));
 // Classic movement (Settings > Movement > Style): everything at once, as before 1.2.0.
 await settings({ classic: true });
 await page.reload({ waitUntil: 'domcontentloaded' });

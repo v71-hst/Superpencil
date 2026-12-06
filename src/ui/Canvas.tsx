@@ -12,8 +12,8 @@ import { pickAt, colorFromChain } from '../editor/eyedropper';
 import { useStore, keySource, applyProps } from '../editor/store';
 import { useTree, ancestry, currentTree, type Tree } from '../editor/tree';
 import { openContextMenu } from './ContextMenu';
-import { dragZoomFactor, dragZoomTo, isWheelNotch, releasePan, stopCamera, wheelPan, wheelZoom, zoomSettings } from '../editor/smoothZoom';
-import { canvasRect, clientToWorld, elFor, isAbsolutelyPositioned, markUserViewChange, moveNode, parentLayoutOf, screenRectOf, worldRectOf, zoomBy } from '../editor/ops';
+import { dragPanBy, dragZoomFactor, dragZoomTo, isWheelNotch, releasePan, stopCamera, wheelPan, wheelZoom, zoomSettings } from '../editor/smoothZoom';
+import { canvasRect, clientToWorld, elFor, isAbsolutelyPositioned, moveNode, parentLayoutOf, screenRectOf, worldRectOf, zoomBy } from '../editor/ops';
 import { allIds, displayName, locate, newId } from '../model/doc';
 import type { PenNode, RNode } from '../model/types';
 import { fmt } from './common';
@@ -40,7 +40,7 @@ function unionRect(rs: Rect[]): Rect {
 type Rect = { x: number; y: number; w: number; h: number };
 
 type Drag =
-  | { kind: 'pan'; sx: number; sy: number; vx: number; vy: number; samples: { t: number; x: number; y: number }[] }
+  | { kind: 'pan'; sx: number; sy: number; lx: number; ly: number; samples: { t: number; x: number; y: number }[] }
   | { kind: 'zoomDrag'; sx: number; sy: number; zoom: number }
   | {
       kind: 'move';
@@ -316,7 +316,7 @@ export function Canvas() {
       return;
     }
     if (e.button === 1 || panning || (e.button === 0 && e.altKey && e.shiftKey === false && false)) {
-      drag.current = { kind: 'pan', sx: e.clientX, sy: e.clientY, vx: s.view.x, vy: s.view.y, samples: [{ t: performance.now(), x: e.clientX, y: e.clientY }] };
+      drag.current = { kind: 'pan', sx: e.clientX, sy: e.clientY, lx: e.clientX, ly: e.clientY, samples: [{ t: e.timeStamp || performance.now(), x: e.clientX, y: e.clientY }] };
       capture(e);
       return;
     }
@@ -524,8 +524,7 @@ export function Canvas() {
       edgeT.current = 0;
       return;
     }
-    markUserViewChange();
-    s.setView({ x: s.view.x + vx, y: s.view.y + vy });
+    dragPanBy(vx, vy);
     d.sx += vx;
     d.sy += vy;
     // Replay the last move without it scheduling another step (that doubled the loop every frame).
@@ -572,9 +571,14 @@ export function Canvas() {
       return;
     }
     if (d.kind === 'pan') {
-      markUserViewChange();
-      s.setView({ x: d.vx + e.clientX - d.sx, y: d.vy + e.clientY - d.sy });
-      const now = performance.now();
+      // Move by how far the pointer went since the last move (not since the drag started): a zoom in between then
+      // keeps the grabbed point under the pointer instead of being undone at the wrong scale.
+      dragPanBy(e.clientX - d.lx, e.clientY - d.ly, e.clientX, e.clientY);
+      d.lx = e.clientX;
+      d.ly = e.clientY;
+      // When the mouse really moved, not when this handler ran: on a busy page moves queue up and are handled in a
+      // burst, which would read as a huge speed and fling the view far away on release.
+      const now = e.timeStamp || performance.now();
       d.samples.push({ t: now, x: e.clientX, y: e.clientY });
       while (d.samples.length > 2 && now - d.samples[0].t > 100) d.samples.shift();
       return;
@@ -750,8 +754,8 @@ export function Canvas() {
     edgeRaf.current = 0;
     if (d?.kind === 'pan') {
       // Let go while moving: the view coasts on (momentum). Speed from the last ~80 ms of the drag; a pause before
-      // letting go means no coasting.
-      const now = performance.now();
+      // letting go means no coasting. Event times, for the same reason as in onPointerMove.
+      const now = e.timeStamp || performance.now();
       const recent = d.samples.filter(p => now - p.t <= 80);
       const a = recent[0], b = recent[recent.length - 1];
       if (a && b && b.t - a.t > 8 && now - b.t < 50) releasePan((b.x - a.x) / (b.t - a.t), (b.y - a.y) / (b.t - a.t));
