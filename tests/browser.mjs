@@ -74,6 +74,9 @@ export function guardSignIns() {
 
 /** Options for puppeteer.launch: the browser above, a safe profile, plus what a Linux container needs to start it. */
 export function launchOptions(opts = {}) {
+  // 2026-12-10: on Edge 158 the seeded profile no longer holds: four launches made four failed Windows sign-ins (and
+  // failed to start). No test browser on Windows until that is understood; remove this only with the user's say-so.
+  if (process.platform === 'win32') throw new Error('Test browsers are switched off on Windows: since Edge 158 each launch makes a failed Windows sign-in, and 10 lock the account. See tests/browser.mjs.');
   guardSignIns();
   // Linux containers have no GPU: software WebGL (SwiftShader) so shaders and the Skia renderer can run at all.
   const extra = process.platform === 'linux' ? ['--no-sandbox', '--disable-dev-shm-usage', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] : [];
