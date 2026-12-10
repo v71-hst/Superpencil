@@ -54,7 +54,7 @@ formats and AI.
 
 ## Use it with Claude or Codex (optional)
 
-1. Install [Claude Code](https://claude.com/claude-code) so the `claude` command works in a terminal.
+1. Install [Claude Code](https://claude.com/claude-code): the VS Code extension or the terminal version, either works.
 2. In VS Code: **Ctrl+Shift+P → "Superpencil: Register MCP Server with Claude Code"** (you are also asked once on
    first start). With Node.js installed this also adds a small hook to `~/.claude/settings.json` (a `.bak` copy is
    kept) that tells Claude about AI Pen requests waiting on the canvas.
@@ -235,11 +235,11 @@ just say "polish this" or "review this screen".
 - **Something is drawn wrong** → please open an issue with a screenshot (and the design, if you can share it).
 - **Logs**: VS Code → Output panel → **Superpencil**, or the file `~/.pen-editor/logs/webview.log`. A chat can also
   read the live state with the `editor_debug` tool.
-- **"claude" not found when registering MCP** → the registration command is copied to your clipboard; run it in a
-  terminal where Claude Code is installed.
+- **"claude" not found when registering MCP** → update to 1.3.1 or later, which no longer needs the `claude` command.
 - **Is it safe / will antivirus mind?** The extension is plain JavaScript and WebAssembly (no `.exe` or native code).
-  Its only network server listens on `127.0.0.1` (your own PC) so chats can reach the editor, it writes only to
-  `~/.pen-editor`, and the only commands it runs are `node --version` and `claude mcp add/remove` when you register
+  Its only network server listens on `127.0.0.1` (your own PC) so chats can reach the editor. It writes to
+  `~/.pen-editor` and, when you register the MCP server, adds its own entry to Claude Code's or Codex's settings (a
+  backup is kept). The only commands it runs are `node --version` and `claude mcp add/remove` when you register
   the MCP server. If Node.js isn't installed it starts the MCP server with VS Code's own runtime
   (`ELECTRON_RUN_AS_NODE`), which some strict corporate security tools flag; installing Node.js avoids that.
 
@@ -247,7 +247,10 @@ just say "polish this" or "review this screen".
 
 ## What's new
 
-### Unreleased
+### 1.3.1
+- **Connecting to Claude Code no longer needs the `claude` command.** The Claude Code extension for VS Code doesn't
+  install it, so registering stopped with a warning. Superpencil now adds itself to Claude Code's settings directly
+  when the command isn't there; everything else in that file is kept, with a backup next to it.
 - **Leaner MCP server**: 45 tools became 32 and their definitions shrank from about 8,800 to about 5,600 tokens (the
   how-to detail moved into `get_guide` topics: drawing, reference, video, import, sections). Merged tools keep every
   option: `sections` (list / create / update / focus / delete), `comments`, `selection`, `variables`, `asset`, `file`

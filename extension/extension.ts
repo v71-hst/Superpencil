@@ -8,6 +8,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import { exec } from 'node:child_process';
 import { Bridge, PEN_HOME, DESIGN_GLOB } from './bridge';
+import { claudeConfigFile, registerInClaudeConfig } from './claudeConfig';
 import { registerSidebar } from './sidebar';
 
 const VIEW_TYPE = 'penEditorRemake.editor';
@@ -81,14 +82,26 @@ async function registerMcp(context: vscode.ExtensionContext, interactive: boolea
   const launch = `"${command}" "${MCP_SCRIPT}"`;
   const env = Object.entries(envVars).map(([k, v]) => ` -e ${k}=${v}`).join('');
   const cmd = `claude mcp add --scope user${env} ${MCP_NAME} -- ${launch}`;
-  if (!(await run('claude --version')).ok) {
-    await vscode.env.clipboard.writeText(cmd);
-    vscode.window.showWarningMessage('The Claude Code CLI ("claude") was not found on PATH. The registration command was copied to your clipboard; run it in a terminal where Claude Code is installed.');
-    return;
+  // Claude Code's own command when it is there. The Claude Code extension for VS Code does not put it on the PATH, so
+  // without it (or when it fails) the same entry is written straight into Claude Code's settings file.
+  let failure = '';
+  let ok = false;
+  if ((await run('claude --version')).ok) {
+    await run(`claude mcp remove --scope user ${MCP_NAME}`);
+    const r = await run(cmd);
+    ok = r.ok;
+    failure = r.out.slice(0, 300);
   }
-  await run(`claude mcp remove --scope user ${MCP_NAME}`);
-  const r = await run(cmd);
-  if (r.ok) {
+  if (!ok) {
+    const file = claudeConfigFile();
+    try {
+      await registerInClaudeConfig(file, MCP_NAME, { type: 'stdio', command, args: [MCP_SCRIPT], env: envVars });
+      ok = true;
+    } catch (e) {
+      failure = `${failure ? failure + '. ' : ''}Could not update ${file}: ${e instanceof Error ? e.message : e}`;
+    }
+  }
+  if (ok) {
     await context.globalState.update('mcpRegistered', true);
     const hook = command === 'node' ? installAiPenHook() : 'Install Node.js to also get AI Pen requests delivered to Claude automatically.';
     vscode.window.showInformationMessage(`Superpencil MCP server registered with Claude Code as "${MCP_NAME}". Start a new Claude chat (or run /mcp) to use it. ${hook}`);
@@ -96,7 +109,7 @@ async function registerMcp(context: vscode.ExtensionContext, interactive: boolea
     if (note) vscode.window.showWarningMessage(note);
   } else {
     await vscode.env.clipboard.writeText(cmd);
-    vscode.window.showErrorMessage(`Registering the MCP server failed: ${r.out.slice(0, 300)} — the command was copied to your clipboard.`);
+    vscode.window.showErrorMessage(`Registering the MCP server failed: ${failure} — the command that does it was copied to your clipboard, for a terminal where Claude Code is installed.`);
   }
 }
 
