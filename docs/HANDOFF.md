@@ -1,0 +1,132 @@
+# Hand-over: Superpencil, December 2026
+
+For a Claude Code session in the cloud (claude.ai/code or the Claude app) picking this project up from a session on
+the owner's Windows PC. Read this first, then `docs/SKIA_REWORK.md` (its status log is the running hand-over between
+sessions) and `tests/README.md`.
+
+## What this is
+
+A VS Code extension that edits `.spen` / `.pen` design files (pen.dev's JSON format) in a visual editor, plus an MCP
+server so Claude Code and Codex chats can read and edit designs. The owner designs Roblox game UI with it and shares it
+with a friend. Repository: `v71-hst/Superpencil`. Version **1.3.1** is released; `main` is at `e7bd765` or later.
+
+- Editor: React + zustand in `src/`, canvas drawn by Skia (CanvasKit, WebAssembly) in `src/skia/`. There is no other
+  renderer.
+- Extension host: `extension/extension.ts` (custom editor, per-window HTTP bridge in `bridge.ts`), MCP server in
+  `extension/mcp.ts` (32 tools; how-to text in `extension/guide.ts`), design skills in `extension/skills/*.md` (28).
+- Browser build for development and tests: `node start.mjs <folder>` serves the editor at
+  `http://127.0.0.1:5178/?file=<name>.spen` (`PEN_NO_OPEN=1` keeps it from opening a browser; `PEN_PROD=1` serves the
+  production bundle).
+- Build: `npm install`, `npm run typecheck`, `npm run package` (writes `release/superpen.vsix`, which is committed:
+  rebuild it whenever extension or editor code changes).
+
+## Why this session is in the cloud
+
+Tests drive a headless Chromium through puppeteer. On Windows, a Chromium browser on a new profile tries to sign in to
+Windows with a blank password, and Windows counts each attempt as a failed sign-in: ten in ten minutes lock the account.
+That locked the owner out of their PC once (2026-11-19). `tests/browser.mjs` seeded each new profile so the check was
+skipped. Since Edge 158 that no longer works: on 2026-12-10, four launches made four failed sign-ins (the profiles'
+`os_password_last_changed` was overwritten with a real time) and the launches failed. **`tests/browser.mjs` now refuses
+to launch on Windows.**
+
+On Linux none of this applies. `browser.mjs` adds the flags a container needs (`--no-sandbox`, SwiftShader for WebGL).
+Point it at a browser:
+
+```
+npx @puppeteer/browsers install chrome@stable      # prints the path to the chrome binary
+export PEN_BROWSER=/path/printed/above
+cd tests && npm install && cd ..
+```
+
+Keep the Windows block in place. Do not change `browser.mjs` to launch on Windows again unless the owner asks, and if
+you work on the cause, do it without starting browsers on their PC.
+
+## First job: run the tests that could not run on the PC
+
+Nothing below has been run in a browser since 1.3.0. Start the server on a folder of **copies** (several scripts edit the
+file they open):
+
+```
+mkdir -p /tmp/t && cp tests/fixtures/features.pen /tmp/t/
+PEN_NO_OPEN=1 node start.mjs /tmp/t &
+U="http://127.0.0.1:5178/?file=features.pen"
+```
+
+Restart the server after editing any file in `src/` before running suites that import `/src` modules (features, v1,
+aipen, qol, crosscopy, smoothzoom...): Vite serves the edited module under a new URL, the test gets a second copy, and
+layer lookups come back empty.
+
+What to run and what was expected last time (full list with arguments in `tests/README.md`):
+
+| Suite | Last result | Notes |
+|---|---|---|
+| `features.mjs $U` | 20 | |
+| `v1.mjs $U <shot dir>` | 55 (49 without the private Figma samples) | the samples are not in the repo |
+| `aipen.mjs $U <shot dir>` | 17 | |
+| `qol.mjs $U` | 16 | paste in place, styles, matching, PNG, edge scroll, saved views, Ctrl+P, Roblox screens |
+| `crosscopy.mjs $U` | 16 | copy between designs, right-click menu, `extension/copyAssets.ts` |
+| `smoothzoom.mjs $U` | 21, later 23/24 | the camera; the flick-coast check failed in a container before; see `PEN_PERF=1` |
+| `hidetoggle.mjs $U` | 9 | layer hide / show |
+| `vectorize.mjs $U <shot dir>` | 5 | smooth traced outlines |
+| `stress.mjs $U 150 7` | 0 issues | random pan / zoom / select / drag / MCP |
+| `video.mjs $U` | 15 (14 without ffmpeg) | `read_video` |
+| `claudeconfig.mjs` | 9 | no browser; MCP registration without the `claude` command |
+| `skills.mjs`, `mcpcalls.mjs` | 12, 28 | no browser; `npm run build:mcp` first |
+
+The five commits made in a cloud session on 2026-12-06 (camera during drag-pan, performance mode, hide / show, MCP 45 ->
+32 tools) were tested there; the 1.3.0 features above were last tested on the PC before them. Software WebGL makes frame
+times meaningless in a container: judge correctness, not speed.
+
+`vectorize-logo.mjs` needs a served copy of `media/icon.spen` with `media/logo-source.png` next to it.
+`imagetools.mjs` and the Figma checks need private fixtures that are not in the repo; skip them.
+
+Report each suite's numbers in the status log of `docs/SKIA_REWORK.md`. A failure that is a test-timing problem in the
+container (it passes on a real machine) should be said to be that, with the evidence, not hidden.
+
+## Not yet checked inside real VS Code
+
+The owner checks these by hand; list them for them rather than claiming them:
+Ctrl+P (VS Code may take it), Alt+1–9 saved views, Copy as PNG (the extension writes the picture to the clipboard
+through PowerShell), copying between two open designs (VS Code's clipboard path), `read_video` decoding H.264 MP4, and
+the 1.3.1 MCP registration on the friend's PC.
+
+## Next project: a standalone app, sharing everything with the extension
+
+The owner wants Rust and a standalone app, with every update reaching both the app and the VS Code extension from one
+codebase. Agreed shape:
+
+```
+VS Code tab ──── VS Code host (files, clipboard, Claude) ──────┐
+                                                               ├── same editor UI + Skia ── shared Rust backend
+Standalone app ── Tauri host (Rust: window, files, menus, Claude) ┘   (file format, editing, layout, MCP logic)
+```
+
+1. A Tauri app around today's editor: open / save `.spen` and `.pen`, recent files, and the MCP connection, so Claude
+   (including the Claude desktop app) can work with designs without VS Code. The editor already talks to its host through
+   `src/editor/host.ts` (VS Code) and the dev server's `server/fsPlugin.ts` (browser build); the app is a third host.
+2. One GitHub Actions workflow that builds the `.vsix` and the app installers from the same commit with the same version.
+3. Move the core to Rust piece by piece, compiled to WebAssembly for the editor and natively for the app: the file
+   format first, then editing operations (`src/model/operations.ts`), layout, the MCP tool logic. The tests decide that
+   nothing changed after each piece.
+4. Later and only if huge files need it: native Skia (`skia-safe`) in the app; VS Code keeps CanvasKit.
+
+Open question for step 3: the MCP server runs on Node today. A Rust MCP server means per-platform `.vsix` builds; keeping
+Node means the app needs Node. Decide with the owner.
+
+Check current versions of Tauri, its WebView2 requirements, `wasm-bindgen` and `skia-safe` before choosing; do not rely
+on memory for their APIs.
+
+## The owner's rules
+
+- **Ask before every `git push`.** The owner tests the build first and then says "push". Commit freely; in the cloud,
+  work on a branch and say what is on it.
+- Never test on the owner's real design files; use copies.
+- Roblox export is experimental and must never become the default way designs reach Roblox.
+- AI Pen: the connected AI is the pen (no sign-in or API keys). Drawing and design work in a file uses Superpencil's own
+  MCP tools, never ad-hoc helper scripts.
+- UI look: "sleek, minimal, straight to the point", not AI-looking (neutral greys, one blue accent, no gradients or
+  sparkle icons in the chrome).
+- Measure before and after any performance change.
+- The owner makes GitHub releases by hand: give them the tag, title, the file (`release/superpen.vsix`) and notes.
+- Commit messages end with the co-author line the session's instructions give.
+- Plain, short explanations; say what was not checked.
