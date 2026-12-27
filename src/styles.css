@@ -26,6 +26,7 @@
 
 html.dark {
   --canvas: #0c0c0f;
+  --dot: #3a3a41;
   --canvas-glow: none;
   /* Near-opaque on purpose: a blur behind the panels would cost a GPU pass every frame the canvas moves. */
   --island: rgba(30, 30, 35, 0.97);
@@ -62,6 +63,7 @@ html.dark {
 
 html.light {
   --canvas: #f2f2f7;
+  --dot: #c4c4cd;
   --canvas-glow: none;
   --island: rgba(255, 255, 255, 0.98);
   --group: rgba(0, 0, 0, 0.045);
@@ -185,6 +187,13 @@ html.light ::-webkit-scrollbar-thumb {
   width: 0;
   height: 0;
   transform-origin: 0 0;
+}
+/* The dotted background (ui/DotGrid.tsx): an oversized tiled box under the Skia canvas, moved by a transform. */
+.dot-grid {
+  position: absolute;
+  pointer-events: none;
+  background-image: radial-gradient(circle at center, var(--dot) 1px, transparent 1.6px);
+  will-change: transform;
 }
 /* Frame labels sit in one box moved by the view's offset (Canvas.tsx Overlay): a pan changes one style, not every label. No will-change: its own layer made zooming slower (repainted each step). */
 .frame-labels {

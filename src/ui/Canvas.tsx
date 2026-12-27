@@ -13,6 +13,7 @@ import { useStore, keySource, applyProps } from '../editor/store';
 import { useTree, ancestry, currentTree, type Tree } from '../editor/tree';
 import { openContextMenu } from './ContextMenu';
 import { dragPanBy, dragZoomFactor, dragZoomTo, isWheelNotch, releasePan, stopCamera, wheelPan, wheelZoom, zoomSettings } from '../editor/smoothZoom';
+import { DotGrid } from './DotGrid';
 import { CHROME, canvasRect, clientToWorld, elFor, isAbsolutelyPositioned, moveNode, parentLayoutOf, screenRectOf, worldRectOf, zoomBy } from '../editor/ops';
 import { allIds, displayName, locate, newId } from '../model/doc';
 import type { PenNode, RNode } from '../model/types';
@@ -956,6 +957,7 @@ export function Canvas() {
         openContextMenu(e.clientX, e.clientY, 'canvas');
       }}
     >
+      <DotGrid />
       <SkiaLayer />
       {failure && (
         <div className="canvas-failure" role="alert">

@@ -37,7 +37,9 @@ import {
   Pipette,
   FileInput,
   Smartphone,
+  Grip,
 } from 'lucide-react';
+import { dotsOn, setDotsOn } from './DotGrid';
 import { useStore, isDirty, type Tool } from '../editor/store';
 
 import { setPerfMode } from '../editor/perf';
@@ -420,6 +422,7 @@ function ZoomMenu() {
                   useStore.getState().notify(perfMode ? 'Performance mode off' : 'Performance mode on: uses less memory, pictures are less sharp');
                 },
               },
+              { label: 'Background dots', icon: <Grip />, kbd: dotsOn() ? 'On' : 'Off', onClick: () => setDotsOn(!dotsOn()) },
               { label: 'Roblox safe areas', icon: <Smartphone />, kbd: robloxSettings().overlay ? 'On' : 'Off', onClick: () => setRobloxSettings({ overlay: !robloxSettings().overlay }) },
               { label: 'Sections viewer (one section at a time)', icon: <LayoutGrid />, kbd: viewer === 'sections' ? 'On' : 'Off', onClick: () => setViewer(viewer === 'sections' ? 'classic' : 'sections') },
             ],

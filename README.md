@@ -250,6 +250,7 @@ just say "polish this" or "review this screen".
 ### 2.0.0
 - **A new look, made to be easier to use and read** (the same style as SuperWire). The panels float over the canvas
   with rounded edges, the top bar is a row of pills, and Present is the one blue button.
+- **Dotted canvas**: the dots move and scale with the view (Zoom menu > Background dots turns them off).
 - **Every panel says where you are**: a small grey line over a big title (the file and "Layers"; "Frame, in a row" and
   the layer's name, which you can click to rename).
 - **The tool you're using says its name** in the top bar (Move, Frame, Text, AI Pen…).
