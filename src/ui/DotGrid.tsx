@@ -1,6 +1,6 @@
 // The dotted canvas background (SuperWire's look). The dots belong to the world: they slide with a pan and spread
 // with a zoom, and whenever they would get too dense or too sparse the spacing doubles or halves, so the screen always
-// shows a calm grid of 12 to 48 px.
+// shows a calm grid of 18 to 36 px. The dots shrink as the grid tightens, so zoomed out it never looks heavy.
 //
 // Cost: one oversized tiled box under the Skia canvas, updated outside React. A pan only moves it (a compositor
 // transform, no repaint); its tile size changes only on a zoom. Off: Zoom menu > Background dots (localStorage
@@ -32,12 +32,17 @@ export function setDotsOn(v: boolean) {
   listeners.forEach(l => l());
 }
 
-/** Screen spacing for a zoom: the world step, doubled or halved into 12..48 px. */
+/** Screen spacing for a zoom: the world step, doubled or halved into 18..36 px. */
 export function dotStep(zoom: number) {
   let s = BASE * zoom;
-  while (s < 12) s *= 2;
-  while (s > 48) s /= 2;
+  while (s < 18) s *= 2;
+  while (s > 36) s /= 2;
   return s;
+}
+
+/** Dot radius in px for a spacing: 0.6 px on the tightest grid up to 1 px on the widest. */
+export function dotRadius(step: number) {
+  return 0.6 + ((step - 18) / 18) * 0.4;
 }
 
 export function DotGrid() {
@@ -59,6 +64,7 @@ export function DotGrid() {
       if (s !== step) {
         step = s;
         el.style.backgroundSize = `${s}px ${s}px`;
+        el.style.setProperty('--dot-r', `${dotRadius(s).toFixed(2)}px`);
         el.style.inset = `${-Math.ceil(s)}px`;
       }
       // Offset within one tile: the box is a tile larger on every side, so the shift never shows an edge.

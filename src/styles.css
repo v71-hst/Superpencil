@@ -192,7 +192,7 @@ html.light ::-webkit-scrollbar-thumb {
 .dot-grid {
   position: absolute;
   pointer-events: none;
-  background-image: radial-gradient(circle at center, var(--dot) 1px, transparent 1.6px);
+  background-image: radial-gradient(circle at center, var(--dot) var(--dot-r, 0.8px), transparent calc(var(--dot-r, 0.8px) + 0.6px));
   will-change: transform;
 }
 /* Frame labels sit in one box moved by the view's offset (Canvas.tsx Overlay): a pan changes one style, not every label. No will-change: its own layer made zooming slower (repainted each step). */
