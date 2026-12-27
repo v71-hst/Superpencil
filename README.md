@@ -247,6 +247,21 @@ just say "polish this" or "review this screen".
 
 ## What's new
 
+### 2.0.0
+- **A new look, made to be easier to use and read** (the same style as SuperWire). The panels float over the canvas
+  with rounded edges, the top bar is a row of pills, and Present is the one blue button.
+- **Every panel says where you are**: a small grey line over a big title (the file and "Layers"; "Frame, in a row" and
+  the layer's name, which you can click to rename).
+- **The tool you're using says its name** in the top bar (Move, Frame, Text, AI Pen…).
+- **Nothing selected?** The design panel now lists what you can do next, with shortcuts: draw a screen, write text,
+  ask your AI to draw it, add a Roblox screen, import, find components and colours, go to anything, every shortcut.
+- **Shorter right-click menu**: the ways to copy (node ID, name, PNG, SVG, style) are in one "Copy as" submenu;
+  "Select the same" and the extra paste options are submenus too.
+- **Plainer words**: Line up, Look, Text, Shadow and blur, When clicked, Notes for AI, "Fit width to content".
+- **Bigger text and controls**, with settings in soft groups instead of between lines.
+- **Smooth, quick animations** on buttons, menus, panels and dialogs; turned off when Windows or VS Code asks for
+  reduced motion.
+
 ### 1.3.1
 - **Connecting to Claude Code no longer needs the `claude` command.** The Claude Code extension for VS Code doesn't
   install it, so registering stopped with a warning. Superpencil now adds itself to Claude Code's settings directly
