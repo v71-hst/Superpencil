@@ -1,4 +1,4 @@
-# Hand-over: Superpencil, December 2026
+# Hand-over: Superpencil 2.0.0, December 2026
 
 For a Claude Code session in the cloud (claude.ai/code or the Claude app) picking this project up from a session on
 the owner's Windows PC. Read this first, then `docs/SKIA_REWORK.md` (its status log is the running hand-over between
@@ -8,7 +8,7 @@ sessions) and `tests/README.md`.
 
 A VS Code extension that edits `.spen` / `.pen` design files (pen.dev's JSON format) in a visual editor, plus an MCP
 server so Claude Code and Codex chats can read and edit designs. The owner designs Roblox game UI with it and shares it
-with a friend. Repository: `v71-hst/Superpencil`. Version **1.3.1** is released; `main` is at `e7bd765` or later.
+with a friend. Repository: `v71-hst/Superpencil`. Version **2.0.0** (a new look) is on `main` at `4397831` or later; the owner makes the GitHub release by hand.
 
 - Editor: React + zustand in `src/`, canvas drawn by Skia (CanvasKit, WebAssembly) in `src/skia/`. There is no other
   renderer.
@@ -41,9 +41,39 @@ cd tests && npm install && cd ..
 Keep the Windows block in place. Do not change `browser.mjs` to launch on Windows again unless the owner asks, and if
 you work on the cause, do it without starting browsers on their PC.
 
+## What 2.0.0 changed (none of it has been run in a browser yet)
+
+A redesign in the style of the owner's other extension, SuperWire. The mock-ups are row D of
+`docs/ui-redesign.spen` (D1 a layer selected, D2 right-click menu, D3 Ctrl+P, D5 nothing selected, plus a kit with
+the motion spec). Ignore D4 and the other Superparticles frames: that project is shelved.
+
+- **Chrome** (`src/styles.css` tokens at the top; `src/ui/Chrome.tsx` TopBar): panels float with a 12 px gap, radius
+  22, a lit top edge; the top bar is a row of pills (`.topbar` is no longer an `.island`, so the canvas guards in
+  `Canvas.tsx` / `LeftPanel.tsx` test `.island, .topbar`). The active tool shows its name. Present is the one blue
+  button (`--action`). Panels are near-opaque on purpose: no `backdrop-filter`, which would cost a GPU pass per frame.
+- **Space the chrome takes**: `CHROME` in `src/editor/ops.ts` (top 68, side 264 + 2 × 12), used by `zoomToRect` and
+  the edge auto-scroll. The design panel is now open whether or not anything is selected.
+- **Nothing selected**: `src/ui/StartPanel.tsx` lists next steps with shortcuts.
+- **Panel headers**: a small grey kind line over a big name (`kindLabel` in `RightPanel.tsx`; `.lp-head` in
+  `LeftPanel.tsx`). Plain section names: Line up, Look, Text, Shadow and blur, When clicked, Notes for AI;
+  "Fit width to content" instead of "Hug".
+- **Menus** (`src/ui/common.tsx`): items can hold `items` (a submenu) and `{ heading }`. The right-click menu
+  (`ContextMenu.tsx`) puts the copy variants under "Copy as" (Node ID, Name, PNG picture, SVG code, Style only), and
+  has "Select the same" and "Paste more ways" submenus; Delete is last.
+- **Motion** (end of `styles.css`): `cubic-bezier(.2,.8,.2,1)`, 120 ms / 240 ms, press scales .975 / .94, rise-in for
+  panels, menus, dialogs and toasts; off under `prefers-reduced-motion` and VS Code's `body.vscode-reduce-motion`.
+- **Dotted canvas**: `src/ui/DotGrid.tsx`, an oversized tiled box under the Skia canvas moved by a transform; spacing
+  18–36 px, dots 0.6–1 px; Zoom menu > Background dots (localStorage `pen.dots`).
+- Tests changed for it: `crosscopy.mjs` opens Copy as > Node ID; `features.mjs` looks for the section "Text".
+
+Things most likely to break, check these first: tests that click fixed screen points (the right panel now always
+covers the right 288 px; `stress.mjs`, `crosscopy.mjs` "Paste here" at 600,500), anything that measured the old
+40 px bar or 248 px panels, submenu clicks (the top menu ignores pointer-downs inside `.menu.sub`), and the Light
+theme, which nobody has looked at. Take screenshots with `tests/uishot.mjs` and look at them.
+
 ## First job: run the tests that could not run on the PC
 
-Nothing below has been run in a browser since 1.3.0. Start the server on a folder of **copies** (several scripts edit the
+Nothing below has been run in a browser since 1.3.0, and 2.0.0 changed the whole chrome. Start the server on a folder of **copies** (several scripts edit the
 file they open):
 
 ```
@@ -60,6 +90,7 @@ What to run and what was expected last time (full list with arguments in `tests/
 
 | Suite | Last result | Notes |
 |---|---|---|
+| `uishot.mjs $U <out prefix>` | screenshots | look at both themes, menus, a narrow pane: first look at 2.0.0 |
 | `features.mjs $U` | 20 | |
 | `v1.mjs $U <shot dir>` | 55 (49 without the private Figma samples) | the samples are not in the repo |
 | `aipen.mjs $U <shot dir>` | 17 | |
@@ -86,9 +117,9 @@ container (it passes on a real machine) should be said to be that, with the evid
 ## Not yet checked inside real VS Code
 
 The owner checks these by hand; list them for them rather than claiming them:
-Ctrl+P (VS Code may take it), Alt+1–9 saved views, Copy as PNG (the extension writes the picture to the clipboard
+the 2.0.0 look as a whole (the owner has seen the dark theme and the dots, not the Light theme or every menu), Ctrl+P (VS Code may take it), Alt+1–9 saved views, Copy as PNG (the extension writes the picture to the clipboard
 through PowerShell), copying between two open designs (VS Code's clipboard path), `read_video` decoding H.264 MP4, and
-the 1.3.1 MCP registration on the friend's PC.
+the 1.3.1 MCP registration on the friend's PC (still in 2.0.0).
 
 ## Next project: a standalone app, sharing everything with the extension
 
