@@ -62,20 +62,34 @@ const SHAPES = [
   { tool: 'icon', label: 'Icon', kbd: '', Icon: Star },
 ] as const;
 
-/** The bar across the top: sidebar toggle and file on the left, tools next to them, lock, zoom and Present on the right. */
+/**
+ * The row of pills across the top: sidebar toggle and file, the tools, then the AI lock, zoom and Present (the one
+ * blue button) on the right.
+ */
 export function TopBar() {
   const leftOpen = useStore(s => s.leftOpen);
+  const locked = useStore(s => s.locks.length > 0);
   return (
-    <div className="island topbar">
-      <button className={'tool' + (leftOpen ? ' active' : '')} title="Toggle sidebar (Ctrl+\)" onClick={() => useStore.setState({ leftOpen: !leftOpen })}>
-        <PanelLeft strokeWidth={1.75} />
-      </button>
-      <Logo />
-      <FileName />
-      <Tools />
+    <div className="topbar">
+      <div className="tb-pill">
+        <button className={'tool' + (leftOpen ? ' active' : '')} title={leftOpen ? 'Hide layers (Ctrl+\\)' : 'Show layers (Ctrl+\\)'} onClick={() => useStore.setState({ leftOpen: !leftOpen })}>
+          <PanelLeft strokeWidth={1.75} />
+        </button>
+        <Logo />
+        <FileName />
+      </div>
+      <div className="tb-pill">
+        <Tools />
+      </div>
       <span className="tb-space" />
-      <LockChip />
-      <ZoomMenu />
+      {locked && (
+        <div className="tb-pill">
+          <LockChip />
+        </div>
+      )}
+      <div className="tb-pill">
+        <ZoomMenu />
+      </div>
       <button className="tb-present" title="Present from the selected frame" onClick={present}>
         <Play strokeWidth={2} />
         <span>Present</span>
@@ -112,11 +126,14 @@ function Tools() {
   const menu = useMenu();
   const setTool = (t: Tool) => useStore.setState({ tool: t });
   const ShapeIcon = SHAPES.find(s => s.tool === shapeTool)?.Icon ?? Square;
-  const btn = (t: Tool, Icon: any, title: string) => (
+  // The tool in use shows its name next to its icon, so it is always clear what a click on the canvas will do.
+  const btn = (t: Tool, Icon: any, title: string, name: string) => (
     <button className={'tool' + (tool === t ? ' active' : '')} title={title} onClick={() => setTool(t)}>
       <Icon strokeWidth={1.75} />
+      {tool === t && <span className="tool-name">{name}</span>}
     </button>
   );
+  const shape = SHAPES.find(s => s.tool === tool);
   const caret = (items: MenuItem[]) => (e: React.MouseEvent) => {
     const r = (e.currentTarget as HTMLElement).previousElementSibling!.getBoundingClientRect();
     menu.open({ anchor: r, items });
@@ -139,6 +156,7 @@ function Tools() {
     <div className="toolbar">
       <button className={'tool' + (tool === 'select' || tool === 'scale' ? ' active' : '')} title={selectTool === 'scale' ? 'Scale (K)' : 'Move (V)'} onClick={() => setTool(selectTool)}>
         {selectTool === 'scale' ? <Scaling strokeWidth={1.75} /> : <MousePointer2 strokeWidth={1.75} />}
+        {(tool === 'select' || tool === 'scale') && <span className="tool-name">{tool === 'scale' ? 'Scale' : 'Move'}</span>}
       </button>
       <button
         className="tool-caret"
@@ -150,9 +168,10 @@ function Tools() {
       >
         <ChevronDown strokeWidth={2.5} />
       </button>
-      {btn('frame', Frame, 'Frame (F)')}
-      <button className={'tool' + (SHAPES.some(s => s.tool === tool) ? ' active' : '')} title="Shapes" onClick={() => setTool(shapeTool)}>
+      {btn('frame', Frame, 'Frame (F)', 'Frame')}
+      <button className={'tool' + (shape ? ' active' : '')} title="Shapes" onClick={() => setTool(shapeTool)}>
         <ShapeIcon strokeWidth={1.75} />
+        {shape && <span className="tool-name">{shape.label}</span>}
       </button>
       <button
         className="tool-caret"
@@ -191,13 +210,13 @@ function Tools() {
       >
         <ChevronDown strokeWidth={2.5} />
       </button>
-      {btn('pen', PenTool, 'Pen (P)')}
-      {btn('text', Type, 'Text (T)')}
-      {btn('hand', Hand, 'Hand (H)')}
+      {btn('pen', PenTool, 'Pen (P)', 'Pen')}
+      {btn('text', Type, 'Text (T)', 'Text')}
+      {btn('hand', Hand, 'Hand (H)', 'Hand')}
       <span className="tb-sep" />
-      {btn('aipen', PenLine, 'AI Pen (Shift+P): drag an area, describe what to draw, and your AI model draws it as editable vectors')}
-      {btn('comment', MessageSquare, 'Comment (C)')}
-      {btn('eyedropper', Pipette, 'Eyedropper (I): click a layer to copy its color, or apply it to the selection (Shift: stroke)')}
+      {btn('aipen', PenLine, 'AI Pen (Shift+P): drag an area, describe what to draw, and your AI model draws it as editable vectors', 'AI Pen')}
+      {btn('comment', MessageSquare, 'Comment (C)', 'Comment')}
+      {btn('eyedropper', Pipette, 'Eyedropper (I): click a layer to copy its color, or apply it to the selection (Shift: stroke)', 'Eyedropper')}
       <span className="tb-sep" />
       <button
         className={'tool' + (tool === 'note' ? ' active' : '')}
@@ -205,6 +224,7 @@ function Tools() {
         onClick={e => menu.open({ anchor: (e.currentTarget as HTMLElement).getBoundingClientRect(), items: more })}
       >
         <Ellipsis strokeWidth={1.75} />
+        {tool === 'note' && <span className="tool-name">Note</span>}
       </button>
       {menu.node}
     </div>
@@ -225,7 +245,7 @@ async function insertScript() {
   s.select([id]);
 }
 
-async function importImage() {
+export async function importImage() {
   const input = document.createElement('input');
   input.type = 'file';
   input.accept = 'image/*,.svg';

@@ -13,7 +13,7 @@ import { useStore, keySource, applyProps } from '../editor/store';
 import { useTree, ancestry, currentTree, type Tree } from '../editor/tree';
 import { openContextMenu } from './ContextMenu';
 import { dragPanBy, dragZoomFactor, dragZoomTo, isWheelNotch, releasePan, stopCamera, wheelPan, wheelZoom, zoomSettings } from '../editor/smoothZoom';
-import { canvasRect, clientToWorld, elFor, isAbsolutelyPositioned, moveNode, parentLayoutOf, screenRectOf, worldRectOf, zoomBy } from '../editor/ops';
+import { CHROME, canvasRect, clientToWorld, elFor, isAbsolutelyPositioned, moveNode, parentLayoutOf, screenRectOf, worldRectOf, zoomBy } from '../editor/ops';
 import { allIds, displayName, locate, newId } from '../model/doc';
 import type { PenNode, RNode } from '../model/types';
 import { fmt } from './common';
@@ -241,7 +241,7 @@ export function Canvas() {
   useEffect(() => {
     const el = canvasRef.current!;
     const wheel = (e: WheelEvent) => {
-      if ((e.target as HTMLElement).closest('.island, .menu, .popover')) return;
+      if ((e.target as HTMLElement).closest('.island, .topbar, .menu, .popover')) return;
       e.preventDefault();
       const ctrl = e.ctrlKey || e.metaKey;
       // A pinch on a touchpad arrives as Ctrl+wheel and always zooms. With "wheel zooms" on, the plain wheel zooms
@@ -258,7 +258,7 @@ export function Canvas() {
     const globalZoom = (e: WheelEvent) => {
       if (!(e.ctrlKey || e.metaKey)) return;
       e.preventDefault();
-      if (el.contains(e.target as Node) && !(e.target as HTMLElement).closest('.island, .menu, .popover')) return; // canvas handler zooms
+      if (el.contains(e.target as Node) && !(e.target as HTMLElement).closest('.island, .topbar, .menu, .popover')) return; // canvas handler zooms
       const c = canvasRect();
       const x = Math.min(Math.max(e.clientX, c.left), c.right);
       const y = Math.min(Math.max(e.clientY, c.top), c.bottom);
@@ -298,7 +298,7 @@ export function Canvas() {
   const onPointerDown = (e: React.PointerEvent) => {
     const target = (e.target as HTMLElement);
     if (target.closest('[data-editing]')) return;
-    if (target.closest('.island, .menu, .popover')) return;
+    if (target.closest('.island, .topbar, .menu, .popover')) return;
     // Stop the browser's own text selection / native drag-and-drop: they cancel our pointer gestures mid-drag
     // (pointercancel) and can auto-scroll the canvas container, shifting the whole view.
     if (e.pointerType === 'mouse') e.preventDefault();
@@ -517,7 +517,7 @@ export function Canvas() {
     const push = (dist: number) => (dist < EDGE ? MAX * Math.pow(1 - Math.max(0, dist) / EDGE, 2) : 0);
     // The panels lie over the canvas: their inner edges count as the edges.
     const s = useStore.getState();
-    const left = c.left + (s.leftOpen ? 248 : 0), right = c.right - (s.rightOpen && s.selection.length ? 248 : 0), top = c.top + 40;
+    const left = c.left + (s.leftOpen ? CHROME.side : 0), right = c.right - (s.rightOpen ? CHROME.side : 0), top = c.top + CHROME.top;
     const vx = push(e.clientX - left) - push(right - e.clientX);
     const vy = push(e.clientY - top) - push(c.bottom - e.clientY);
     if (!vx && !vy) {
@@ -944,7 +944,7 @@ export function Canvas() {
       onContextMenu={e => {
         e.preventDefault();
         const t = e.target as HTMLElement;
-        if (t.closest('.island, .menu, .popover, [data-editing]')) return;
+        if (t.closest('.island, .topbar, .menu, .popover, [data-editing]')) return;
         const s = useStore.getState();
         if (tree && (tool === 'select' || tool === 'scale')) {
           // Right-click on a layer that isn't selected selects it first; on empty canvas, keeps the selection.

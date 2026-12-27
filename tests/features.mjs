@@ -81,7 +81,7 @@ if (handles[0]) {
 await ev(() => window.__penStore.getState().select(['boxA', 'tiny']));
 await frames();
 const sections = await ev(() => [...document.querySelectorAll('.right-panel .section-head > span:first-child')].map(s => s.textContent));
-check('mixed selection shows fill + typography', sections.includes('Typography') && sections.some(s => s.startsWith('Fill')), sections.join(', '));
+check('mixed selection shows fill + typography', sections.includes('Text') && sections.some(s => s.startsWith('Fill')), sections.join(', '));
 await ev(async () => { const m = await import('/src/editor/store.ts'); });
 
 // --- prototype + present hover states

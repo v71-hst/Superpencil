@@ -64,6 +64,7 @@ import { PaintPopover, paintSwatch } from './ColorPicker';
 import { ICON_NAMES } from './icons';
 import { blobToDataUrl, downloadDataUrl } from '../editor/host';
 import { ScriptControls, ShaderControls } from './AssetControls';
+import { StartPanel } from './StartPanel';
 import { AiPenSection, InstanceStateSection, PrototypeSection, StatesSection } from './RightPanelExtras';
 import { exportRoblox } from '../editor/roblox';
 
@@ -80,13 +81,14 @@ export function RightPanel() {
   const tree = useTree();
   const doc = useStore(s => s.doc);
   const rightOpen = useStore(s => s.rightOpen);
-  if (!tree || !doc || !selection.length) return null;
+  if (!tree || !doc) return null;
   if (!rightOpen)
     return (
-      <button className="island side-toggle" style={{ right: 8, top: 8 }} title="Show design panel" onClick={() => useStore.setState({ rightOpen: true })}>
+      <button className="island side-toggle" style={{ right: 12, top: 68, width: 44, height: 44, display: 'grid', placeItems: 'center', borderRadius: 22 }} title="Show the design panel" onClick={() => useStore.setState({ rightOpen: true })}>
         <PanelRight strokeWidth={1.75} />
       </button>
     );
+  if (!selection.length) return <StartPanel />;
   const n = tree.byKey.get(selection[0]);
   if (!n) return null;
   const p = n.props;
@@ -124,9 +126,13 @@ export function RightPanel() {
   return (
     <div className="island right-panel">
       <div className="rp-head">
-        <span className={'type-icon layer-icon ' + cls} style={{ margin: 0 }}>
-          <Icon strokeWidth={1.75} />
-        </span>
+        <div className="rp-titles">
+          <div className="rp-kicker">
+            <span className={'layer-icon ' + cls} style={{ margin: 0, width: 'auto' }}>
+              <Icon strokeWidth={1.75} />
+            </span>
+            {multi ? (mixed ? 'Mixed selection' : `${selection.length} × ${kindLabel(n)}`) : kindLabel(n)}
+          </div>
         <input
           key={n.key}
           defaultValue={multi ? `${selection.length} layers${mixed ? ' (mixed)' : ''}` : displayName(p)}
@@ -139,7 +145,9 @@ export function RightPanel() {
             const v = e.target.value.trim();
             if (!multi && v && v !== displayName(p)) set({ name: v });
           }}
+          title={multi ? undefined : 'Rename'}
         />
+        </div>
         <button
           className="icon-btn"
           title="Present"
@@ -150,7 +158,7 @@ export function RightPanel() {
         >
           <Play />
         </button>
-        <button className="icon-btn" title="Hide design panel" onClick={() => useStore.setState({ rightOpen: false })}>
+        <button className="icon-btn" title="Hide this panel" onClick={() => useStore.setState({ rightOpen: false })}>
           <PanelRight />
         </button>
       </div>
@@ -183,6 +191,39 @@ export function RightPanel() {
       </div>
     </div>
   );
+}
+
+const KIND: Record<string, string> = {
+  frame: 'Frame',
+  group: 'Group',
+  rectangle: 'Rectangle',
+  ellipse: 'Ellipse',
+  polygon: 'Polygon',
+  line: 'Line',
+  path: 'Vector',
+  text: 'Text',
+  icon: 'Icon',
+  icon_font: 'Icon',
+  note: 'Note',
+  prompt: 'Prompt',
+  context: 'Context note',
+  script: 'Script',
+  browser: 'Web page',
+  missing_ref: 'Missing component',
+};
+
+/** What a layer is, in words: the small grey line over its name in the panel. */
+function kindLabel(n: RNode): string {
+  if (n.props.reusable === true) return 'Component';
+  if (n.instanceOf) return 'Instance';
+  const base = KIND[n.type] ?? n.type.charAt(0).toUpperCase() + n.type.slice(1);
+  if (n.type === 'frame') {
+    const l = n.props.layout;
+    if (l === 'vertical') return 'Frame, in a column';
+    if (l === 'none') return 'Frame';
+    return 'Frame, in a row';
+  }
+  return base;
 }
 
 function ancestorRoot(tree: ReturnType<typeof useTree>, key: string): string | null {
@@ -276,7 +317,7 @@ function ComponentButtons({ n }: { n: RNode }) {
 
 function ContextSection({ p, set }: Ctx) {
   return (
-    <Section title="Context" collapsible>
+    <Section title="Notes for AI" collapsible>
       <textarea
         className="textarea"
         placeholder="Describe what this layer is for (shared with AI agents)…"
@@ -294,7 +335,7 @@ function ContextSection({ p, set }: Ctx) {
 
 function AlignmentSection() {
   return (
-    <Section title="Alignment">
+    <Section title="Line up">
       <div className="align-row">
         <div className="seg">
           <button title="Align left" onClick={() => align('left')}>
@@ -479,18 +520,18 @@ function LayoutSection({ n, p, r, set }: Ctx) {
           </div>
           <div className="row2">
             {parentFlex || p.width === 'fill_container' ? (
-              <CheckRow checked={parseSizing(p.width).mode === 'fill'} label="Fill Width" onChange={v => set({ width: v ? 'fill_container' : Math.round(wr?.w ?? 100) })} />
+              <CheckRow checked={parseSizing(p.width).mode === 'fill'} label="Fill width" onChange={v => set({ width: v ? 'fill_container' : Math.round(wr?.w ?? 100) })} />
             ) : isFrame && layout !== 'none' ? (
-              <CheckRow checked={parseSizing(p.width).mode === 'fit'} label="Hug Width" onChange={v => set({ width: v ? 'fit_content' : Math.round(wr?.w ?? 100) })} />
+              <CheckRow checked={parseSizing(p.width).mode === 'fit'} label="Fit width to content" onChange={v => set({ width: v ? 'fit_content' : Math.round(wr?.w ?? 100) })} />
             ) : (
-              <CheckRow checked={false} label="Fill Width" onChange={v => v && set({ width: 'fill_container' })} />
+              <CheckRow checked={false} label="Fill width" onChange={v => v && set({ width: 'fill_container' })} />
             )}
             {parentFlex || p.height === 'fill_container' ? (
-              <CheckRow checked={parseSizing(p.height).mode === 'fill'} label="Fill Height" onChange={v => set({ height: v ? 'fill_container' : Math.round(wr?.h ?? 100) })} />
+              <CheckRow checked={parseSizing(p.height).mode === 'fill'} label="Fill height" onChange={v => set({ height: v ? 'fill_container' : Math.round(wr?.h ?? 100) })} />
             ) : isFrame && layout !== 'none' ? (
-              <CheckRow checked={parseSizing(p.height).mode === 'fit'} label="Hug Height" onChange={v => set({ height: v ? 'fit_content' : Math.round(wr?.h ?? 100) })} />
+              <CheckRow checked={parseSizing(p.height).mode === 'fit'} label="Fit height to content" onChange={v => set({ height: v ? 'fit_content' : Math.round(wr?.h ?? 100) })} />
             ) : (
-              <CheckRow checked={false} label="Fill Height" onChange={v => v && set({ height: 'fill_container' })} />
+              <CheckRow checked={false} label="Fill height" onChange={v => v && set({ height: 'fill_container' })} />
             )}
           </div>
           <ScaleField nodeKey={n.key} />
@@ -623,7 +664,7 @@ function AppearanceSection({ n, p, r, set }: Ctx) {
   const [open, setOpen] = useState(perCorner);
   const hasRadius = ['frame', 'rectangle', 'polygon', 'browser'].includes(n.type);
   return (
-    <Section title="Appearance">
+    <Section title="Look">
       <div className="row-flex">
         <NumberField label={<Blend />} value={Math.round((typeof r.opacity === 'number' ? r.opacity : 1) * 100)} suffix="%" min={0} max={100} title="Opacity" onChange={(v, s) => set({ opacity: v >= 100 ? undefined : v / 100 }, s ? 'scrub-op' : undefined)} />
         {hasRadius && (
@@ -660,7 +701,7 @@ function AppearanceSection({ n, p, r, set }: Ctx) {
           ))}
         </div>
       )}
-      {n.type === 'frame' && <CheckRow checked={r.clip === true} label="Clip Content" onChange={v => set({ clip: v || undefined })} />}
+      {n.type === 'frame' && <CheckRow checked={r.clip === true} label="Clip content (hide what spills out)" onChange={v => set({ clip: v || undefined })} />}
       {['rectangle', 'ellipse', 'polygon', 'path', 'frame'].includes(n.type) && (
         <CheckRow checked={r.mask === true} label="Use as mask (clips the layers above it)" onChange={v => set({ mask: v || undefined })} />
       )}
@@ -959,7 +1000,7 @@ function weightKey(w: any): string {
 function TypographySection({ p, r, set }: Ctx) {
   const usedFonts = FONTS;
   return (
-    <Section title="Typography">
+    <Section title="Text">
       <div className="field">
         <input
           list="pen-fonts"
@@ -1119,7 +1160,7 @@ function EffectsSection({ p, set, theme }: Ctx) {
   const write = (next: any[], merge?: string) => set({ effect: next.length === 0 ? undefined : next.length === 1 && !Array.isArray(p.effect) ? next[0] : next }, merge);
   const upd = (i: number, ch: any, merge?: string) => write(list.map((e, j) => (j === i ? { ...e, ...ch } : e)), merge);
   return (
-    <Section title="Effects" onAdd={() => write([...list, { type: 'shadow', shadowType: 'outer', color: '#00000040', offset: { x: 0, y: 4 }, blur: 8 }])} empty={!list.length}>
+    <Section title="Shadow and blur" onAdd={() => write([...list, { type: 'shadow', shadowType: 'outer', color: '#00000040', offset: { x: 0, y: 4 }, blur: 8 }])} empty={!list.length}>
       {list.map((e, i) => {
         const kind = effectKind(e);
         return (

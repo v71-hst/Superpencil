@@ -25,6 +25,8 @@ import {
   FileCode,
   MousePointerClick,
   Image as ImageIcon,
+  Paintbrush,
+  Share,
 } from 'lucide-react';
 import { Menu, type MenuItem } from './common';
 import { keySource, useStore } from '../editor/store';
@@ -102,41 +104,48 @@ function items(o: NonNullable<Open>): MenuItem[] {
   const isComponent = !!one && one.props.reusable === true;
   const canGroup = real.length >= 1;
 
+  const copySvg = async () => {
+    try {
+      const { dataUrl } = await nodeToSvg(one!.key);
+      const comma = dataUrl.indexOf(',');
+      const body = dataUrl.slice(comma + 1);
+      const svg = dataUrl.slice(0, comma).includes(';base64') ? new TextDecoder().decode(Uint8Array.from(atob(body), c => c.charCodeAt(0))) : decodeURIComponent(body);
+      await copyText(svg, 'SVG');
+    } catch (e) {
+      useStore.getState().notify(`Could not make an SVG: ${e instanceof Error ? e.message : e}`);
+    }
+  };
+  // The many ways to copy live in one submenu, so the menu stays short.
+  const copyAs: MenuItem[] = [
+    { label: nodes.length > 1 ? 'Node IDs' : 'Node ID', icon: <Hash />, onClick: () => void copyText(ids, nodes.length > 1 ? 'node IDs' : `node ID ${ids}`) },
+    { label: nodes.length > 1 ? 'Names' : 'Name', icon: <Type />, onClick: () => void copyText(names, nodes.length > 1 ? 'names' : `"${names}"`) },
+    { label: 'PNG picture', icon: <ImageIcon />, disabled: !one, onClick: () => void copyAsPng() },
+    { label: 'SVG code', icon: <FileCode />, disabled: !one, onClick: () => void copySvg() },
+    { sep: true },
+    { label: 'Style only', icon: <Paintbrush />, kbd: 'Ctrl+Alt+C', disabled: !one, onClick: () => void copyStyle() },
+  ];
+  const matching = one ? matchKinds(one) : [];
+
   const out: MenuItem[] = [
+    { heading: nodes.length > 1 ? `${nodes.length} layers` : names },
     { label: 'Cut', icon: <Scissors />, kbd: 'Ctrl+X', disabled: !real.length, onClick: () => void copySelection(true) },
     { label: 'Copy', icon: <Copy />, kbd: 'Ctrl+C', onClick: () => void copySelection() },
+    { label: 'Copy as', icon: <Share />, items: copyAs },
     { label: 'Paste', icon: <ClipboardPaste />, kbd: 'Ctrl+V', onClick: () => void paste() },
     ...pasteHere,
-    { label: 'Paste in place', kbd: 'Ctrl+Shift+V', onClick: () => void paste(undefined, 'inPlace') },
-    { label: 'Replace with clipboard', disabled: !real.length, onClick: () => void paste(undefined, 'replace') },
-    { label: 'Duplicate', icon: <CopyPlus />, kbd: 'Ctrl+D', disabled: !real.length, onClick: duplicateSelection },
-    { label: 'Delete', icon: <Trash2 />, kbd: 'Del', disabled: !real.length, onClick: deleteSelection },
-    { sep: true },
-    { label: nodes.length > 1 ? `Copy ${nodes.length} node IDs` : 'Copy node ID', icon: <Hash />, onClick: () => void copyText(ids, nodes.length > 1 ? 'node IDs' : `node ID ${ids}`) },
-    { label: nodes.length > 1 ? 'Copy names' : 'Copy name', icon: <Type />, onClick: () => void copyText(names, nodes.length > 1 ? 'names' : `"${names}"`) },
     {
-      label: 'Copy as SVG',
-      icon: <FileCode />,
-      disabled: !one,
-      onClick: async () => {
-        try {
-          const { dataUrl } = await nodeToSvg(one!.key);
-          const comma = dataUrl.indexOf(',');
-          const body = dataUrl.slice(comma + 1);
-          const svg = dataUrl.slice(0, comma).includes(';base64') ? new TextDecoder().decode(Uint8Array.from(atob(body), c => c.charCodeAt(0))) : decodeURIComponent(body);
-          await copyText(svg, 'SVG');
-        } catch (e) {
-          useStore.getState().notify(`Could not make an SVG: ${e instanceof Error ? e.message : e}`);
-        }
-      },
+      label: 'Paste more ways',
+      items: [
+        { label: 'Paste in place', kbd: 'Ctrl+Shift+V', onClick: () => void paste(undefined, 'inPlace') },
+        { label: 'Replace with clipboard', disabled: !real.length, onClick: () => void paste(undefined, 'replace') },
+        { label: 'Paste style', kbd: 'Ctrl+Alt+V', onClick: () => void pasteStyle() },
+      ],
     },
-    { label: 'Copy as PNG', icon: <ImageIcon />, disabled: !one, onClick: () => void copyAsPng() },
+    { label: 'Duplicate', icon: <CopyPlus />, kbd: 'Ctrl+D', disabled: !real.length, onClick: duplicateSelection },
     { sep: true },
-    { label: 'Copy style', kbd: 'Ctrl+Alt+C', disabled: !one, onClick: () => void copyStyle() },
-    { label: 'Paste style', kbd: 'Ctrl+Alt+V', onClick: () => void pasteStyle() },
-    { sep: true },
-    ...(one ? matchKinds(one).map(k => ({ label: `Select: ${MATCH_LABEL[k].toLowerCase()}`, icon: k === 'instances' ? <Component /> : undefined, onClick: () => selectMatching(k) })) : []),
-    { sep: true },
+    ...(matching.length
+      ? [{ label: 'Select the same', icon: <MousePointerClick />, items: matching.map(k => ({ label: MATCH_LABEL[k], icon: k === 'instances' ? <Component /> : undefined, onClick: () => selectMatching(k) })) } as MenuItem]
+      : []),
     { label: 'Bring to front', icon: <ArrowUpToLine />, kbd: 'Ctrl+Shift+]', disabled: !real.length, onClick: () => reorder('front') },
     { label: 'Send to back', icon: <ArrowDownToLine />, kbd: 'Ctrl+Shift+[', disabled: !real.length, onClick: () => reorder('back') },
     { sep: true },
@@ -173,7 +182,9 @@ function items(o: NonNullable<Open>): MenuItem[] {
         setTimeout(() => document.querySelector<HTMLElement>(`[data-row="${CSS.escape(one!.key)}"]`)?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })), 50);
       },
     },
-    { label: 'Zoom to selection', icon: <ZoomIn />, kbd: 'Shift+2', onClick: () => zoomToKeys(sel, 8) },
+    { label: 'Zoom to it', icon: <ZoomIn />, kbd: 'Shift+2', onClick: () => zoomToKeys(sel, 8) },
+    { sep: true },
+    { label: 'Delete', icon: <Trash2 />, kbd: 'Del', disabled: !real.length, onClick: deleteSelection },
   );
   return out;
 }

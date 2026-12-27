@@ -819,14 +819,20 @@ export function figmaSummary(r: FigmaResult): string {
 
 // ---------- viewport ----------
 
+/**
+ * Room the floating chrome takes from the canvas's edges (styles.css: --bar-h, and --panel-w plus --gap on each side
+ * of a panel). The design panel is open whether or not anything is selected (with nothing selected it lists what you
+ * can do next).
+ */
+export const CHROME = { top: 68, side: 264 + 12 * 2 };
+
 export function zoomToRect(r: { x: number; y: number; w: number; h: number }, maxZoom = 1, pad = 80, instant = false) {
   const c = canvasRect();
-  const { leftOpen, selection } = useStore.getState();
-  // The panels and the top bar lie over the canvas: fit into what is left (see styles.css for their sizes).
-  const { rightOpen } = useStore.getState();
-  const left = leftOpen ? 248 : 0;
-  const right = selection.length && rightOpen ? 248 : 0;
-  const top = 40;
+  const { leftOpen, rightOpen } = useStore.getState();
+  // The panels and the top bar lie over the canvas: fit into what is left.
+  const left = leftOpen ? CHROME.side : 0;
+  const right = rightOpen ? CHROME.side : 0;
+  const top = CHROME.top;
   const availW = Math.max(100, c.width - left - right - pad * 2);
   const availH = Math.max(100, c.height - top - pad * 2);
   const zoom = Math.max(0.02, Math.min(maxZoom, availW / Math.max(r.w, 1), availH / Math.max(r.h, 1)));

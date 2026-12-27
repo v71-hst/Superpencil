@@ -30,13 +30,18 @@ export function LeftPanel() {
     { id: 'components', label: 'Components', Icon: Component },
     { id: 'libraries', label: 'Libraries', Icon: Library },
   ] as const;
+  const file = useStore(s => s.file);
   return (
     <div className="island left-panel">
+      {/* Where you are: the file, then the part of it this panel shows. */}
+      <div className="lp-head">
+        <div className="lp-kicker">{file?.name ?? 'This design'}</div>
+        <div className="lp-title">{tabs.find(t => t.id === tab)?.label ?? 'Layers'}</div>
+      </div>
       <div className="tabs">
         {tabs.map(t => (
           <button key={t.id} className={'tab' + (tab === t.id ? ' active' : '')} title={t.label} onClick={() => set({ leftTab: t.id })}>
             <t.Icon strokeWidth={1.75} />
-            {tab === t.id && <span>{t.label}</span>}
           </button>
         ))}
         <span className="tb-space" />
@@ -455,7 +460,7 @@ function ComponentsTab({ tree }: { tree: Tree }) {
                 }}
                 onDragEnd={e => {
                   const el = elementAtPoint(e.clientX, e.clientY);
-                  if (el?.closest('#pen-canvas') && !el.closest('.island')) placeInstance(c, e.clientX, e.clientY);
+                  if (el?.closest('#pen-canvas') && !el.closest('.island, .topbar')) placeInstance(c, e.clientX, e.clientY);
                 }}
               >
                 <div className="thumb-wrap">
@@ -504,7 +509,7 @@ function ComponentsTab({ tree }: { tree: Tree }) {
                     onClick={() => placeRef(c.id)}
                     onDragEnd={e => {
                       const el = elementAtPoint(e.clientX, e.clientY);
-                      if (el?.closest('#pen-canvas') && !el.closest('.island')) placeRef(c.id, e.clientX, e.clientY);
+                      if (el?.closest('#pen-canvas') && !el.closest('.island, .topbar')) placeRef(c.id, e.clientX, e.clientY);
                     }}
                   >
                     <Component strokeWidth={1.75} />

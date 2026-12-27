@@ -118,7 +118,7 @@ export function PrototypeSection({ n, set }: { n: RNode; set: (c: Record<string,
   const frames = tree.roots.filter(r => r.key !== n.key && r.props.enabled !== false);
   const to = link?.to ?? '';
   return (
-    <Section title="Prototype" collapsible={!link}>
+    <Section title="When clicked" collapsible={!link}>
       <div className="row2">
         <Select
           value={to || '__none'}

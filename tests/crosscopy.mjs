@@ -106,10 +106,13 @@ try {
   await sleep(200);
   const labels = await page.evaluate(() => [...document.querySelectorAll('.menu .menu-item')].map(b => b.textContent));
   const selAfter = await page.evaluate(() => window.__penStore.getState().selection);
-  ok('right-click opens the menu and selects what was clicked', labels.includes('Copy node ID') && labels.some(l => l.startsWith('Paste here')) && selAfter.length === 1, `${selAfter} | ${labels.length} items`);
-  await page.evaluate(() => [...document.querySelectorAll('.menu .menu-item')].find(b => b.textContent === 'Copy node ID').click());
+  ok('right-click opens the menu and selects what was clicked', labels.includes('Copy as') && labels.some(l => l.startsWith('Paste here')) && selAfter.length === 1, `${selAfter} | ${labels.length} items`);
+  // Copying the id lives in the "Copy as" submenu (2.0).
+  await page.evaluate(() => [...document.querySelectorAll('.menu .menu-item')].find(b => b.textContent === 'Copy as').click());
+  await sleep(150);
+  await page.evaluate(() => [...document.querySelectorAll('.menu.sub .menu-item')].find(b => b.textContent === 'Node ID').click());
   await sleep(200);
-  ok('"Copy node ID" puts the id on the clipboard', (await clip()) === selAfter[0], await clip());
+  ok('"Copy as > Node ID" puts the id on the clipboard', (await clip()) === selAfter[0], await clip());
 
   // Paste here: copy the bar, right-click empty canvas far from everything, Paste here.
   await page.evaluate(() => window.__penStore.getState().select(['ccBar']));

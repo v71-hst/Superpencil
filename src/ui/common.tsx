@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import {
   Check,
   ChevronDown,
+  ChevronRight,
   Circle,
   Code,
   Columns3,
@@ -30,24 +31,46 @@ import type { RNode } from '../model/types';
 
 export type MenuItem =
   | { sep: true }
-  | { label: string; icon?: React.ReactNode; kbd?: string; checked?: boolean; disabled?: boolean; onClick?: () => void };
+  | { heading: string }
+  | { label: string; icon?: React.ReactNode; kbd?: string; checked?: boolean; disabled?: boolean; onClick?: () => void; items?: MenuItem[] };
 
-export function Menu({ anchor, items, onClose, align = 'left', placement = 'below' }: { anchor: DOMRect; items: MenuItem[]; onClose: () => void; align?: 'left' | 'right'; placement?: 'below' | 'right' | 'above' }) {
+export function Menu({
+  anchor,
+  items,
+  onClose,
+  align = 'left',
+  placement = 'below',
+  sub = false,
+}: {
+  anchor: DOMRect;
+  items: MenuItem[];
+  onClose: () => void;
+  align?: 'left' | 'right';
+  placement?: 'below' | 'right' | 'above';
+  sub?: boolean;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number }>({ left: -9999, top: -9999 });
+  // A submenu opens beside the item that holds it (hover or click), and closes when another item is hovered.
+  const [open, setOpen] = useState<{ index: number; anchor: DOMRect } | null>(null);
   useLayoutEffect(() => {
     const el = ref.current!;
     const w = el.offsetWidth;
     const h = el.offsetHeight;
-    let left = placement === 'right' ? anchor.right + 8 : align === 'right' ? anchor.right - w : anchor.left;
-    let top = placement === 'right' ? anchor.top : placement === 'above' ? anchor.top - h - 6 : anchor.bottom + 6;
+    let left = placement === 'right' ? anchor.right + (sub ? 4 : 8) : align === 'right' ? anchor.right - w : anchor.left;
+    let top = placement === 'right' ? anchor.top - (sub ? 6 : 0) : placement === 'above' ? anchor.top - h - 6 : anchor.bottom + 6;
+    // No room on the right: a submenu goes to the left of its menu instead.
+    if (placement === 'right' && left + w > innerWidth - 8) left = anchor.left - w - (sub ? 4 : 8);
     left = Math.max(8, Math.min(left, innerWidth - w - 8));
     top = Math.max(8, Math.min(top, innerHeight - h - 8));
     setPos({ left, top });
-  }, [anchor, align, placement]);
+  }, [anchor, align, placement, sub]);
   useEffect(() => {
+    if (sub) return; // the top menu handles outside clicks and Escape for the whole chain
     const down = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) onClose();
+      const t = e.target as Element | null;
+      if (ref.current?.contains(t) || t?.closest?.('.menu.sub')) return;
+      onClose();
     };
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -61,29 +84,45 @@ export function Menu({ anchor, items, onClose, align = 'left', placement = 'belo
       window.removeEventListener('pointerdown', down, true);
       window.removeEventListener('keydown', key, true);
     };
-  }, [onClose]);
+  }, [onClose, sub]);
+  const openSub = (i: number, el: HTMLElement) => setOpen(o => (o?.index === i ? o : { index: i, anchor: el.getBoundingClientRect() }));
+  const subItems = open ? (items[open.index] as { items?: MenuItem[] }).items : undefined;
   return createPortal(
-    <div className="menu" ref={ref} style={pos}>
-      {items.map((it, i) =>
-        'sep' in it ? (
-          <div key={i} className="menu-sep" />
-        ) : (
-          <button
-            key={i}
-            className={'menu-item' + (it.disabled ? ' disabled' : '')}
-            onClick={() => {
-              onClose();
-              it.onClick?.();
-            }}
-          >
-            {it.checked !== undefined && <span className="check">{it.checked ? <Check /> : null}</span>}
-            {it.icon && <span className="mi-icon">{it.icon}</span>}
-            <span>{it.label}</span>
-            {it.kbd && <span className="kbd">{it.kbd}</span>}
-          </button>
-        ),
-      )}
-    </div>,
+    <>
+      <div className={'menu' + (sub ? ' sub' : '')} ref={ref} style={pos}>
+        {items.map((it, i) =>
+          'sep' in it ? (
+            <div key={i} className="menu-sep" />
+          ) : 'heading' in it ? (
+            <div key={i} className="menu-head">
+              {it.heading}
+            </div>
+          ) : (
+            <button
+              key={i}
+              className={'menu-item' + (it.disabled ? ' disabled' : '') + (open?.index === i ? ' open' : '')}
+              onPointerEnter={e => (it.items ? openSub(i, e.currentTarget) : setOpen(null))}
+              onClick={e => {
+                if (it.items) return openSub(i, e.currentTarget);
+                onClose();
+                it.onClick?.();
+              }}
+            >
+              {it.checked !== undefined && <span className="check">{it.checked ? <Check /> : null}</span>}
+              {it.icon && <span className="mi-icon">{it.icon}</span>}
+              <span>{it.label}</span>
+              {it.kbd && <span className="kbd">{it.kbd}</span>}
+              {it.items && (
+                <span className="sub-arrow">
+                  <ChevronRight />
+                </span>
+              )}
+            </button>
+          ),
+        )}
+      </div>
+      {open && subItems && <Menu anchor={open.anchor} items={subItems} onClose={onClose} placement="right" sub />}
+    </>,
     document.body,
   );
 }
