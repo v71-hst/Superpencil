@@ -160,10 +160,22 @@ just say "polish this" or "review this screen".
   plain layers, and pictures, shaders and scripts are copied next to the other design. Pasted layers land in view.
 - **Right-click menu** on the canvas and on layers: cut, copy, paste, *paste here*, duplicate, delete, **copy node
   ID**, copy name, copy as SVG, arrange, group, frame, component actions, show/hide, rename, zoom to selection.
+- **Tidy up** (Ctrl+Alt+T): a neat row, column or grid from the selected layers, with one number for the space between
+  them. **Make auto layout** (Shift+A) puts them in a frame that keeps them that way.
+- **See it on every device** ("…" menu): the screen you are on, laid out for phones, tablets, computers and a TV side by
+  side while you edit. *Real size* lays it out again for each; *Scale to fit* makes it smaller, as a UIScale would. Click
+  a problem to select its layers, or a device to see it larger and add it as a screen of its own.
+- **Version history** ("…" menu): a version is kept before an AI changes the design, when you save, and about every
+  10 minutes while you work. See what differs, restore one, open it as a copy, or name it to keep it for good. Versions
+  stay on your computer in `~/.pen-editor/history`, never in your project: all of them for a day, then one an hour for a
+  week, then one a day (up to 200 versions or 200 MB per design). If a design's file is gone for 90 days its history is
+  deleted too, unless it has named or hand-saved versions. Your AI can list and restore versions when you ask.
 - **Mixed selections**: select shapes and text together and edit fill, stroke and typography at once.
 
 **Design system**
 - **Auto layout**, **components and instances**, **variables and themes**.
+- **Colours in this design**: under the colour picker, your colour variables and every colour in use. Right-click one to
+  replace it across the whole design in one step, or to make it a variable.
 - **Slots**: mark a frame inside a component as a slot, and each instance fills it with its own content (a card's
   body, a dialog's buttons). Suggested components can be inserted with one click.
 - **Libraries**: use another design file's components and variables in this one (left panel → **Libraries**). They
@@ -206,6 +218,8 @@ just say "polish this" or "review this screen".
 
 **Export**
 - PNG / JPG / SVG / HTML per layer, and a slides presentation mode.
+- **Export everything** ("…" menu): many layers into one folder as PNG, JPG or SVG, at several sizes at once
+  (`Coin@2x.png`). It remembers the folder and your choices for each design and asks before replacing files.
 - **Roblox Luau (experimental)**: Export → *Roblox Luau* turns a frame into a script that rebuilds it as Roblox GUI
   objects (Frame / TextLabel / ImageLabel with UICorner, UIStroke and UIGradient). Vector art and images become
   placeholders you upload yourself. An AI chat only uses it when you ask.
@@ -246,6 +260,25 @@ just say "polish this" or "review this screen".
 ---
 
 ## What's new
+
+### 2.1.0
+- **Version history** ("…" menu): earlier versions of your design with pictures, kept by themselves while you work and
+  just before your AI changes something. Look at one, see what differs, and restore it; Ctrl+Z takes that back too.
+- **See it on every device** ("…" menu): your screen on phones, tablets, computers and a TV side by side, following your
+  edits, with what goes wrong on each ("2 layers go off the screen", "1 button is too small to tap").
+- **Export everything** ("…" menu): tick icons, pictures, components and screens and get them all in one folder, at
+  several sizes at once, including 1024 px, the largest Roblox takes.
+- **Colours in this design**: the colour picker shows your colour variables, every colour already in use and the last few
+  you picked. Right-click one to select what uses it, replace it everywhere, or make it a variable.
+- **Tidy up** (Ctrl+Alt+T): select a messy handful of layers for a neat row, column or grid. Set the space between them
+  with one number, space them evenly, or turn them into an auto layout (Shift+A).
+- **Works in a narrow pane**: below 900 px one side panel shows at a time, and the top bar drops what doesn't fit into
+  its "…" menu.
+- **Easier to read**: small text is bigger, the Light theme has proper contrast, and Tab shows where you are and works
+  on every button and tick box.
+- **Go to anything** (Ctrl+P) has bigger rows, in groups.
+- Fixed: the design panel no longer replays its opening animation on every click; Find & replace results stay inside
+  their dialog; "Roblox screen" opens next to its own menu.
 
 ### 2.0.0
 - **A new look, made to be easier to use and read** (the same style as SuperWire). The panels float over the canvas

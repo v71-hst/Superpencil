@@ -2013,6 +2013,7 @@ html.light .fps {
 }
 .modal {
   width: min(1000px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px); /* dialogs with a width of their own (Modals.tsx) fit a narrow pane too */
   max-height: calc(100vh - 64px);
   background: var(--popover);
   border-radius: 22px;

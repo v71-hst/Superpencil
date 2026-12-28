@@ -1,4 +1,4 @@
-# Hand-over: Superpencil 2.0.0, December 2026
+# Hand-over: Superpencil 2.1.0, December 2026
 
 For a Claude Code session in the cloud (claude.ai/code or the Claude app) picking this project up from a session on
 the owner's Windows PC. Read this first, then `docs/SKIA_REWORK.md` (its status log is the running hand-over between
@@ -8,7 +8,7 @@ sessions) and `tests/README.md`.
 
 A VS Code extension that edits `.spen` / `.pen` design files (pen.dev's JSON format) in a visual editor, plus an MCP
 server so Claude Code and Codex chats can read and edit designs. The owner designs Roblox game UI with it and shares it
-with a friend. Repository: `v71-hst/Superpencil`. Version **2.0.0** (a new look) is on `main` at `4397831` or later; the owner makes the GitHub release by hand.
+with a friend. Repository: `v71-hst/Superpencil`. Version **2.1.0** (five new features on top of the 2.0.0 look) is on `main`; the owner makes the GitHub release by hand.
 
 - Editor: React + zustand in `src/`, canvas drawn by Skia (CanvasKit, WebAssembly) in `src/skia/`. There is no other
   renderer.
@@ -40,6 +40,28 @@ cd tests && npm install && cd ..
 
 Keep the Windows block in place. Do not change `browser.mjs` to launch on Windows again unless the owner asks, and if
 you work on the cause, do it without starting browsers on their PC.
+
+## What 2.1.0 added (none of it has been run in a browser yet)
+
+Written on the owner's PC, where no browser may run, so all of it was checked by typecheck, node tests and reading only.
+
+- **Version history** ("…" > Version history): `extension/history.ts` (files in `~/.pen-editor/history`),
+  `src/editor/history.ts` and `historyCore.ts` (pure), `src/ui/VersionHistory.tsx`.
+- **See it on every device**: a panel docked at the bottom (`store.modal = 'devices'`, not a dialog).
+  `src/editor/devicePreview.ts` (pure: sizes, problems), `deviceShots.ts` (pictures; shared with MCP
+  `screenshot devices`), `src/ui/DevicePreview.tsx`. `offscreen.ts` takes an optional `root` that is not in the document.
+- **Export everything**: `src/editor/exportAll.ts` (pure: what is offered, names), `exportRun.ts` (the job, outlives the
+  dialog), `extension/exportFolder.ts` (the only place that writes; the webview never sends a folder path).
+- **Colours in this design**: `src/editor/docColors.ts` (pure), `src/ui/DocColors.tsx`, in `ColorPicker.tsx`.
+- **Tidy up / Make auto layout**: `src/model/tidy.ts` (pure), `src/editor/tidy.ts`.
+- **Narrow panes**: `src/editor/chromeSpace.ts` decides which panels show (both from 900 px, one from 620 px, below that
+  only when asked) and holds `CHROME` and the insets `zoomToRect` and the edge scroll use. Never write
+  `leftOpen` / `rightOpen` directly: use `showPanel` / `togglePanel`.
+- **Keyboard**: `pressable()` in `common.tsx` for controls that are not buttons, `src/editor/keyNav.ts` (Space / Enter
+  press a control only when Tab was used to reach it), `:focus-visible` rings in `styles.css`.
+
+Look at first, with your eyes: the top bar at 420, 520, 640, 700, 801 and 961 px (its widths were estimated), the Light
+theme, the device panel's height in a short window, the export dialog, the colour lists under the picker.
 
 ## What 2.0.0 changed (none of it has been run in a browser yet)
 
@@ -73,7 +95,7 @@ theme, which nobody has looked at. Take screenshots with `tests/uishot.mjs` and 
 
 ## First job: run the tests that could not run on the PC
 
-Nothing below has been run in a browser since 1.3.0, and 2.0.0 changed the whole chrome. Start the server on a folder of **copies** (several scripts edit the
+Nothing below has been run in a browser since 1.3.0, and 2.0.0 changed the whole chrome and 2.1.0 added to it. Start the server on a folder of **copies** (several scripts edit the
 file they open):
 
 ```
@@ -90,7 +112,9 @@ What to run and what was expected last time (full list with arguments in `tests/
 
 | Suite | Last result | Notes |
 |---|---|---|
-| `uishot.mjs $U <out prefix>` | screenshots | look at both themes, menus, a narrow pane: first look at 2.0.0 |
+| `uishot.mjs $U <out prefix>` | screenshots | look at both themes, menus, a narrow pane: first look at 2.0.0 and 2.1.0 |
+| `tidy-unit`, `colors-unit`, `devices-unit`, `export-unit`, `history-unit` | all pass | no browser |
+| `tidy.mjs $U`, `colors.mjs $U <shot dir>`, `devices.mjs $U <shot dir>`, `exportall.mjs $U <shot prefix>`, `history.mjs $U` | **never run** | new in 2.1.0; a failure can be the test's own mistake: check both |
 | `features.mjs $U` | 20 | |
 | `v1.mjs $U <shot dir>` | 55 (49 without the private Figma samples) | the samples are not in the repo |
 | `aipen.mjs $U <shot dir>` | 17 | |
@@ -102,7 +126,7 @@ What to run and what was expected last time (full list with arguments in `tests/
 | `stress.mjs $U 150 7` | 0 issues | random pan / zoom / select / drag / MCP |
 | `video.mjs $U` | 15 (14 without ffmpeg) | `read_video` |
 | `claudeconfig.mjs` | 9 | no browser; MCP registration without the `claude` command |
-| `skills.mjs`, `mcpcalls.mjs` | 12, 28 | no browser; `npm run build:mcp` first |
+| `skills.mjs`, `mcpcalls.mjs` | 12, 34 | no browser; `npm run build:mcp` first |
 
 The five commits made in a cloud session on 2026-12-06 (camera during drag-pan, performance mode, hide / show, MCP 45 ->
 32 tools) were tested there; the 1.3.0 features above were last tested on the PC before them. Software WebGL makes frame
@@ -119,7 +143,8 @@ container (it passes on a real machine) should be said to be that, with the evid
 The owner checks these by hand; list them for them rather than claiming them:
 the 2.0.0 look as a whole (the owner has seen the dark theme and the dots, not the Light theme or every menu), Ctrl+P (VS Code may take it), Alt+1–9 saved views, Copy as PNG (the extension writes the picture to the clipboard
 through PowerShell), copying between two open designs (VS Code's clipboard path), `read_video` decoding H.264 MP4, and
-the 1.3.1 MCP registration on the friend's PC (still in 2.0.0).
+the 1.3.1 MCP registration on the friend's PC (still in 2.1.0), and from 2.1.0: the export folder dialog and "Open the
+folder", restoring a version and taking it back with Ctrl+Z, how fast the device panel follows edits.
 
 ## Next project: a standalone app, sharing everything with the extension
 
