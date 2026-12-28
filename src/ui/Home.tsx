@@ -38,7 +38,7 @@ export function Home() {
             <FilePlus /> New file
           </button>
         </div>
-        {error && <p style={{ color: '#f87171' }}>{error}</p>}
+        {error && <p style={{ color: 'var(--danger)' }}>{error}</p>}
         <div className="home-list">
           {recent.length > 0 && <div className="h">Recent</div>}
           {recent.map(p => (

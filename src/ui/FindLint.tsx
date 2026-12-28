@@ -7,7 +7,7 @@ import { zoomToKeys } from '../editor/ops';
 import { displayName } from '../model/doc';
 import { lintDesign, type LintIssue } from '../editor/lint';
 import type { RNode } from '../model/types';
-import { CheckRow, Select } from './common';
+import { CheckRow, Select, pressable } from './common';
 
 type Scope = 'text' | 'names' | 'variables';
 type Hit = { key: string; field: string; value: string };
@@ -100,7 +100,7 @@ export function FindReplace() {
       </div>
       <div className="find-row">
         <input className="text-input" placeholder="Replace with…" value={replace} onChange={e => setReplace(e.target.value)} />
-        <button className="rp-btn" style={{ padding: '0 12px', height: 28 }} disabled={!hits.length} onClick={replaceAll}>
+        <button className="rp-btn" style={{ padding: '0 12px' }} disabled={!hits.length} onClick={replaceAll}>
           Replace all ({hits.length})
         </button>
       </div>
@@ -113,7 +113,7 @@ export function FindReplace() {
         {hits.map((h, i) => {
           const n = tree?.byKey.get(h.key);
           return (
-            <div key={h.key + h.field + i} className="find-hit" onClick={() => show(h.key)}>
+            <div key={h.key + h.field + i} className="find-hit" {...pressable(() => show(h.key))} onClick={() => show(h.key)}>
               <span className="where">{n ? displayName(n.props).slice(0, 24) : h.key}</span>
               <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{scope === 'variables' ? h.field + ': ' + h.value : mark(h.value)}</span>
               <button
@@ -167,13 +167,13 @@ export function LintPanel() {
           ]}
           onChange={v => setScope(v as any)}
         />
-        <button className="rp-btn" style={{ padding: '0 10px', height: 28 }} onClick={() => setRun(x => x + 1)}>
+        <button className="rp-btn" style={{ padding: '0 10px' }} onClick={() => setRun(x => x + 1)}>
           <RefreshCw /> Re-run
         </button>
         {fixable.length > 1 && (
           <button
             className="rp-btn"
-            style={{ padding: '0 10px', height: 28 }}
+            style={{ padding: '0 10px' }}
             onClick={() => {
               useStore.getState().edit(d => {
                 for (const i of fixable) applyProps(d, i.key!, i.fix!.changes);
@@ -189,7 +189,7 @@ export function LintPanel() {
       <div className="lint-results">
         {issues?.length === 0 && <div className="hint">No problems found.</div>}
         {issues?.map((i, idx) => (
-          <div key={idx} className="lint-hit" onClick={() => i.key && show(i.key)}>
+          <div key={idx} className="lint-hit" {...pressable(() => i.key && show(i.key))} onClick={() => i.key && show(i.key)}>
             <span className={'sev ' + i.severity}>{i.severity}</span>
             <span>{i.message}</span>
             {i.fix && i.key ? (

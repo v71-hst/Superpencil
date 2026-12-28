@@ -148,7 +148,7 @@ export function ScriptControls({ props, theme, set }: { props: any; theme: any; 
           <FilePlus />
         </button>
       </div>
-      {error && <div style={{ color: '#f43f5e', fontSize: 10 }}>{error}</div>}
+      {error && <div style={{ color: 'var(--danger)', fontSize: 12 }}>{error}</div>}
       {header?.inputs.map(i => (
         <Labeled key={i.name} label={i.name}>
           <InputControl input={i} value={inputs[i.name]} theme={theme} onChange={(v, scrub) => set({ inputs: { ...inputs, [i.name]: v } }, scrub ? 'scrub-in-' + i.name : undefined)} />
@@ -246,7 +246,7 @@ export function ShaderControls({ value, onChange, theme }: { value: { url?: stri
           <FilePlus />
         </button>
       </div>
-      {error && <div style={{ color: '#f43f5e', fontSize: 10 }}>{error}</div>}
+      {error && <div style={{ color: 'var(--danger)', fontSize: 12 }}>{error}</div>}
       {uniforms.map(u => (
         <Labeled key={u.name} label={u.label ?? u.name}>
           <UniformControl u={u} value={cur[u.name]} theme={theme} onChange={(v, scrub) => onChange({ ...value, uniforms: { ...cur, [u.name]: v } }, scrub ? 'scrub-u-' + u.name : undefined)} />

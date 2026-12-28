@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ContextMenuHost } from './ui/ContextMenu';
 import { QuickSwitcherHost } from './ui/QuickSwitcher';
 import { useStore } from './editor/store';
+import { chromeMargins, leftShown, resized, rightShown } from './editor/chromeSpace';
 import { installShortcuts } from './editor/keys';
 import { openDroppedFile, isDesignFile, openFromWorkspace, watchFile } from './editor/fileio';
 import { zoomToFit } from './editor/ops';
@@ -40,7 +41,9 @@ function EditorCrashed({ error, reset }: { error: Error; reset: () => void }) {
 export function App() {
   const doc = useStore(s => s.doc);
   const file = useStore(s => s.file);
-  const leftOpen = useStore(s => s.leftOpen);
+  const left = useStore(leftShown);
+  const right = useStore(rightShown);
+  const pane = useStore(s => s.pane);
   const uiTheme = useStore(s => s.uiTheme);
   const loadError = useStore(s => (s as any).loadError as string | undefined);
   const [dragging, setDragging] = useState(false);
@@ -55,6 +58,14 @@ export function App() {
 
   useEffect(() => installPerf(), []);
   useEffect(() => installLibraries(), []);
+
+  // A narrow pane shows fewer panels (chromeSpace.ts). The state only changes when the pane crosses a limit.
+  useEffect(() => {
+    const measure = () => useStore.setState(s => resized(s, innerWidth));
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, []);
 
   // Open ?file=… on startup.
   useEffect(() => {
@@ -103,7 +114,7 @@ export function App() {
 
   return (
     <div
-      style={{ position: 'fixed', inset: 0 }}
+      style={{ position: 'fixed', inset: 0, ...chromeMargins(left, right, pane) }}
       onDragOver={e => {
         if ([...e.dataTransfer.items].some(i => i.kind === 'file')) {
           e.preventDefault();
@@ -120,7 +131,7 @@ export function App() {
             <Canvas />
           </ErrorBoundary>
           <ErrorBoundary name="left panel" resetKey={doc}>
-            {leftOpen && <LeftPanel />}
+            {left && <LeftPanel />}
           </ErrorBoundary>
           <ErrorBoundary name="toolbar">
             <TopBar />

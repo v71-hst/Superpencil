@@ -277,12 +277,29 @@ export function Select<T extends string>({ value, options, onChange, style, titl
   );
 }
 
+/**
+ * Makes something that is not a <button> (it has buttons inside, or is dragged) work from the keyboard: Tab reaches it,
+ * Enter and Space press it. Keys pressed on a button inside it are left to that button.
+ */
+export function pressable(press: () => void, role = 'button') {
+  return {
+    role,
+    tabIndex: 0,
+    onKeyDown: (e: React.KeyboardEvent) => {
+      if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
+      e.preventDefault();
+      e.stopPropagation(); // Space would also start panning the canvas
+      if (!e.repeat) press();
+    },
+  };
+}
+
 export function CheckRow({ checked, label, onChange }: { checked: boolean; label: string; onChange: (v: boolean) => void }) {
   return (
-    <label className="check-row" onClick={() => onChange(!checked)}>
+    <div className="check-row" aria-checked={checked} {...pressable(() => onChange(!checked), 'checkbox')} onClick={() => onChange(!checked)}>
       <span className={'checkbox' + (checked ? ' on' : '')}>{checked && <Check strokeWidth={3} />}</span>
       {label}
-    </label>
+    </div>
   );
 }
 

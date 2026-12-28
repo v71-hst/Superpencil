@@ -9,7 +9,7 @@ import type { RNode } from '../model/types';
 import { SkiaStage } from './SkiaStage';
 import { moveNode, setLayersHidden, toggleComponent, zoomToKeys, clientToWorld, worldRectOf } from '../editor/ops';
 import { elementAtPoint } from '../editor/measure';
-import { layerIconFor } from './common';
+import { layerIconFor, pressable } from './common';
 import { printSlides } from './Present';
 import { sectionsOf, setAllSectionsHidden, setSectionHidden } from '../editor/sections';
 import { LayerSearch } from './Chrome';
@@ -431,6 +431,10 @@ function ComponentsTab({ tree }: { tree: Tree }) {
     });
     s.select([id]);
   };
+  const showComponent = (c: RNode) => {
+    useStore.getState().select([c.key]);
+    zoomToKeys([c.key]);
+  };
   const placeInstance = (comp: RNode, clientX?: number, clientY?: number) => placeRef(comp.key, clientX, clientY);
   // Components of imported libraries (model/libraries.ts): a click or a drag puts an instance on the canvas.
   useStore(s => s.assetVersion);
@@ -454,10 +458,8 @@ function ComponentsTab({ tree }: { tree: Tree }) {
                 className="comp-card"
                 draggable
                 title="Click to select · drag onto the canvas to insert an instance"
-                onClick={() => {
-                  useStore.getState().select([c.key]);
-                  zoomToKeys([c.key]);
-                }}
+                {...pressable(() => showComponent(c))}
+                onClick={() => showComponent(c)}
                 onDragEnd={e => {
                   const el = elementAtPoint(e.clientX, e.clientY);
                   if (el?.closest('#pen-canvas') && !el.closest('.island, .topbar')) placeInstance(c, e.clientX, e.clientY);

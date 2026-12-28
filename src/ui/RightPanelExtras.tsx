@@ -6,7 +6,7 @@ import { builderIndex, useTree } from '../editor/tree';
 import { stateNames } from '../model/resolve';
 import { displayName, locate } from '../model/doc';
 import type { RNode } from '../model/types';
-import { Select } from './common';
+import { Select, pressable } from './common';
 import { Section } from './RightPanel';
 import { requestRefine, type AiPenMeta } from '../editor/aipen';
 
@@ -48,7 +48,7 @@ export function StatesSection({ n }: { n: RNode }) {
           Default
         </button>
         {names.map(s => (
-          <span key={s} className={'state-chip' + (active === s ? ' on' : '')} onClick={() => show(s)}>
+          <span key={s} className={'state-chip' + (active === s ? ' on' : '')} {...pressable(() => show(s))} onClick={() => show(s)}>
             {s}
             <button
               className="state-chip-x"

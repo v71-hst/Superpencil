@@ -4,6 +4,7 @@ import { produce, setAutoFreeze } from 'immer';
 import type { PenDoc, PenNode, Theme } from '../model/types';
 import { locate } from '../model/doc';
 import { log, takeViewSource } from './diagnostics';
+import { paneOf, type PanelState } from './chromeSpace';
 
 // Deep freezing of every document is off (some code builds nodes and keeps changing them after they are inserted).
 // But with nothing frozen, the editing library has to walk the whole document after every edit to be sure no
@@ -24,7 +25,7 @@ export type AiPenRequest = { id: string; prompt: string; box: AiPenBox; refine?:
 export type AiPenPass = { id: number; frame: string; markup: string; keys: string[] };
 export type Tool = 'select' | 'scale' | 'rect' | 'ellipse' | 'polygon' | 'icon' | 'text' | 'frame' | 'note' | 'hand' | 'pen' | 'aipen' | 'comment' | 'eyedropper';
 export type LeftTab = 'layers' | 'sections' | 'slides' | 'components' | 'libraries';
-export type Modal = null | 'shortcuts' | 'variables' | 'settings' | 'about' | 'iconPicker' | 'find' | 'lint' | 'importHtml' | 'importFigma';
+export type Modal = null | 'shortcuts' | 'variables' | 'settings' | 'about' | 'iconPicker' | 'find' | 'lint' | 'importHtml' | 'importFigma' | 'history' | 'devices' | 'exportAll';
 
 /** Agent edits waiting for the user to accept or reject them (review mode). */
 export type PendingReview = { base: PenDoc; touched: string[]; batches: number; label: string; since: number; /** The user (or VS Code) also changed the document since. */ mixed: boolean };
@@ -39,7 +40,8 @@ export type FileRef = {
 
 type View = { x: number; y: number; zoom: number };
 
-type State = {
+/** With the open panels and the kind of pane they are in: see chromeSpace.ts, which also says what is on screen. */
+type State = PanelState & {
   file: FileRef | null;
   doc: PenDoc | null;
   savedDoc: PenDoc | null;
@@ -54,7 +56,6 @@ type State = {
   selectTool: 'select' | 'scale';
   view: View;
   previewTheme: Theme | null;
-  leftOpen: boolean;
   leftTab: LeftTab;
   /** Canvas viewer: everything (classic) or one section at a time (sections). Not saved in the file. */
   viewer: 'classic' | 'sections';
@@ -63,7 +64,6 @@ type State = {
   aiPenDraft: AiPenBox | null;
   aiPenRequests: AiPenRequest[];
   aiPenPasses: AiPenPass[];
-  rightOpen: boolean;
   uiTheme: 'dark' | 'light';
   modal: Modal;
   presenting: number | null;
@@ -129,13 +129,15 @@ export const useStore = create<State & Actions>((set, get) => ({
   view: { x: 0, y: 0, zoom: 1 },
   previewTheme: null,
   leftOpen: false,
+  rightOpen: true,
+  pane: paneOf(innerWidth),
+  panelAsked: null,
   leftTab: 'layers',
   viewer: 'classic',
   viewerSection: null,
   aiPenDraft: null,
   aiPenRequests: [],
   aiPenPasses: [],
-  rightOpen: true,
   uiTheme: (localStorage.getItem('pen.uiTheme') as 'dark' | 'light') || 'dark',
   modal: null,
   presenting: null,

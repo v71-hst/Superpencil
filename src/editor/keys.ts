@@ -1,8 +1,10 @@
 // Global keyboard shortcuts (mirroring pen.dev / Figma conventions).
 import { useStore } from './store';
+import { togglePanel } from './chromeSpace';
 import { arrowPan, smoothZoomBy, smoothZoomTo, zoomSettings } from './smoothZoom';
 import { copyStyle, pasteStyle } from './layerTools';
 import { goToView, saveView } from './savedViews';
+import { makeAutoLayout, tidyUp } from './tidy';
 import { openQuickSwitcher } from '../ui/QuickSwitcher';
 import { currentTree } from './tree';
 import {
@@ -100,6 +102,10 @@ export function installShortcuts() {
         if (e.shiftKey) return ungroupSelection();
         return groupSelection(e.altKey);
       }
+      if (k === 't' && e.altKey) {
+        e.preventDefault();
+        return tidyUp();
+      }
       if (k === 'k' && e.altKey) {
         e.preventDefault();
         return toggleComponent();
@@ -136,7 +142,7 @@ export function installShortcuts() {
       }
       if (e.key === '\\') {
         e.preventDefault();
-        return s.set({ leftOpen: !s.leftOpen });
+        return s.set(togglePanel(s, 'left'));
       }
       if (e.key === '/') {
         e.preventDefault();
@@ -197,6 +203,10 @@ export function installShortcuts() {
         const d = e.shiftKey ? 10 : 1;
         return nudge(e.key === 'ArrowLeft' ? -d : e.key === 'ArrowRight' ? d : 0, e.key === 'ArrowUp' ? -d : e.key === 'ArrowDown' ? d : 0);
       }
+    }
+    if (k === 'a' && e.shiftKey && !e.altKey) {
+      e.preventDefault();
+      return makeAutoLayout();
     }
     if (e.altKey || e.shiftKey) return;
     const tools: Record<string, any> = { v: 'select', k: 'scale', r: 'rect', o: 'ellipse', p: 'pen', t: 'text', f: 'frame', a: 'frame', n: 'note', h: 'hand', c: 'comment', i: 'eyedropper' };

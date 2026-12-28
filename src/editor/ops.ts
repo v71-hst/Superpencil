@@ -10,6 +10,7 @@ import { canvasHiddenIds } from './sections';
 import { allIds, cloneWithNewIds, locate, newId } from '../model/doc';
 import { materializeRef } from '../model/resolve';
 import { applyProps, keySource, useStore } from './store';
+import { chromeInsets } from './chromeSpace';
 import { builderIndex, currentTree } from './tree';
 import { parseSizing } from '../model/props';
 import { viewChangeSource } from './diagnostics';
@@ -819,25 +820,19 @@ export function figmaSummary(r: FigmaResult): string {
 
 // ---------- viewport ----------
 
-/**
- * Room the floating chrome takes from the canvas's edges (styles.css: --bar-h, and --panel-w plus --gap on each side
- * of a panel). The design panel is open whether or not anything is selected (with nothing selected it lists what you
- * can do next).
- */
-export const CHROME = { top: 68, side: 264 + 12 * 2 };
-
 export function zoomToRect(r: { x: number; y: number; w: number; h: number }, maxZoom = 1, pad = 80, instant = false) {
   const c = canvasRect();
-  const { leftOpen, rightOpen } = useStore.getState();
-  // The panels and the top bar lie over the canvas: fit into what is left.
-  const left = leftOpen ? CHROME.side : 0;
-  const right = rightOpen ? CHROME.side : 0;
-  const top = CHROME.top;
-  const availW = Math.max(100, c.width - left - right - pad * 2);
-  const availH = Math.max(100, c.height - top - pad * 2);
+  // The panels and the top bar lie over the canvas: fit into what is left, with less air around it when that is little.
+  const { left, right, top } = chromeInsets(useStore.getState());
+  const freeW = Math.max(60, c.width - left - right);
+  const freeH = Math.max(60, c.height - top);
+  const padX = Math.min(pad, freeW * 0.15);
+  const padY = Math.min(pad, freeH * 0.15);
+  const availW = freeW - padX * 2;
+  const availH = freeH - padY * 2;
   const zoom = Math.max(0.02, Math.min(maxZoom, availW / Math.max(r.w, 1), availH / Math.max(r.h, 1)));
-  const x = left + pad + (availW - r.w * zoom) / 2 - r.x * zoom;
-  const y = top + pad + (availH - r.h * zoom) / 2 - r.y * zoom;
+  const x = left + padX + (availW - r.w * zoom) / 2 - r.x * zoom;
+  const y = top + padY + (availH - r.h * zoom) / 2 - r.y * zoom;
   // Travels there (smoothZoom.ts flyTo; Settings > Movement sets how long, 0 cuts straight there).
   flyTo({ x, y, zoom }, instant);
 }

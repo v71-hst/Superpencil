@@ -3,6 +3,7 @@
 // the menu is where you find them, plus the things that had no other way in: copying a layer's id or name, copying
 // it as SVG, and pasting where you clicked.
 import React, { useSyncExternalStore } from 'react';
+import { makeAutoLayout, tidyUp } from '../editor/tidy';
 import {
   ArrowDownToLine,
   ArrowUpToLine,
@@ -13,6 +14,8 @@ import {
   EyeOff,
   Frame,
   Group,
+  LayoutGrid,
+  SquareDashed,
   Hash,
   Pencil,
   Scissors,
@@ -30,6 +33,7 @@ import {
 } from 'lucide-react';
 import { Menu, type MenuItem } from './common';
 import { keySource, useStore } from '../editor/store';
+import { showPanel } from '../editor/chromeSpace';
 import { currentTree } from '../editor/tree';
 import {
   clientToWorld,
@@ -149,6 +153,12 @@ function items(o: NonNullable<Open>): MenuItem[] {
     { label: 'Bring to front', icon: <ArrowUpToLine />, kbd: 'Ctrl+Shift+]', disabled: !real.length, onClick: () => reorder('front') },
     { label: 'Send to back', icon: <ArrowDownToLine />, kbd: 'Ctrl+Shift+[', disabled: !real.length, onClick: () => reorder('back') },
     { sep: true },
+    ...(nodes.length > 1
+      ? ([
+          { label: 'Tidy up', icon: <LayoutGrid />, kbd: 'Ctrl+Alt+T', onClick: () => tidyUp() },
+          { label: 'Make auto layout', icon: <SquareDashed />, kbd: 'Shift+A', disabled: !canGroup, onClick: makeAutoLayout },
+        ] as MenuItem[])
+      : []),
     { label: 'Group', icon: <Group />, kbd: 'Ctrl+G', disabled: !canGroup, onClick: () => groupSelection() },
     { label: 'Frame selection', icon: <Frame />, kbd: 'Ctrl+Alt+G', disabled: !canGroup, onClick: () => groupSelection(true) },
     { label: 'Ungroup', icon: <Ungroup />, kbd: 'Ctrl+Shift+G', disabled: !nodes.some(n => n.type === 'group' || n.type === 'frame'), onClick: ungroupSelection },
@@ -177,8 +187,8 @@ function items(o: NonNullable<Open>): MenuItem[] {
       kbd: 'Ctrl+R',
       disabled: !one || keySource(one.key).kind !== 'real',
       onClick: () => {
-        // The layers panel renames in place; open it if it is closed.
-        if (!useStore.getState().leftOpen) useStore.setState({ leftOpen: true });
+        // The layers panel renames in place; open it if it is not on screen.
+        useStore.setState(s => ({ ...showPanel(s, 'left', true), leftTab: 'layers' }));
         setTimeout(() => document.querySelector<HTMLElement>(`[data-row="${CSS.escape(one!.key)}"]`)?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })), 50);
       },
     },

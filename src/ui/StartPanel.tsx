@@ -3,7 +3,8 @@
 import React from 'react';
 import { ChevronRight, Component, FileDown, Frame, Keyboard, Palette, PanelRight, PenLine, Search, SlidersHorizontal, Smartphone, Type } from 'lucide-react';
 import { useStore } from '../editor/store';
-import { useTree } from '../editor/tree';
+import { showPanel } from '../editor/chromeSpace';
+import { docIndex } from '../model/doc';
 import { ROBLOX_DEVICES, createRobloxScreen } from '../editor/robloxScreens';
 import { openQuickSwitcher } from './QuickSwitcher';
 import { importImage } from './Chrome';
@@ -20,14 +21,15 @@ function Row({ icon, label, meta, more, onClick }: { icon: React.ReactNode; labe
   );
 }
 
+/** The contents only: RightPanel draws the panel around them. */
 export function StartPanel() {
   const file = useStore(s => s.file);
-  const tree = useTree();
   const doc = useStore(s => s.doc);
   const menu = useMenu();
   const setTool = (tool: any) => useStore.setState({ tool });
   const anchorOf = (e: React.MouseEvent) => (e.currentTarget as HTMLElement).getBoundingClientRect();
-  const components = tree ? [...tree.byKey.values()].filter(n => n.props.reusable === true).length : 0;
+  // The document's index is kept up to date by the layer tree on every edit: no walk over the layers here.
+  const components = doc ? docIndex(doc).components.length : 0;
   const variables = Object.keys(doc?.variables ?? {}).length;
 
   const devices = (e: React.MouseEvent) =>
@@ -51,13 +53,13 @@ export function StartPanel() {
     });
 
   return (
-    <div className="island right-panel">
+    <>
       <div className="rp-head">
         <div className="rp-titles">
           <div className="rp-kicker">{file?.name ?? 'This design'}</div>
           <div className="rp-name">Nothing selected</div>
         </div>
-        <button className="icon-btn" title="Hide this panel" onClick={() => useStore.setState({ rightOpen: false })}>
+        <button className="icon-btn" title="Hide this panel" onClick={() => useStore.setState(s => showPanel(s, 'right', false))}>
           <PanelRight />
         </button>
       </div>
@@ -75,7 +77,7 @@ export function StartPanel() {
 
         <div className="rp-heading">In this file</div>
         <div className="rp-list">
-          <Row icon={<Component />} label="Components" meta={String(components)} more onClick={() => useStore.setState({ leftOpen: true, leftTab: 'components' })} />
+          <Row icon={<Component />} label="Components" meta={String(components)} more onClick={() => useStore.setState(s => ({ ...showPanel(s, 'left', true), leftTab: 'components' }))} />
           <Row icon={<Palette />} label="Colours and type" meta={String(variables)} more onClick={() => useStore.setState({ modal: 'variables' })} />
           <Row icon={<Search />} label="Find and replace" meta="Ctrl+F" onClick={() => useStore.setState({ modal: 'find' })} />
         </div>
@@ -87,6 +89,6 @@ export function StartPanel() {
         </div>
       </div>
       {menu.node}
-    </div>
+    </>
   );
 }

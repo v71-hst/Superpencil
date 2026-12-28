@@ -1,6 +1,7 @@
 // Editor chrome: the top bar (sidebar toggle, file name, tools, AI lock, zoom menu, Present), the Sections viewer
 // bar, the layer search of the left panel, and toasts.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { FolderDown, History, MonitorSmartphone } from 'lucide-react';
 import { ROBLOX_DEVICES, createRobloxScreen, robloxSettings, setRobloxSettings } from '../editor/robloxScreens';
 import {
   ChevronDown,
@@ -38,9 +39,11 @@ import {
   FileInput,
   Smartphone,
   Grip,
+  type LucideIcon,
 } from 'lucide-react';
 import { dotsOn, setDotsOn } from './DotGrid';
 import { useStore, isDirty, type Tool } from '../editor/store';
+import { leftShown, showPanel, togglePanel } from '../editor/chromeSpace';
 
 import { setPerfMode } from '../editor/perf';
 import { currentTree, useTree } from '../editor/tree';
@@ -69,18 +72,18 @@ const SHAPES = [
  * blue button) on the right.
  */
 export function TopBar() {
-  const leftOpen = useStore(s => s.leftOpen);
+  const layers = useStore(leftShown);
   const locked = useStore(s => s.locks.length > 0);
   return (
     <div className="topbar">
       <div className="tb-pill">
-        <button className={'tool' + (leftOpen ? ' active' : '')} title={leftOpen ? 'Hide layers (Ctrl+\\)' : 'Show layers (Ctrl+\\)'} onClick={() => useStore.setState({ leftOpen: !leftOpen })}>
+        <button className={'tool' + (layers ? ' active' : '')} title={layers ? 'Hide layers (Ctrl+\\)' : 'Show layers (Ctrl+\\)'} onClick={() => useStore.setState(s => togglePanel(s, 'left'))}>
           <PanelLeft strokeWidth={1.75} />
         </button>
         <Logo />
         <FileName />
       </div>
-      <div className="tb-pill">
+      <div className="tb-pill fixed">
         <Tools />
       </div>
       <span className="tb-space" />
@@ -89,7 +92,7 @@ export function TopBar() {
           <LockChip />
         </div>
       )}
-      <div className="tb-pill">
+      <div className="tb-pill fixed">
         <ZoomMenu />
       </div>
       <button className="tb-present" title="Present from the selected frame" onClick={present}>
@@ -120,6 +123,17 @@ function present() {
   useStore.setState({ presenting: Math.max(0, n ? tree.roots.indexOf(n) : 0) });
 }
 
+/** The tools with one button each. A narrow pane drops some from the bar (styles.css); the "…" menu then has them. */
+const TOOLS: { tool: Tool; name: string; kbd: string; Icon: LucideIcon; title: string }[] = [
+  { tool: 'frame', name: 'Frame', kbd: 'F', Icon: Frame, title: 'Frame (F)' },
+  { tool: 'pen', name: 'Pen', kbd: 'P', Icon: PenTool, title: 'Pen (P)' },
+  { tool: 'text', name: 'Text', kbd: 'T', Icon: Type, title: 'Text (T)' },
+  { tool: 'hand', name: 'Hand', kbd: 'H', Icon: Hand, title: 'Hand (H)' },
+  { tool: 'aipen', name: 'AI Pen', kbd: 'Shift+P', Icon: PenLine, title: 'AI Pen (Shift+P): drag an area, describe what to draw, and your AI model draws it as editable vectors' },
+  { tool: 'comment', name: 'Comment', kbd: 'C', Icon: MessageSquare, title: 'Comment (C)' },
+  { tool: 'eyedropper', name: 'Eyedropper', kbd: 'I', Icon: Pipette, title: 'Eyedropper (I): click a layer to copy its color, or apply it to the selection (Shift: stroke)' },
+];
+
 function Tools() {
   const tool = useStore(s => s.tool);
   const shapeTool = useStore(s => s.shapeTool);
@@ -129,24 +143,41 @@ function Tools() {
   const setTool = (t: Tool) => useStore.setState({ tool: t });
   const ShapeIcon = SHAPES.find(s => s.tool === shapeTool)?.Icon ?? Square;
   // The tool in use shows its name next to its icon, so it is always clear what a click on the canvas will do.
-  const btn = (t: Tool, Icon: any, title: string, name: string) => (
-    <button className={'tool' + (tool === t ? ' active' : '')} title={title} onClick={() => setTool(t)}>
-      <Icon strokeWidth={1.75} />
-      {tool === t && <span className="tool-name">{name}</span>}
-    </button>
-  );
+  const btn = (t: Tool) => {
+    const { Icon, title, name } = TOOLS.find(x => x.tool === t)!;
+    return (
+      <button className={'tool' + (tool === t ? ' active' : '')} data-tool={t} title={title} onClick={() => setTool(t)}>
+        <Icon strokeWidth={1.75} />
+        {tool === t && <span className="tool-name">{name}</span>}
+      </button>
+    );
+  };
   const shape = SHAPES.find(s => s.tool === tool);
   const caret = (items: MenuItem[]) => (e: React.MouseEvent) => {
     const r = (e.currentTarget as HTMLElement).previousElementSibling!.getBoundingClientRect();
     menu.open({ anchor: r, items });
   };
-  const more: MenuItem[] = [
+  /** The "…" menu, starting with what the bar has no room for right now. */
+  const more = (bar: HTMLElement): MenuItem[] => {
+    const gone = (sel: string) => !bar.querySelector<HTMLElement>(sel)?.offsetWidth;
+    const missing: MenuItem[] = TOOLS.filter(t => gone(`[data-tool="${t.tool}"]`)).map(t => ({ label: t.name, icon: <t.Icon />, kbd: t.kbd, onClick: () => setTool(t.tool) }));
+    if (gone('.move-caret')) {
+      const other = selectTool === 'scale' ? 'select' : 'scale';
+      missing.push({ label: other === 'scale' ? 'Scale' : 'Move', icon: other === 'scale' ? <Scaling /> : <MousePointer2 />, kbd: other === 'scale' ? 'K' : 'V', onClick: () => useStore.setState({ selectTool: other, tool: other }) });
+    }
+    if (gone('.tb-present')) missing.push({ label: 'Present', icon: <Play />, kbd: 'Ctrl+Alt+Enter', onClick: present });
+    return missing.length ? [...missing, { sep: true }, ...always] : always;
+  };
+  const always: MenuItem[] = [
     { label: 'Note', icon: <StickyNote />, kbd: 'N', onClick: () => setTool('note') },
-    { label: 'Components', icon: <Component />, onClick: () => useStore.setState({ leftOpen: true, leftTab: 'components' }) },
+    { label: 'Components', icon: <Component />, onClick: () => useStore.setState(s => ({ ...showPanel(s, 'left', true), leftTab: 'components' })) },
     { label: 'Variables & themes', icon: <Palette />, onClick: () => useStore.setState({ modal: 'variables' }) },
     { sep: true },
     { label: 'Go to anything…', icon: <Search />, kbd: 'Ctrl+P', onClick: openQuickSwitcher },
     { label: 'Find & replace', icon: <Search />, kbd: 'Ctrl+F', onClick: () => useStore.setState({ modal: 'find' }) },
+    { label: 'See it on every device', icon: <MonitorSmartphone />, onClick: () => useStore.setState({ modal: 'devices' }) },
+    { label: 'Export everything', icon: <FolderDown />, onClick: () => useStore.setState({ modal: 'exportAll' }) },
+    { label: 'Version history', icon: <History />, onClick: () => useStore.setState({ modal: 'history' }) },
     { label: 'Design lint', icon: <ShieldCheck />, onClick: () => useStore.setState({ modal: 'lint' }) },
     { label: 'Review AI edits before they apply', icon: <ListChecks />, kbd: reviewMode ? 'On' : 'Off', onClick: () => setReviewMode(!reviewMode) },
     { sep: true },
@@ -161,7 +192,7 @@ function Tools() {
         {(tool === 'select' || tool === 'scale') && <span className="tool-name">{tool === 'scale' ? 'Scale' : 'Move'}</span>}
       </button>
       <button
-        className="tool-caret"
+        className="tool-caret move-caret"
         title="Move or scale"
         onClick={caret([
           { label: 'Move', icon: <MousePointer2 />, kbd: 'V', checked: selectTool === 'select', onClick: () => useStore.setState({ selectTool: 'select', tool: 'select' }) },
@@ -170,7 +201,7 @@ function Tools() {
       >
         <ChevronDown strokeWidth={2.5} />
       </button>
-      {btn('frame', Frame, 'Frame (F)', 'Frame')}
+      {btn('frame')}
       <button className={'tool' + (shape ? ' active' : '')} title="Shapes" onClick={() => setTool(shapeTool)}>
         <ShapeIcon strokeWidth={1.75} />
         {shape && <span className="tool-name">{shape.label}</span>}
@@ -187,22 +218,13 @@ function Tools() {
             onClick: () => useStore.setState({ shapeTool: s.tool, tool: s.tool }),
           })),
           {
-            label: 'Roblox screen…',
+            label: 'Roblox screen',
             icon: <Smartphone />,
-            onClick: () => {
-              // A second menu, at the same place: the device sizes, grouped.
-              const btn = document.querySelector<HTMLElement>('.tool-caret');
-              const anchor = btn?.getBoundingClientRect() ?? new DOMRect(200, 40, 0, 0);
-              setTimeout(() =>
-                menu.open({
-                  anchor,
-                  items: (['Phone', 'Tablet', 'Computer', 'Console'] as const).flatMap((g, gi) => [
-                    ...(gi ? [{ sep: true as const }] : []),
-                    ...ROBLOX_DEVICES.filter(d => d.group === g).map(d => ({ label: d.name, kbd: `${d.w}×${d.h}`, onClick: () => createRobloxScreen(d.id) })),
-                  ]),
-                }),
-              );
-            },
+            // The device sizes, grouped.
+            items: (['Phone', 'Tablet', 'Computer', 'Console'] as const).flatMap((g, gi): MenuItem[] => [
+              ...(gi ? [{ sep: true as const }] : []),
+              ...ROBLOX_DEVICES.filter(d => d.group === g).map(d => ({ label: d.name, kbd: `${d.w}×${d.h}`, onClick: () => createRobloxScreen(d.id) })),
+            ]),
           },
           { label: 'Script', icon: <Code />, onClick: () => insertScript() },
           { label: 'Import Image or SVG...', icon: <ImagePlus />, onClick: () => importImage() },
@@ -212,18 +234,18 @@ function Tools() {
       >
         <ChevronDown strokeWidth={2.5} />
       </button>
-      {btn('pen', PenTool, 'Pen (P)', 'Pen')}
-      {btn('text', Type, 'Text (T)', 'Text')}
-      {btn('hand', Hand, 'Hand (H)', 'Hand')}
+      {btn('pen')}
+      {btn('text')}
+      {btn('hand')}
       <span className="tb-sep" />
-      {btn('aipen', PenLine, 'AI Pen (Shift+P): drag an area, describe what to draw, and your AI model draws it as editable vectors', 'AI Pen')}
-      {btn('comment', MessageSquare, 'Comment (C)', 'Comment')}
-      {btn('eyedropper', Pipette, 'Eyedropper (I): click a layer to copy its color, or apply it to the selection (Shift: stroke)', 'Eyedropper')}
+      {btn('aipen')}
+      {btn('comment')}
+      {btn('eyedropper')}
       <span className="tb-sep" />
       <button
         className={'tool' + (tool === 'note' ? ' active' : '')}
-        title="More: note, components, variables, find, lint, review mode, shortcuts, settings"
-        onClick={e => menu.open({ anchor: (e.currentTarget as HTMLElement).getBoundingClientRect(), items: more })}
+        title="More: tools that do not fit here, note, components, variables, find, lint, review mode, shortcuts, settings"
+        onClick={e => menu.open({ anchor: (e.currentTarget as HTMLElement).getBoundingClientRect(), items: more((e.currentTarget as HTMLElement).closest<HTMLElement>('.topbar')!) })}
       >
         <Ellipsis strokeWidth={1.75} />
         {tool === 'note' && <span className="tool-name">Note</span>}
@@ -583,7 +605,7 @@ export function FpsMeter() {
       return false;
     }
   });
-  const leftOpen = useStore(s => s.leftOpen);
+  const layers = useStore(leftShown);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -620,7 +642,7 @@ export function FpsMeter() {
     return () => cancelAnimationFrame(frame);
   }, [on]);
   return on ? (
-    <div ref={ref} className={'fps' + (leftOpen ? ' with-left' : '')} title="Frames per second (F8 hides it)">
+    <div ref={ref} className={'fps' + (layers ? ' with-left' : '')} title="Frames per second (F8 hides it)">
       – FPS
     </div>
   ) : null;

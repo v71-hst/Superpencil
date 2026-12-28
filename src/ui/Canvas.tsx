@@ -14,7 +14,8 @@ import { useTree, ancestry, currentTree, type Tree } from '../editor/tree';
 import { openContextMenu } from './ContextMenu';
 import { dragPanBy, dragZoomFactor, dragZoomTo, isWheelNotch, releasePan, stopCamera, wheelPan, wheelZoom, zoomSettings } from '../editor/smoothZoom';
 import { DotGrid } from './DotGrid';
-import { CHROME, canvasRect, clientToWorld, elFor, isAbsolutelyPositioned, moveNode, parentLayoutOf, screenRectOf, worldRectOf, zoomBy } from '../editor/ops';
+import { chromeInsets } from '../editor/chromeSpace';
+import { canvasRect, clientToWorld, elFor, isAbsolutelyPositioned, moveNode, parentLayoutOf, screenRectOf, worldRectOf, zoomBy } from '../editor/ops';
 import { allIds, displayName, locate, newId } from '../model/doc';
 import type { PenNode, RNode } from '../model/types';
 import { fmt } from './common';
@@ -518,7 +519,8 @@ export function Canvas() {
     const push = (dist: number) => (dist < EDGE ? MAX * Math.pow(1 - Math.max(0, dist) / EDGE, 2) : 0);
     // The panels lie over the canvas: their inner edges count as the edges.
     const s = useStore.getState();
-    const left = c.left + (s.leftOpen ? CHROME.side : 0), right = c.right - (s.rightOpen ? CHROME.side : 0), top = c.top + CHROME.top;
+    const chrome = chromeInsets(s);
+    const left = c.left + chrome.left, right = c.right - chrome.right, top = c.top + chrome.top;
     const vx = push(e.clientX - left) - push(right - e.clientX);
     const vy = push(e.clientY - top) - push(c.bottom - e.clientY);
     if (!vx && !vy) {

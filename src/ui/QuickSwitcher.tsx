@@ -2,13 +2,15 @@
 // Layers are matched by name (and type), frames and components first; picking one selects it and travels there.
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
-import { Component, Frame, Hash, Layers, Navigation, TerminalSquare } from 'lucide-react';
+import { Component, CornerDownLeft, Frame, Layers, Navigation, Search, TerminalSquare } from 'lucide-react';
 import { keySource, useStore } from '../editor/store';
 import { currentTree } from '../editor/tree';
 import { selectAll, zoomToFit, zoomToKeys, setZoom } from '../editor/ops';
 import { savedViews, goToView, saveView } from '../editor/savedViews';
 import { setPerfMode } from '../editor/perf';
 import { setZoomSettings, zoomSettings } from '../editor/smoothZoom';
+import { makeAutoLayout, tidyUp } from '../editor/tidy';
+import { togglePanel } from '../editor/chromeSpace';
 import type { RNode } from '../model/types';
 
 let isOpen = false;
@@ -36,9 +38,14 @@ function commands(): Item[] {
     c('Find & replace', () => useStore.setState({ modal: 'find' }), 'Ctrl+F'),
     c('Variables & themes', () => useStore.setState({ modal: 'variables' })),
     c('Design lint', () => useStore.setState({ modal: 'lint' })),
+    c('See it on every device', () => useStore.setState({ modal: 'devices' })),
+    c('Export everything', () => useStore.setState({ modal: 'exportAll' })),
+    c('Version history', () => useStore.setState({ modal: 'history' })),
+    c('Tidy up', () => tidyUp(), 'Ctrl+Alt+T'),
+    c('Make auto layout', makeAutoLayout, 'Shift+A'),
     c('Settings', () => useStore.setState({ modal: 'settings' })),
     c('Keyboard shortcuts', () => useStore.setState({ modal: 'shortcuts' }), 'Ctrl+/'),
-    c('Toggle layers sidebar', () => useStore.setState({ leftOpen: !useStore.getState().leftOpen }), 'Ctrl+\\'),
+    c('Toggle layers sidebar', () => useStore.setState(s => togglePanel(s, 'left')), 'Ctrl+\\'),
     c('Toggle performance mode', () => setPerfMode(!s.perfMode)),
     c(zoomSettings().classic ? 'Movement: switch to Smooth' : 'Movement: switch to Classic (faster)', () => setZoomSettings({ classic: !zoomSettings().classic })),
     c('Present', () => useStore.setState({ presenting: 0 }), 'Ctrl+Alt+Enter'),
@@ -86,6 +93,19 @@ export function fuzzy(query: string, text: string): number | null {
 
 const KIND_RANK = { command: 0, view: 1, frame: 2, component: 3, layer: 4 };
 const ICON = { frame: Frame, component: Component, layer: Layers, view: Navigation, command: TerminalSquare };
+const GROUP = { frame: 'Layers', component: 'Layers', layer: 'Layers', view: 'Saved views', command: 'Commands' };
+
+/** Splits ranked results into the groups shown on screen. The group holding the best match comes first and each group
+ *  keeps its ranking, so the best match is always the first row. */
+function groupItems(ranked: Item[]): { title: string; items: Item[] }[] {
+  const groups = new Map<string, Item[]>();
+  for (const i of ranked) {
+    const g = groups.get(GROUP[i.kind]);
+    if (g) g.push(i);
+    else groups.set(GROUP[i.kind], [i]);
+  }
+  return [...groups].map(([title, items]) => ({ title, items }));
+}
 
 function Switcher() {
   const [q, setQ] = useState('');
@@ -94,66 +114,90 @@ function Switcher() {
   const list = useRef<HTMLDivElement>(null);
   const all = useMemo(() => [...commands(), ...collect()], []);
   // ">" at the start shows commands only, as in VS Code; otherwise everything, commands first when they match well.
-  const results = useMemo(() => {
-    const cmdOnly = q.startsWith('>');
-    const query = (cmdOnly ? q.slice(1) : q).trim();
+  const cmdOnly = q.startsWith('>');
+  const query = (cmdOnly ? q.slice(1) : q).trim();
+  const groups = useMemo(() => {
     const pool = cmdOnly ? all.filter(i => i.kind === 'command') : all;
-    if (!query) return pool.filter(i => i.kind !== 'layer').sort((a, b) => KIND_RANK[a.kind] - KIND_RANK[b.kind]).slice(0, 60);
+    if (!query) return groupItems(pool.filter(i => i.kind !== 'layer').sort((a, b) => KIND_RANK[a.kind] - KIND_RANK[b.kind]).slice(0, 60));
     const scored: { i: Item; s: number }[] = [];
     for (const i of pool) {
       const s = fuzzy(query, i.label);
       if (s !== null) scored.push({ i, s: s - KIND_RANK[i.kind] * 0.8 });
     }
-    return scored.sort((a, b) => b.s - a.s).slice(0, 60).map(x => x.i);
-  }, [q, all]);
+    return groupItems(scored.sort((a, b) => b.s - a.s).slice(0, 60).map(x => x.i));
+  }, [cmdOnly, query, all]);
+  // The rows in the order they are on screen: `active`, the arrow keys and Enter all count in this list.
+  const rows = useMemo(() => groups.flatMap(g => g.items), [groups]);
   useEffect(() => {
     input.current?.focus();
   }, []);
   useEffect(() => {
-    setActive(0);
-  }, [q]);
-  useEffect(() => {
     list.current?.querySelector('.qs-row.active')?.scrollIntoView({ block: 'nearest' });
-  }, [active]);
+  }, [active, q]);
   const pick = (i: Item | undefined) => {
     if (!i) return;
     close();
     i.run();
   };
+  let index = 0; // of the row being drawn, counted across the groups
   return createPortal(
     <div className="qs-backdrop" onPointerDown={e => e.target === e.currentTarget && close()}>
-      <div className="qs" role="dialog" aria-label="Quick switcher">
-        <input
-          ref={input}
-          className="qs-input"
-          placeholder="Go to a frame, layer, component or view — type > for commands"
-          value={q}
-          onChange={e => setQ(e.target.value)}
-          onKeyDown={e => {
-            e.stopPropagation();
-            if (e.key === 'Escape') close();
-            else if (e.key === 'ArrowDown') (e.preventDefault(), setActive(a => Math.min(results.length - 1, a + 1)));
-            else if (e.key === 'ArrowUp') (e.preventDefault(), setActive(a => Math.max(0, a - 1)));
-            else if (e.key === 'Enter') (e.preventDefault(), pick(results[active]));
-          }}
-        />
-        <div className="qs-list" ref={list}>
-          {results.map((i, n) => {
-            const Icon = ICON[i.kind];
-            return (
-              <div key={i.id} className={'qs-row' + (n === active ? ' active' : '')} onPointerEnter={() => setActive(n)} onClick={() => pick(i)}>
-                <Icon className={'qs-icon ' + i.kind} />
-                <span className="qs-label">{i.label}</span>
-                {i.detail && <span className="qs-detail">{i.detail}</span>}
+      {/* A press beside the search field must not take the focus from it, or Esc and the arrows would stop working. */}
+      <div className="qs" role="dialog" aria-label="Go to anything" onMouseDown={e => e.target !== input.current && e.target !== list.current && e.preventDefault()}>
+        <div className="qs-field">
+          <Search />
+          <input
+            ref={input}
+            className="qs-input"
+            placeholder="Go to a screen, layer or command"
+            role="combobox"
+            aria-expanded
+            aria-controls="qs-list"
+            aria-activedescendant={rows.length ? 'qs-row-' + active : undefined}
+            value={q}
+            onChange={e => {
+              setQ(e.target.value);
+              setActive(0);
+            }}
+            onKeyDown={e => {
+              e.stopPropagation();
+              if (e.key === 'Escape') close();
+              else if (e.key === 'ArrowDown') (e.preventDefault(), setActive(a => Math.max(0, Math.min(rows.length - 1, a + 1))));
+              else if (e.key === 'ArrowUp') (e.preventDefault(), setActive(a => Math.max(0, a - 1)));
+              else if (e.key === 'Enter') (e.preventDefault(), pick(rows[active]));
+              else if (e.key === 'Tab') e.preventDefault();
+            }}
+          />
+          <span className="qs-esc">Esc</span>
+        </div>
+        <div className="qs-list" id="qs-list" role="listbox" aria-label="Results" ref={list}>
+          {groups.map(g => (
+            <React.Fragment key={g.title}>
+              <div className="qs-heading">{g.title}</div>
+              <div className="qs-group" role="group" aria-label={g.title}>
+                {g.items.map(i => {
+                  const n = index++;
+                  const Icon = ICON[i.kind];
+                  // Pointer move, not enter: rows that change or scroll under a resting mouse must not become active.
+                  return (
+                    <div key={i.id} id={'qs-row-' + n} role="option" aria-selected={n === active} className={'qs-row' + (n === active ? ' active' : '')} onPointerMove={() => setActive(n)} onClick={() => pick(i)}>
+                      <Icon className={'qs-icon ' + i.kind} />
+                      <span className="qs-label">{i.label}</span>
+                      {i.detail && <span className="qs-detail">{i.detail}</span>}
+                      {n === active && <CornerDownLeft className="qs-return" />}
+                    </div>
+                  );
+                })}
               </div>
-            );
-          })}
-          {!results.length && (
+            </React.Fragment>
+          ))}
+          {!rows.length && (
             <div className="qs-empty">
-              <Hash /> Nothing matches “{q}”
+              {cmdOnly ? `No command matches “${query}”. Delete the > to look through your layers too.` : `Nothing matches “${query}”. Check the spelling, or type fewer letters.`}
             </div>
           )}
         </div>
+        <div className="qs-hint">Type &gt; for commands only</div>
       </div>
     </div>,
     document.body,

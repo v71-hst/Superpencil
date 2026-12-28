@@ -1,8 +1,12 @@
 // Modal dialogs: keyboard shortcuts, variables & themes, settings, about.
+import { VersionHistory } from './VersionHistory';
+import { DevicePreview } from './DevicePreview';
+import { ExportAll } from './ExportAll';
 import React, { useEffect, useState } from 'react';
 import { setRobloxSettings, useRobloxSettings } from '../editor/robloxScreens';
 import { Plus, Trash2, X } from 'lucide-react';
 import { useStore } from '../editor/store';
+import { leftShown, showPanel } from '../editor/chromeSpace';
 import { defaultTheme, resolveVariable, isVarRef } from '../model/resolve';
 import { colorCss } from '../render/paint';
 import { PaintPopover } from './ColorPicker';
@@ -15,10 +19,11 @@ export function Modals() {
   const modal = useStore(s => s.modal);
   if (!modal) return null;
   const close = () => useStore.setState({ modal: null });
-  const titles: Record<string, string> = { shortcuts: 'Keyboard Shortcuts', variables: 'Variables & Themes', settings: 'Settings', about: 'About', find: 'Find & Replace', lint: 'Design Lint', importHtml: 'Import a web page or HTML', importFigma: 'Import from Figma' };
+  const titles: Record<string, string> = { shortcuts: 'Keyboard Shortcuts', variables: 'Variables & Themes', settings: 'Settings', about: 'About', find: 'Find & Replace', lint: 'Design Lint', importHtml: 'Import a web page or HTML', importFigma: 'Import from Figma', history: 'Version history', devices: 'See it on every device', exportAll: 'Export everything' };
+  const widths: Partial<Record<string, number>> = { settings: 560, about: 560, find: 560, lint: 560, importHtml: 560, importFigma: 560, history: 820, devices: 1280, exportAll: 760 };
   return (
     <div className="modal-backdrop" onPointerDown={e => e.target === e.currentTarget && close()} onKeyDown={e => e.key === 'Escape' && close()}>
-      <div className="modal" style={modal === 'settings' || modal === 'about' || modal === 'find' || modal === 'lint' || modal === 'importHtml' || modal === 'importFigma' ? { width: 560 } : undefined}>
+      <div className="modal" style={widths[modal] ? { width: widths[modal] } : undefined}>
         <div className="modal-head">
           {titles[modal]}
           <button className="icon-btn" onClick={close}>
@@ -34,6 +39,9 @@ export function Modals() {
           {modal === 'lint' && <LintPanel />}
           {modal === 'importHtml' && <ImportHtml />}
           {modal === 'importFigma' && <ImportFigma />}
+          {modal === 'history' && <VersionHistory />}
+          {modal === 'devices' && <DevicePreview />}
+          {modal === 'exportAll' && <ExportAll />}
         </div>
       </div>
     </div>
@@ -167,7 +175,7 @@ function ImportFigma() {
         <button className="rp-btn" style={{ padding: '0 12px' }} onClick={pick} disabled={!!busy}>
           Choose file…
         </button>
-        <span data-fig-name style={{ color: file ? 'var(--text)' : 'var(--muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0, flex: 1 }}>
+        <span data-fig-name style={{ color: file ? 'var(--fg)' : 'var(--muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0, flex: 1 }}>
           {file ? file.name : busy || 'No file chosen'}
         </span>
       </div>
@@ -217,6 +225,8 @@ const SHORTCUTS: [string, [string, string][]][] = [
       ['Group', 'Ctrl G'],
       ['Frame selection', 'Ctrl Alt G'],
       ['Ungroup', 'Ctrl Shift G'],
+      ['Tidy up', 'Ctrl Alt T'],
+      ['Make auto layout', 'Shift A'],
       ['Create component', 'Ctrl Alt K'],
       ['Rename', 'Ctrl R'],
       ['Hide / show', 'Ctrl Shift H'],
@@ -440,6 +450,7 @@ function Variables() {
 
 function Settings() {
   const uiTheme = useStore(s => s.uiTheme);
+  const layers = useStore(leftShown);
   return (
     <div style={{ display: 'grid', gap: 14 }}>
       <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -461,7 +472,7 @@ function Settings() {
           style={{ width: 140 }}
         />
       </label>
-      <CheckRow checked={useStore.getState().leftOpen} label="Show layers sidebar" onChange={v => useStore.setState({ leftOpen: v })} />
+      <CheckRow checked={layers} label="Show layers sidebar" onChange={v => useStore.setState(s => showPanel(s, 'left', v))} />
       <ZoomSettingsSection />
       <RobloxSettingsSection />
     </div>
@@ -511,7 +522,7 @@ function ZoomSettingsSection() {
         />
       </label>
       {z.classic && <div style={{ color: 'var(--muted)', lineHeight: 1.5 }}>Everything moves at once, as before 1.2.0: no glide, no coasting, the wheel zooms about 40% a notch, and arrow keys only nudge. Fine zoom (Ctrl Shift + wheel) and Z + drag still work.</div>}
-      <div style={{ color: 'var(--muted)', fontSize: 11, textTransform: 'uppercase', letterSpacing: 0.4 }}>Zoom</div>
+      <div style={{ color: 'var(--muted)', fontSize: 13, fontWeight: 600 }}>Zoom</div>
       <Slider label="Smoothness" hint="How softly the view glides to the new zoom. 0 = instant." value={z.smoothness} min={0} max={1} step={0.05} format={v => (v === 0 ? 'Off' : pct(v))} onChange={v => setZoomSettings({ smoothness: v })} />
       <Slider label="Mouse wheel step" hint="How much one notch of the wheel zooms." value={z.wheelStep} min={0.02} max={0.6} step={0.01} format={pct} onChange={v => setZoomSettings({ wheelStep: v })} />
       <Slider label="Fine zoom (Ctrl Shift + wheel)" hint="The wheel step is divided by this while Ctrl and Shift are held." value={z.fineFactor} min={2} max={12} step={1} format={v => `÷${v}`} onChange={v => setZoomSettings({ fineFactor: v })} />
@@ -531,13 +542,13 @@ function ZoomSettingsSection() {
       </label>
       <CheckRow checked={z.wheelZooms} label="Mouse wheel zooms without Ctrl (Ctrl + wheel pans)" onChange={v => setZoomSettings({ wheelZooms: v })} />
       <CheckRow checked={z.smoothTrackpad} label="Smooth touchpad zooming too" onChange={v => setZoomSettings({ smoothTrackpad: v })} />
-      <div style={{ color: 'var(--muted)', fontSize: 11, textTransform: 'uppercase', letterSpacing: 0.4, marginTop: 4 }}>Pan</div>
+      <div style={{ color: 'var(--muted)', fontSize: 13, fontWeight: 600, marginTop: 4 }}>Pan</div>
       <Slider label="Scroll smoothness" hint="How softly a mouse-wheel scroll glides. 0 = instant. Touchpads always follow your fingers." value={z.panSmoothness} min={0} max={1} step={0.05} format={v => (v === 0 ? 'Off' : pct(v))} onChange={v => setZoomSettings({ panSmoothness: v })} />
       <Slider label="Scroll speed" value={z.scrollSpeed} min={0.25} max={3} step={0.05} format={v => `${v.toFixed(2)}×`} onChange={v => setZoomSettings({ scrollSpeed: v })} />
       <CheckRow checked={z.momentum} label="Momentum: the view coasts when you let go of a drag-pan while moving" onChange={v => setZoomSettings({ momentum: v })} />
       {z.momentum && <Slider label="Coast distance" value={z.momentumGlide} min={0} max={1} step={0.05} format={pct} onChange={v => setZoomSettings({ momentumGlide: v })} />}
       <Slider label="Arrow keys pan (nothing selected)" hint="Screen pixels per press; Shift moves 4x. 0 = off." value={z.arrowPan} min={0} max={300} step={10} format={v => (v === 0 ? 'Off' : `${v} px`)} onChange={v => setZoomSettings({ arrowPan: v })} />
-      <div style={{ color: 'var(--muted)', fontSize: 11, textTransform: 'uppercase', letterSpacing: 0.4, marginTop: 4 }}>Jumps</div>
+      <div style={{ color: 'var(--muted)', fontSize: 13, fontWeight: 600, marginTop: 4 }}>Jumps</div>
       <Slider label="Zoom to fit / selection / layer" hint="How long the view takes to travel there. 0 = cut straight there." value={z.flyMs} min={0} max={900} step={20} format={v => (v === 0 ? 'Instant' : `${v} ms`)} onChange={v => setZoomSettings({ flyMs: v })} />
     </div>
   );

@@ -8,6 +8,9 @@ import React, { useState } from 'react';
 import {
   AlignCenterHorizontal,
   AlignCenterVertical,
+  AlignHorizontalDistributeCenter,
+  AlignVerticalDistributeCenter,
+  LayoutGrid,
   AlignEndHorizontal,
   AlignEndVertical,
   AlignHorizontalSpaceAround,
@@ -51,8 +54,9 @@ import {
   Crop,
 } from 'lucide-react';
 import { useStore, applyProps, keySource } from '../editor/store';
-import { useTree } from '../editor/tree';
-import type { RNode } from '../model/types';
+import { rightShown, showPanel } from '../editor/chromeSpace';
+import { useTree, type Tree } from '../editor/tree';
+import type { PenDoc, RNode } from '../model/types';
 import { deepResolve, isVarRef, resolveVariable } from '../model/resolve';
 import { allIds, displayName, indexDoc, locate, newId } from '../model/doc';
 import { scaleSubtree } from '../model/scale';
@@ -65,6 +69,7 @@ import { ICON_NAMES } from './icons';
 import { blobToDataUrl, downloadDataUrl } from '../editor/host';
 import { ScriptControls, ShaderControls } from './AssetControls';
 import { StartPanel } from './StartPanel';
+import { makeAutoLayout, selectionSpacing, spaceOut, tidyUp } from '../editor/tidy';
 import { AiPenSection, InstanceStateSection, PrototypeSection, StatesSection } from './RightPanelExtras';
 import { exportRoblox } from '../editor/roblox';
 
@@ -80,19 +85,24 @@ export function RightPanel() {
   const selection = useStore(s => s.selection);
   const tree = useTree();
   const doc = useStore(s => s.doc);
-  const rightOpen = useStore(s => s.rightOpen);
+  const shown = useStore(rightShown);
   if (!tree || !doc) return null;
-  if (!rightOpen)
+  if (!shown)
     return (
-      <button className="island side-toggle" style={{ right: 12, top: 68, width: 44, height: 44, display: 'grid', placeItems: 'center', borderRadius: 22 }} title="Show the design panel" onClick={() => useStore.setState({ rightOpen: true })}>
+      <button className="island side-toggle" style={{ right: 12, top: 68, width: 44, height: 44, display: 'grid', placeItems: 'center', borderRadius: 22 }} title="Show the design panel" onClick={() => useStore.setState(s => showPanel(s, 'right', true))}>
         <PanelRight strokeWidth={1.75} />
       </button>
     );
-  if (!selection.length) return <StartPanel />;
-  const n = tree.byKey.get(selection[0]);
-  if (!n) return null;
-  const p = n.props;
+  // A selected layer can be gone for a moment (deleted, undone, another state shown): what is left counts.
   const nodes = selection.map(k => tree.byKey.get(k)).filter((x): x is RNode => !!x);
+  // One panel for both contents, so it rises into place only when it opens and not on every click on a layer.
+  return <div className="island right-panel">{nodes.length ? <LayerPanel nodes={nodes} tree={tree} doc={doc} /> : <StartPanel />}</div>;
+}
+
+/** The panel's contents for the selected layers; the first one gives its name and values. */
+function LayerPanel({ nodes, tree, doc }: { nodes: RNode[]; tree: Tree; doc: PenDoc }) {
+  const n = nodes[0];
+  const p = n.props;
   // With a mixed selection each section edits only the layers it applies to (font size goes to texts only, ...)
   // and shows the values of the first such layer.
   const ctxOf = (m: RNode, keep: (x: RNode) => boolean = () => true): Ctx => {
@@ -121,21 +131,21 @@ export function RightPanel() {
   const iconN = first(iconT);
   const isFrame = n.type === 'frame';
   const { Icon, cls } = layerIconFor(n);
-  const multi = selection.length > 1;
+  const multi = nodes.length > 1;
   const mixed = multi && new Set(nodes.map(x => x.type)).size > 1;
   return (
-    <div className="island right-panel">
+    <>
       <div className="rp-head">
         <div className="rp-titles">
           <div className="rp-kicker">
             <span className={'layer-icon ' + cls} style={{ margin: 0, width: 'auto' }}>
               <Icon strokeWidth={1.75} />
             </span>
-            {multi ? (mixed ? 'Mixed selection' : `${selection.length} × ${kindLabel(n)}`) : kindLabel(n)}
+            {multi ? (mixed ? 'Mixed selection' : `${nodes.length} × ${kindLabel(n)}`) : kindLabel(n)}
           </div>
         <input
           key={n.key}
-          defaultValue={multi ? `${selection.length} layers${mixed ? ' (mixed)' : ''}` : displayName(p)}
+          defaultValue={multi ? `${nodes.length} layers${mixed ? ' (mixed)' : ''}` : displayName(p)}
           disabled={multi}
           onKeyDown={e => {
             e.stopPropagation();
@@ -158,7 +168,7 @@ export function RightPanel() {
         >
           <Play />
         </button>
-        <button className="icon-btn" title="Hide this panel" onClick={() => useStore.setState({ rightOpen: false })}>
+        <button className="icon-btn" title="Hide this panel" onClick={() => useStore.setState(s => showPanel(s, 'right', false))}>
           <PanelRight />
         </button>
       </div>
@@ -167,7 +177,7 @@ export function RightPanel() {
         {!multi && <StatesSection n={n} />}
         <InstanceStateSection n={n} set={set} />
         <ContextSection {...ctx} />
-        <AlignmentSection />
+        <AlignmentSection several={multi} />
         <PositionSection {...ctx} />
         {isFrame || n.type !== 'group' ? <LayoutSection {...ctx} /> : null}
         <AppearanceSection {...ctx} />
@@ -189,7 +199,7 @@ export function RightPanel() {
         <CodeSection n={n} />
         <ExportSection n={n} />
       </div>
-    </div>
+    </>
   );
 }
 
@@ -305,7 +315,7 @@ function ComponentButtons({ n }: { n: RNode }) {
         </button>
       </div>
     );
-  if (!real) return <div className="rp-top-btn" style={{ color: 'var(--muted)', fontSize: 10 }}>Inside an instance — edits are saved as overrides.</div>;
+  if (!real) return <div className="rp-top-btn" style={{ color: 'var(--muted)', fontSize: 12 }}>Inside an instance — edits are saved as overrides.</div>;
   return (
     <div className="rp-top-btn">
       <button className="rp-btn" style={{ width: '100%' }} onClick={toggleComponent}>
@@ -333,7 +343,41 @@ function ContextSection({ p, set }: Ctx) {
   );
 }
 
-function AlignmentSection() {
+/** Several layers: one click for a neat row, column or grid, the space between them, and an auto layout from them. */
+function TidyRows() {
+  const { count, gap } = selectionSpacing();
+  if (count < 2) return null;
+  return (
+    <>
+      <button className="rp-btn" title="Make a neat row, column or grid (Ctrl+Alt+T)" onClick={() => tidyUp()}>
+        <LayoutGrid /> Tidy up
+      </button>
+      <div className="row2">
+        <NumberField
+          label={<MoveHorizontal />}
+          value={gap ?? undefined}
+          display={gap === null ? 'Mixed' : undefined}
+          min={0}
+          title="Space between the layers"
+          onChange={(v, s) => tidyUp(v, s ? 'scrub-tidy' : undefined)}
+        />
+        <div className="seg">
+          <button title="Space evenly, side to side" disabled={count < 3} onClick={() => spaceOut('x')}>
+            <AlignHorizontalDistributeCenter />
+          </button>
+          <button title="Space evenly, top to bottom" disabled={count < 3} onClick={() => spaceOut('y')}>
+            <AlignVerticalDistributeCenter />
+          </button>
+        </div>
+      </div>
+      <button className="rp-btn" title="Put them in a frame that keeps them in place when their size changes (Shift+A)" onClick={makeAutoLayout}>
+        <SquareDashed /> Make auto layout
+      </button>
+    </>
+  );
+}
+
+function AlignmentSection({ several }: { several: boolean }) {
   return (
     <Section title="Line up">
       <div className="align-row">
@@ -360,6 +404,7 @@ function AlignmentSection() {
           </button>
         </div>
       </div>
+      {several && <TidyRows />}
     </Section>
   );
 }
