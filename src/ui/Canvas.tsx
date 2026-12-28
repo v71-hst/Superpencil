@@ -14,6 +14,7 @@ import { useTree, ancestry, currentTree, type Tree } from '../editor/tree';
 import { openContextMenu } from './ContextMenu';
 import { dragPanBy, dragZoomFactor, dragZoomTo, isWheelNotch, releasePan, stopCamera, wheelPan, wheelZoom, zoomSettings } from '../editor/smoothZoom';
 import { DotGrid } from './DotGrid';
+import { pressesControl } from '../editor/keyNav';
 import { chromeInsets } from '../editor/chromeSpace';
 import { canvasRect, clientToWorld, elFor, isAbsolutelyPositioned, moveNode, parentLayoutOf, screenRectOf, worldRectOf, zoomBy } from '../editor/ops';
 import { allIds, displayName, locate, newId } from '../model/doc';
@@ -158,7 +159,7 @@ export function Canvas() {
   // ---- keyboard: space to pan, pen tool finish ----
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
-      if (e.code === 'Space' && !isTyping(e)) {
+      if (e.code === 'Space' && !isTyping(e) && !pressesControl(e)) {
         e.preventDefault();
         setSpace(true);
       }
@@ -522,7 +523,7 @@ export function Canvas() {
     const chrome = chromeInsets(s);
     const left = c.left + chrome.left, right = c.right - chrome.right, top = c.top + chrome.top;
     const vx = push(e.clientX - left) - push(right - e.clientX);
-    const vy = push(e.clientY - top) - push(c.bottom - e.clientY);
+    const vy = push(e.clientY - top) - push(c.bottom - chrome.bottom - e.clientY);
     if (!vx && !vy) {
       edgeT.current = 0;
       return;

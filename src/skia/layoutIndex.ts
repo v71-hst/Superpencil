@@ -42,6 +42,12 @@ export function rootLayout(rootKey: string): Map<string, LayoutNode> | null {
   return layoutAll([root], measurer(), { doc: s.doc });
 }
 
+/** Layout of a root that is not in the current tree (a screen at another device's size), kept for as long as it lives. */
+export function detachedLayout(root: RNode): LayoutNode | null {
+  const s = useStore.getState();
+  return s.doc ? layoutAll([root], measurer(), { doc: s.doc }).get(root.key) ?? null : null;
+}
+
 /** The top-level frame a node belongs to. */
 export function rootOf(key: string): string | null {
   const tree = currentTree();

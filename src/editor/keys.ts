@@ -4,6 +4,7 @@ import { togglePanel } from './chromeSpace';
 import { arrowPan, smoothZoomBy, smoothZoomTo, zoomSettings } from './smoothZoom';
 import { copyStyle, pasteStyle } from './layerTools';
 import { goToView, saveView } from './savedViews';
+import { pressesControl, watchKeyNav } from './keyNav';
 import { makeAutoLayout, tidyUp } from './tidy';
 import { openQuickSwitcher } from '../ui/QuickSwitcher';
 import { currentTree } from './tree';
@@ -35,6 +36,7 @@ function typing(e: KeyboardEvent) {
 }
 
 export function installShortcuts() {
+  watchKeyNav();
   const onKey = (e: KeyboardEvent) => {
     const s = useStore.getState();
     const mod = e.ctrlKey || e.metaKey;
@@ -51,7 +53,7 @@ export function installShortcuts() {
       if (confirmDiscard()) s.closeDoc();
       return;
     }
-    if (!s.doc || typing(e) || s.modal || s.presenting !== null) return;
+    if (!s.doc || typing(e) || s.modal || s.presenting !== null || pressesControl(e)) return;
 
     if (mod) {
       // Ctrl+P: quick switcher (frames, layers, components, views, commands).

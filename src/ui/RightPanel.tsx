@@ -4,7 +4,7 @@ import { ROBLOX_DEVICES, deviceById, setFrameDevice } from '../editor/robloxScre
 import { currentTree as currentTreeForPanel } from '../editor/tree';
 import { nodeToSvg } from '../export/svg';
 import { renderNodeImage } from '../skia/offscreen';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   AlignCenterHorizontal,
   AlignCenterVertical,
@@ -72,6 +72,7 @@ import { StartPanel } from './StartPanel';
 import { makeAutoLayout, selectionSpacing, spaceOut, tidyUp } from '../editor/tidy';
 import { AiPenSection, InstanceStateSection, PrototypeSection, StatesSection } from './RightPanelExtras';
 import { exportRoblox } from '../editor/roblox';
+import { exportLayers, useExportJob } from '../editor/exportRun';
 
 type Ctx = {
   n: RNode;
@@ -345,8 +346,15 @@ function ContextSection({ p, set }: Ctx) {
 
 /** Several layers: one click for a neat row, column or grid, the space between them, and an auto layout from them. */
 function TidyRows() {
-  const { count, gap } = selectionSpacing();
-  if (count < 2) return null;
+  const selection = useStore(s => s.selection);
+  const tree = useTree();
+  const count = selection.length;
+  // Measured once things are still, not on every step of a drag. undefined: not known yet.
+  const [gap, setGap] = useState<number | null | undefined>(undefined);
+  useEffect(() => {
+    const t = setTimeout(() => setGap(selectionSpacing()), 120);
+    return () => clearTimeout(t);
+  }, [selection, tree]);
   return (
     <>
       <button className="rp-btn" title="Make a neat row, column or grid (Ctrl+Alt+T)" onClick={() => tidyUp()}>
@@ -1309,7 +1317,13 @@ function ExportSection({ n }: { n: RNode }) {
   const [scale, setScale] = useState('1');
   const [format, setFormat] = useState('png');
   const notify = useStore(s => s.notify);
+  const selection = useStore(s => s.selection);
+  const several = selection.length > 1;
+  const job = useExportJob();
+  const busy = job.phase === 'running' || job.phase === 'starting';
   const run = async () => {
+    // Several layers: all of them into one folder (editor/exportRun.ts).
+    if (several) return exportLayers(selection, Number(scale), format === 'jpeg' ? 'jpg' : (format as 'png' | 'svg'));
     try {
       let url: string;
       // PNG/JPG drawn by Skia; SVG is the layer as HTML in an SVG (export/svg.ts).
@@ -1326,8 +1340,11 @@ function ExportSection({ n }: { n: RNode }) {
         <Select value={scale} options={['0.5', '1', '2', '3', '4'].map(v => ({ value: v, label: `${v}x` }))} onChange={setScale} />
         <Select value={format} options={[{ value: 'png', label: 'PNG' }, { value: 'jpeg', label: 'JPG' }, { value: 'svg', label: 'SVG' }]} onChange={setFormat} />
       </div>
-      <button className="rp-btn" onClick={run}>
-        Export layer
+      <button className="rp-btn" disabled={several && busy} onClick={run}>
+        {several ? (busy ? `Exporting ${job.done} of ${job.total}` : `Export ${selection.length} layers`) : 'Export layer'}
+      </button>
+      <button className="rp-btn" title="Icons, pictures, components and screens at several sizes, into one folder" onClick={() => useStore.setState({ modal: 'exportAll' })}>
+        Export everything…
       </button>
       <button
         className="rp-btn"

@@ -4,12 +4,13 @@
 // first frame of animated shaders. It is drawn in its own coordinates (not rotated), cut to its box, as the page-element
 // renderer's captures were.
 import type { Surface } from 'canvaskit-wasm';
+import type { RNode } from '../model/types';
 import { currentTree } from '../editor/tree';
 import { loadKit } from './kit';
 import { fontStats, loadBundledFonts } from './fonts';
 import { getImage, imageStats, wantImage } from './images';
 import { recordPicture, skiaEligible, type ImageUse, type Mat, type PaintNode } from './painter';
-import { layoutOf, layoutWorldRect, rootOf } from './layoutIndex';
+import { detachedLayout, layoutOf, layoutWorldRect, rootOf } from './layoutIndex';
 import { paintContext } from './testing';
 import { isLiveKey, liveReady } from './liveShaders';
 import { sceneGpu } from './scene';
@@ -28,23 +29,31 @@ function invert(m: Mat): Mat {
 /**
  * Layer `key` drawn at `scale` (pixels per design unit, made smaller so the longer side fits `maxSize`), as PNG or JPEG
  * (JPEG and `background` on a filled background). Waits up to `waitMs` for what it shows.
+ *
+ * `root`: a root that is not in the open design's tree (editor/devicePreview.ts) to draw instead of layer `key`;
+ * `cancelled` is asked while waiting, and stops the work with an error when the picture is not wanted any more.
  */
-export async function renderNodeImage(key: string, opts: { scale?: number; maxSize?: number; format?: 'png' | 'jpg'; background?: string; waitMs?: number } = {}): Promise<NodeImage> {
+export async function renderNodeImage(key: string, opts: { scale?: number; maxSize?: number; format?: 'png' | 'jpg'; background?: string; waitMs?: number; root?: RNode; cancelled?: () => boolean } = {}): Promise<NodeImage> {
   const ck = await loadKit();
   await loadBundledFonts(ck);
   const ctx = paintContext(ck);
-  const tree = currentTree();
-  const rootKey = rootOf(key);
-  const root = rootKey ? tree?.byKey.get(rootKey) : null;
-  if (!root || !tree?.byKey.get(key)) throw new Error(`no layer "${key}"`);
+  const alone = opts.root;
+  const tree = alone ? null : currentTree();
+  const rootKey = alone ? null : rootOf(key);
+  const root = alone ?? (rootKey ? tree?.byKey.get(rootKey) : null);
+  if (!root || (!alone && !tree?.byKey.get(key))) throw new Error(`no layer "${key}"`);
+  const stopIfCancelled = () => {
+    if (opts.cancelled?.()) throw new Error('cancelled');
+  };
   const until = performance.now() + (opts.waitMs ?? 15000);
   // Fonts, pictures and shader files the frame needs.
   while (/loading$/.test(skiaEligible(ctx, root) ?? '') || fontStats().loading || imageStats().loading) {
     if (performance.now() > until) break;
     await sleep(50);
+    stopIfCancelled();
   }
   const ln = (): PaintNode => {
-    const l = layoutOf(key);
+    const l = alone ? detachedLayout(alone) : layoutOf(key);
     if (!l) throw new Error(`layer "${key}" is not laid out (it may be hidden: enabled false)`);
     return l as PaintNode;
   };
@@ -66,6 +75,8 @@ export async function renderNodeImage(key: string, opts: { scale?: number; maxSi
     const waiting = [...asked].some(u => (isLiveKey(u) ? !liveReady(u) : getImage(u, false).status === 'loading')) || imageStats().sharpening > 0;
     if (!waiting || performance.now() > until) break;
     await sleep(60);
+    if (opts.cancelled?.()) free(pic);
+    stopIfCancelled();
   }
   const W = Math.max(1, Math.round(w * ratio)), H = Math.max(1, Math.round(h * ratio));
   // On the canvas's graphics context when there is one: animated shaders are textures there.

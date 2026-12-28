@@ -8,6 +8,7 @@ import { resolveVariable, isVarRef } from '../model/resolve';
 import { NumberField, Select, fmt } from './common';
 import { currentTree } from '../editor/tree';
 import { ShaderControls } from './AssetControls';
+import { DocColors, NameBox, ReplaceBox, TaskHead, noteRecent, type ColorTask } from './DocColors';
 import { startPicking, stopPicking, pickFromScreen, screenPickerSupported } from '../editor/eyedropper';
 
 type HSV = { h: number; s: number; v: number; a: number };
@@ -38,8 +39,11 @@ function hsvToRgb({ h, s, v, a }: HSV): RGBA {
   return { r: (r + m) * 255, g: (g + m) * 255, b: (b + m) * 255, a };
 }
 
-/** Color editing widget for a single color value (hex string or $variable). */
-function ColorArea({ value, onChange, theme }: { value: string; onChange: (v: string) => void; theme: any }) {
+/**
+ * Color editing widget for a single color value (hex string or $variable). `onSettle` gets the colour once it is
+ * chosen: at the end of a drag, not at every step of it.
+ */
+function ColorArea({ value, onChange, onSettle, theme }: { value: string; onChange: (v: string) => void; onSettle?: (v: string) => void; theme: any }) {
   const doc = useStore(s => s.doc)!;
   const picking = useStore(s => !!s.pickColor);
   const resolved = isVarRef(value) ? resolveVariable(doc, value.slice(1), theme) : value;
@@ -55,6 +59,9 @@ function ColorArea({ value, onChange, theme }: { value: string; onChange: (v: st
     lastOut.current = hex;
     onChange(hex);
   };
+  const latest = useRef(onSettle);
+  latest.current = onSettle;
+  const [settle] = useState(() => () => lastOut.current && latest.current?.(lastOut.current));
   const drag = (e: React.PointerEvent, fn: (x: number, y: number) => void) => {
     const el = e.currentTarget as HTMLElement;
     const r = el.getBoundingClientRect();
@@ -65,6 +72,7 @@ function ColorArea({ value, onChange, theme }: { value: string; onChange: (v: st
     const up = () => {
       el.removeEventListener('pointermove', move);
       el.removeEventListener('pointerup', up);
+      settle();
     };
     el.addEventListener('pointermove', move);
     el.addEventListener('pointerup', up);
@@ -98,43 +106,25 @@ function ColorArea({ value, onChange, theme }: { value: string; onChange: (v: st
             onBlur={() => {
               const p = parseColor('#' + hexText.replace('#', ''));
               setHexText('');
-              if (p) emit({ ...rgbToHsv(p), a: hexText.replace('#', '').length === 8 ? p.a : hsv.a });
+              if (!p) return;
+              emit({ ...rgbToHsv(p), a: hexText.replace('#', '').length === 8 ? p.a : hsv.a });
+              settle();
             }}
           />
         </div>
-        <NumberField value={Math.round(hsv.a * 100)} suffix="%" min={0} max={100} onChange={v => emit({ ...hsv, a: v / 100 })} style={{ width: 64 }} />
-        <button className={'icon-btn' + (picking ? ' on' : '')} title="Pick a color from a layer (keeps variables) — Esc to cancel" onClick={() => (picking ? stopPicking() : startPicking(onChange))}>
+        <NumberField value={Math.round(hsv.a * 100)} suffix="%" min={0} max={100} onChange={(v, scrubbing) => {
+            emit({ ...hsv, a: v / 100 });
+            if (scrubbing) window.addEventListener('pointerup', settle, { once: true });
+            else settle();
+          }} style={{ width: 64 }} />
+        <button className={'icon-btn' + (picking ? ' on' : '')} title="Pick a color from a layer (keeps variables) — Esc to cancel" onClick={() => (picking ? stopPicking() : startPicking(c => (onChange(c), onSettle?.(c))))}>
           <Pipette />
         </button>
         {screenPickerSupported && (
-          <button className="icon-btn" title="Pick any pixel on screen" onClick={() => pickFromScreen().then(c => c && emit({ ...rgbToHsv(parseColor(c)!), a: hsv.a }))}>
+          <button className="icon-btn" title="Pick any pixel on screen" onClick={() => pickFromScreen().then(c => c && (emit({ ...rgbToHsv(parseColor(c)!), a: hsv.a }), settle()))}>
             <Monitor />
           </button>
         )}
-      </div>
-    </>
-  );
-}
-
-function VariableList({ value, onPick, theme }: { value: any; onPick: (v: string) => void; theme: any }) {
-  const doc = useStore(s => s.doc)!;
-  const vars = Object.entries(doc.variables ?? {}).filter(([, v]) => v.type === 'color');
-  if (!vars.length) return null;
-  return (
-    <>
-      <div className="sub-label">Variables</div>
-      <div className="var-list">
-        {vars.map(([name]) => {
-          const c = resolveVariable(doc, name, theme);
-          return (
-            <button key={name} className={'var-item' + (value === `$${name}` ? ' on' : '')} onClick={() => onPick(`$${name}`)}>
-              <span className="swatch" style={{ margin: 0 }}>
-                <i style={{ background: colorCss(c) }} />
-              </span>
-              {name}
-            </button>
-          );
-        })}
       </div>
     </>
   );
@@ -171,14 +161,30 @@ export function PaintPopover({
     const ge = useStore.getState().gradientEdit;
     if (ge && target && ge.key === target.key && ge.index === target.index) useStore.setState({ gradientEdit: { ...ge, point: i } });
   };
+  /** Replacing a colour everywhere, or naming one: that form has the popover until it is done. */
+  const [task, setTask] = useState<ColorTask | null>(null);
+  const [newColor, setNewColor] = useState('');
+  const menuOpen = useRef(false);
+  const startTask = (t: ColorTask) => {
+    setNewColor(isVarRef(t.color) ? String(resolveVariable(useStore.getState().doc!, t.color.slice(1), theme) ?? '#000000') : t.color);
+    setTask(t);
+  };
   useLayoutEffect(() => {
-    const h = ref.current!.offsetHeight;
-    setPos({ left: Math.max(8, anchor.left - 252), top: Math.max(8, Math.min(anchor.top - 40, innerHeight - h - 8)) });
+    const el = ref.current!;
+    const lowest = () => Math.max(8, innerHeight - el.offsetHeight - 8);
+    setPos({ left: Math.max(8, anchor.left - 252), top: Math.max(8, Math.min(anchor.top - 40, lowest())) });
+    // Taller now (another kind of fill, more colours shown): moved up just enough to stay on the screen.
+    const grown = new ResizeObserver(() => setPos(p => (p.top > lowest() ? { ...p, top: lowest() } : p)));
+    grown.observe(el);
+    return () => grown.disconnect();
   }, [anchor]);
   useEffect(() => {
     const down = (e: PointerEvent) => {
       // A canvas click while the eyedropper picks for this popover must not close it.
       if (useStore.getState().pickColor && !ref.current?.contains(e.target as Node)) return;
+      // Its own menus and pickers are drawn after it on the page, not inside it.
+      const above = (e.target as HTMLElement).closest?.('.menu, .popover');
+      if (above && ref.current && ref.current.compareDocumentPosition(above) & Node.DOCUMENT_POSITION_FOLLOWING) return;
       // The gradient's handles on the canvas belong to this popover.
       if (!ref.current?.contains(e.target as Node) && !(e.target as HTMLElement).closest?.('.swatch-btn, .grad-edit')) onClose();
     };
@@ -189,6 +195,8 @@ export function PaintPopover({
         e.stopImmediatePropagation();
         return stopPicking();
       }
+      if (menuOpen.current) return; // the menu closes itself
+      if (task) return setTask(null);
       onClose();
     };
     const t = setTimeout(() => window.addEventListener('pointerdown', down, true));
@@ -198,7 +206,7 @@ export function PaintPopover({
       window.removeEventListener('pointerdown', down, true);
       window.removeEventListener('keydown', key, true);
     };
-  }, [onClose]);
+  }, [onClose, task]);
   useEffect(() => () => stopPicking(), []);
 
   const kind = typeof paint === 'string' ? 'color' : paint?.type === 'gradient' ? (paint.gradientType ?? 'linear') : paint?.type === 'mesh_gradient' ? 'mesh' : (paint?.type ?? 'color');
@@ -279,8 +287,27 @@ export function PaintPopover({
     ...(allowImage ? [{ value: 'image', label: 'Image' }, { value: 'shader', label: 'Shader' }] : []),
   ];
 
+  const lists = (value: any, onPick: (c: string) => void) => <DocColors value={value} onPick={onPick} theme={theme} onTask={startTask} onClose={onClose} menuOpen={menuOpen} />;
+
+  if (task)
+    return createPortal(
+      <div className="popover paint-pop" ref={ref} style={pos} onKeyDown={e => e.stopPropagation()}>
+        <TaskHead title={task.kind === 'replace' ? 'Replace everywhere' : 'Make it a variable'} onBack={() => setTask(null)} />
+        {task.kind === 'replace' ? (
+          <>
+            <ColorArea value={newColor} onChange={setNewColor} theme={theme} />
+            <ReplaceBox from={task.color} to={newColor} theme={theme} onDone={() => setTask(null)} />
+            <DocColors value={newColor} onPick={setNewColor} theme={theme} />
+          </>
+        ) : (
+          <NameBox color={task.color} theme={theme} onDone={() => setTask(null)} />
+        )}
+      </div>,
+      document.body,
+    );
+
   return createPortal(
-    <div className="popover" ref={ref} style={pos} onKeyDown={e => e.stopPropagation()}>
+    <div className="popover paint-pop" ref={ref} style={pos} onKeyDown={e => e.stopPropagation()}>
       <div className="popover-head">
         <Select value={kind} options={kinds} onChange={switchKind} style={{ width: 110 }} />
         <button className="icon-btn" onClick={onClose}>
@@ -289,8 +316,8 @@ export function PaintPopover({
       </div>
       {kind === 'color' && (
         <>
-          <ColorArea value={solidValue} onChange={setSolid} theme={theme} />
-          <VariableList value={solidValue} onPick={setSolid} theme={theme} />
+          <ColorArea value={solidValue} onChange={setSolid} onSettle={noteRecent} theme={theme} />
+          {lists(solidValue, setSolid)}
         </>
       )}
       {(kind === 'linear' || kind === 'radial' || kind === 'angular') && (
@@ -320,13 +347,13 @@ export function PaintPopover({
           {cur && (
             <>
               <div className="sub-label">Stop {fmt(cur.position * 100, 0)}%</div>
-              <ColorArea value={cur.color} onChange={setStopColor} theme={theme} />
-              <VariableList value={cur.color} onPick={setStopColor} theme={theme} />
+              <ColorArea value={cur.color} onChange={setStopColor} onSettle={noteRecent} theme={theme} />
+              {lists(cur.color, setStopColor)}
             </>
           )}
         </>
       )}
-      {kind === 'mesh' && <MeshControls paint={paint} onChange={onChange} point={stop} setPoint={setStop} theme={theme} resolveC={resolveC} />}
+      {kind === 'mesh' && <MeshControls paint={paint} onChange={onChange} point={stop} setPoint={setStop} theme={theme} resolveC={resolveC} lists={lists} />}
       {kind === 'shader' && <ShaderControls value={paint} theme={theme} onChange={nv => onChange({ ...paint, url: nv.url, uniforms: nv.uniforms })} />}
       {kind === 'image' && (
         <>
@@ -344,7 +371,7 @@ export function PaintPopover({
 }
 
 /** Mesh gradient: grid size, a picker of its points (the same ones drawn on the canvas) and the selected point's colour. */
-function MeshControls({ paint, onChange, point, setPoint, theme, resolveC }: { paint: any; onChange: (p: any) => void; point: number; setPoint: (i: number) => void; theme: any; resolveC: (c: any) => string }) {
+function MeshControls({ paint, onChange, point, setPoint, theme, resolveC, lists }: { paint: any; onChange: (p: any) => void; point: number; setPoint: (i: number) => void; theme: any; resolveC: (c: any) => string; lists: (value: any, onPick: (c: string) => void) => React.ReactNode }) {
   const cols = Math.max(2, paint.columns ?? 2), rows = Math.max(2, paint.rows ?? 2);
   const colors: string[] = paint.colors ?? [];
   const cur = Math.min(point, cols * rows - 1);
@@ -357,6 +384,7 @@ function MeshControls({ paint, onChange, point, setPoint, theme, resolveC }: { p
     onChange({ ...rest, columns: nc, rows: nr, colors: next });
     setPoint(0);
   };
+  const setColor = (c: string) => onChange({ ...paint, colors: Array.from({ length: cols * rows }, (_, i) => (i === cur ? c : (colors[i] ?? '#000000'))) });
   return (
     <>
       <div className="row-flex">
@@ -391,8 +419,8 @@ function MeshControls({ paint, onChange, point, setPoint, theme, resolveC }: { p
           Reset shape
         </button>
       </div>
-      <ColorArea value={colors[cur] ?? '#000000'} onChange={c => onChange({ ...paint, colors: Array.from({ length: cols * rows }, (_, i) => (i === cur ? c : (colors[i] ?? '#000000'))) })} theme={theme} />
-      <VariableList value={colors[cur]} onPick={c => onChange({ ...paint, colors: Array.from({ length: cols * rows }, (_, i) => (i === cur ? c : (colors[i] ?? '#000000'))) })} theme={theme} />
+      <ColorArea value={colors[cur] ?? '#000000'} onChange={setColor} onSettle={noteRecent} theme={theme} />
+      {lists(colors[cur], setColor)}
     </>
   );
 }

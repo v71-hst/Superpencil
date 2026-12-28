@@ -1,0 +1,313 @@
+/* See it on every device (ui/DevicePreview.tsx): a panel along the bottom. */
+.dv-dock {
+  bottom: var(--gap);
+  z-index: 11;
+  container-type: inline-size;
+  animation: pen-rise var(--slow) var(--ease);
+  font-size: 13px;
+  color: var(--fg);
+}
+/* What floats at the bottom moves above it (--dock-h: its height and gap, set by the component). */
+body.dv-under .island.left-panel,
+body.dv-under .island.right-panel {
+  bottom: calc(var(--dock-h) + var(--gap));
+}
+body.dv-open .toast {
+  bottom: calc(var(--dock-h) + var(--gap));
+}
+body.dv-open .fps {
+  bottom: calc(var(--dock-h) + 6px);
+}
+
+.dv-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 10px 8px 16px;
+}
+.dv-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--fg-strong);
+  white-space: nowrap;
+}
+.dv-head .select {
+  flex: 0 1 230px;
+  width: auto;
+  min-width: 110px;
+}
+.dv-seg {
+  flex: none;
+}
+.dv-seg button {
+  padding: 0 10px;
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.dv-head .seg:not(.dv-seg) {
+  flex: none;
+  width: 68px;
+}
+.dv-devices {
+  padding: 0 10px 0 8px;
+  flex: none;
+}
+.dv-status {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+  font-size: 12px;
+  color: var(--muted);
+}
+@container (max-width: 700px) {
+  .dv-title,
+  .dv-status {
+    display: none;
+  }
+  .dv-head {
+    padding-left: 10px;
+  }
+  .dv-head .icon-btn {
+    margin-left: auto;
+  }
+}
+
+.dv-row {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0 10px 10px;
+}
+.dv-group {
+  flex: none;
+  padding: 8px 10px 10px;
+  border-radius: var(--r-group);
+  background: var(--group);
+}
+.dv-group-name {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  color: var(--muted);
+  padding: 0 4px 6px;
+}
+.dv-cards {
+  display: flex;
+  gap: 12px;
+}
+.dv-card {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+}
+.dv-open {
+  display: grid;
+  justify-items: center;
+  border-radius: var(--r-row);
+  padding: 4px 4px 6px;
+}
+.dv-open:hover:not(:disabled) {
+  background: var(--row-hover);
+}
+.dv-screen {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #000;
+  box-shadow: 0 0 0 1px var(--rim);
+}
+.dv-open:disabled .dv-screen {
+  background: var(--control);
+}
+.dv-screen img {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.dv-label {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 8px;
+  max-width: 100%;
+  margin-top: 8px;
+}
+.dv-name {
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 17px;
+  color: var(--fg-strong);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dv-size {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.dv-problems {
+  display: grid;
+  gap: 2px;
+}
+.dv-problem {
+  min-height: 24px;
+  padding: 3px 8px;
+  border-radius: 8px;
+  text-align: center;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--warn);
+}
+.dv-problem.more {
+  color: var(--muted);
+}
+.dv-problem:hover {
+  background: var(--row-hover);
+}
+.dv-fine {
+  padding: 4px 8px;
+  text-align: center;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--muted);
+}
+.dv-empty {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 10px 10px;
+  padding: 20px 18px;
+  border-radius: var(--r-group);
+  background: var(--group);
+  line-height: 1.45;
+  color: var(--fg-2);
+}
+.dv-empty svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  color: var(--muted);
+}
+
+/* The ticks: above the panel, where there is room for all of them. */
+.dv-picker {
+  position: absolute;
+  right: 10px;
+  bottom: calc(100% + 8px);
+  width: min(290px, calc(100% - 20px));
+  max-height: calc(100vh - var(--dock-h, 280px) - 90px);
+  overflow-y: auto;
+  display: grid;
+  gap: 8px;
+  padding: 12px 8px 8px;
+  border-radius: 16px;
+  background: var(--popover);
+  box-shadow: inset 0 0 0 1px var(--rim), var(--shadow-float);
+}
+.dv-pick {
+  display: flex;
+  align-items: center;
+  border-radius: 8px;
+  padding-right: 8px;
+}
+.dv-pick:hover {
+  background: var(--row-hover);
+}
+.dv-pick .check-row {
+  flex: 1;
+  min-width: 0;
+  min-height: 28px;
+  padding: 0 4px 0 8px;
+  font-size: 13px;
+  border-radius: 8px;
+}
+
+/* One device, larger. */
+.modal.dv-large {
+  width: auto;
+  min-width: min(460px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+  outline: none;
+}
+.dv-large-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 16px 16px 12px 24px;
+}
+.dv-large-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 24px;
+  color: var(--fg-strong);
+}
+.dv-large-body {
+  overflow: auto;
+  padding: 1px 24px 8px;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+}
+.dv-large-body .dv-screen {
+  border-radius: 10px;
+}
+.dv-large-body .dv-problems {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+.dv-large-body .dv-problem {
+  padding: 5px 12px;
+  font-size: 13px;
+  background: var(--group);
+}
+.dv-large-body .dv-problem:hover {
+  background: var(--control-hover);
+}
+.dv-large-body .dv-fine {
+  font-size: 13px;
+}
+.dv-large-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px 16px;
+  padding: 10px 24px 20px;
+}
+.dv-large-foot .hint {
+  flex: 1 1 200px;
+}
+.dv-make {
+  height: 36px;
+  padding: 0 18px;
+  border-radius: 12px;
+  background: var(--action);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.dv-make:hover {
+  background: var(--action-hover);
+}
+.dv-make:active {
+  background: var(--action-press);
+}

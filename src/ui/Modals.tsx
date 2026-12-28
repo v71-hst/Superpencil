@@ -1,6 +1,5 @@
 // Modal dialogs: keyboard shortcuts, variables & themes, settings, about.
 import { VersionHistory } from './VersionHistory';
-import { DevicePreview } from './DevicePreview';
 import { ExportAll } from './ExportAll';
 import React, { useEffect, useState } from 'react';
 import { setRobloxSettings, useRobloxSettings } from '../editor/robloxScreens';
@@ -17,10 +16,11 @@ import { figmaPages, figmaSummary, importFigma, importHtml, zoomToKeys } from '.
 
 export function Modals() {
   const modal = useStore(s => s.modal);
-  if (!modal) return null;
+  // 'devices' opens the panel along the bottom (DevicePreview.tsx), which leaves the canvas free.
+  if (!modal || modal === 'devices') return null;
   const close = () => useStore.setState({ modal: null });
-  const titles: Record<string, string> = { shortcuts: 'Keyboard Shortcuts', variables: 'Variables & Themes', settings: 'Settings', about: 'About', find: 'Find & Replace', lint: 'Design Lint', importHtml: 'Import a web page or HTML', importFigma: 'Import from Figma', history: 'Version history', devices: 'See it on every device', exportAll: 'Export everything' };
-  const widths: Partial<Record<string, number>> = { settings: 560, about: 560, find: 560, lint: 560, importHtml: 560, importFigma: 560, history: 820, devices: 1280, exportAll: 760 };
+  const titles: Record<string, string> = { shortcuts: 'Keyboard Shortcuts', variables: 'Variables & Themes', settings: 'Settings', about: 'About', find: 'Find & Replace', lint: 'Design Lint', importHtml: 'Import a web page or HTML', importFigma: 'Import from Figma', history: 'Version history', exportAll: 'Export everything' };
+  const widths: Partial<Record<string, number>> = { settings: 560, about: 560, find: 560, lint: 560, importHtml: 560, importFigma: 560, history: 820, exportAll: 760 };
   return (
     <div className="modal-backdrop" onPointerDown={e => e.target === e.currentTarget && close()} onKeyDown={e => e.key === 'Escape' && close()}>
       <div className="modal" style={widths[modal] ? { width: widths[modal] } : undefined}>
@@ -40,7 +40,6 @@ export function Modals() {
           {modal === 'importHtml' && <ImportHtml />}
           {modal === 'importFigma' && <ImportFigma />}
           {modal === 'history' && <VersionHistory />}
-          {modal === 'devices' && <DevicePreview />}
           {modal === 'exportAll' && <ExportAll />}
         </div>
       </div>

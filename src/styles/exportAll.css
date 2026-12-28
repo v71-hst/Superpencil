@@ -1,0 +1,389 @@
+/* Export everything (src/ui/ExportAll.tsx). Colours come from the tokens in styles.css. */
+.ex {
+  container-type: inline-size;
+}
+.ex h4,
+.ex-talk h4 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fg-strong);
+}
+.ex p,
+.ex-talk p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.ex-empty {
+  padding: 20px 0 12px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.ex-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 270px;
+  gap: 14px;
+}
+.ex-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+.ex-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid var(--input-border);
+  background: var(--control);
+  flex: none;
+}
+.ex-search:focus-within {
+  border-color: var(--sel);
+}
+.ex-search svg {
+  width: 15px;
+  height: 15px;
+  color: var(--muted);
+  flex: none;
+}
+.ex-search input,
+.ex-prefix input {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: 0;
+  outline: none;
+  font-size: 13px;
+  color: var(--fg);
+}
+
+/* The list takes the height of the settings beside it, and scrolls inside. */
+.ex-list {
+  flex: 1 1 320px;
+  height: 320px;
+  min-height: 220px;
+  overflow: auto;
+  padding: 4px;
+  border-radius: var(--r-group);
+  background: var(--group);
+}
+.ex-none {
+  padding: 16px;
+  color: var(--muted);
+}
+.ex-row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  border-radius: 12px;
+  font-size: 13px;
+  color: var(--fg);
+  cursor: default;
+  user-select: none;
+}
+.ex-row:hover {
+  background: var(--row-hover);
+}
+.ex-row:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.ex-row .name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ex-row .size {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.ex-group .name {
+  font-weight: 600;
+  color: var(--fg-strong);
+}
+/* Mid grey: white and black icons both show on it, in either theme. */
+.ex-thumb {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: #85858f;
+  overflow: hidden;
+}
+.ex-thumb img {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+}
+
+.ex-set {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+.ex-box {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px 14px;
+  border-radius: var(--r-group);
+  background: var(--group);
+  min-width: 0;
+}
+.ex-box .check-row {
+  font-size: 13px;
+  min-height: 22px;
+}
+.ex-chips {
+  display: flex;
+  gap: 6px;
+}
+.ex-chip {
+  flex: 1;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--control);
+  color: var(--fg);
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px transparent;
+  transition: background-color var(--fast) ease;
+}
+.ex-chip:hover {
+  background: var(--control-hover);
+}
+.ex-chip.on {
+  background: var(--control-active);
+  color: var(--fg-strong);
+  box-shadow: inset 0 0 0 1.5px var(--check-line);
+}
+.ex-side {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.ex-side .field {
+  width: 96px;
+  flex: none;
+}
+.ex-side .field input {
+  padding-left: 10px;
+}
+.ex-prefix {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+.ex-prefix input {
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid var(--input-border);
+  background: var(--control);
+}
+.ex-prefix input:focus {
+  border-color: var(--sel);
+}
+.ex-box .ex-example {
+  overflow-wrap: anywhere;
+}
+.ex-example b,
+.ex-names b {
+  font-weight: 600;
+  color: var(--fg);
+}
+
+/* Stays in sight while the dialog scrolls in a small pane. The margins undo .modal-body's padding. */
+.ex-foot {
+  position: sticky;
+  bottom: -28px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 14px -32px -28px;
+  padding: 12px 32px 22px;
+  background: var(--popover);
+  border-top: 1px solid var(--sep);
+}
+html.light .ex-foot {
+  background: #ffffff;
+}
+.ex-notes {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+.ex-warn {
+  color: var(--warn);
+}
+.ex-place {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.ex-place svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+.ex-place span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ex-link {
+  padding: 0;
+  font-size: inherit;
+  font-weight: 600;
+  color: var(--fg-strong);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  border-radius: 4px;
+  flex: none;
+}
+.ex-count {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fg-strong);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.ex-btn {
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 20px;
+  background: var(--control);
+  color: var(--fg-strong);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex: none;
+  transition: background-color var(--fast) ease, transform var(--fast) var(--ease);
+}
+.ex-btn:hover {
+  background: var(--control-hover);
+}
+.ex-btn:active {
+  transform: scale(0.975);
+}
+.ex-btn.primary {
+  padding: 0 24px;
+  background: var(--action);
+  color: #ffffff;
+}
+.ex-btn.primary:hover {
+  background: var(--action-hover);
+}
+.ex-btn.primary:active {
+  background: var(--action-press);
+}
+.ex-btn:disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+.ex-btn.primary:focus-visible {
+  outline-offset: 2px;
+}
+
+/* The question about existing files, the progress and the result. */
+.ex-talk {
+  display: grid;
+  gap: 12px;
+  padding-top: 4px;
+}
+.ex-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--fg-strong);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.ex-bar {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--control);
+  overflow: hidden;
+}
+.ex-bar div {
+  height: 100%;
+  border-radius: 4px;
+  background: var(--fg-strong);
+  transition: width var(--fast) ease;
+}
+.ex-talk .ex-now {
+  min-height: 1.45em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ex-names {
+  margin: 0;
+  padding: 10px 14px;
+  list-style: none;
+  max-height: 240px;
+  overflow: auto;
+  border-radius: var(--r-group);
+  background: var(--group);
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.ex-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+.ex-gap {
+  flex: 1;
+}
+
+/* A narrow pane: the settings go under the list, two boxes side by side while they fit. */
+@container (max-width: 600px) {
+  .ex-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ex-list {
+    flex: none;
+    height: 260px;
+  }
+  .ex-set {
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  }
+  .ex-foot {
+    flex-wrap: wrap;
+    gap: 8px 14px;
+  }
+  .ex-notes {
+    flex: 1 0 100%;
+  }
+  .ex-count {
+    flex: 1;
+    text-align: left;
+  }
+}

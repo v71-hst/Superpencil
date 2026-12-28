@@ -285,6 +285,8 @@ export function pressable(press: () => void, role = 'button') {
   return {
     role,
     tabIndex: 0,
+    // Clicked, it does not keep the focus: the next Space is for panning the canvas, not for pressing this again.
+    onPointerUp: (e: React.PointerEvent<HTMLElement>) => document.activeElement === e.currentTarget && e.currentTarget.blur(),
     onKeyDown: (e: React.KeyboardEvent) => {
       if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
       e.preventDefault();

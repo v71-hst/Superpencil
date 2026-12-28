@@ -9,6 +9,7 @@ import { zoomToFit } from './editor/ops';
 import { Canvas } from './ui/Canvas';
 import { LeftPanel } from './ui/LeftPanel';
 import { RightPanel } from './ui/RightPanel';
+import { DevicePreview } from './ui/DevicePreview';
 import { FpsMeter, SectionBar, Toast, TopBar } from './ui/Chrome';
 import { Modals, openFigmaImport } from './ui/Modals';
 import { Home } from './ui/Home';
@@ -19,6 +20,7 @@ import { ErrorBoundary } from './ui/ErrorBoundary';
 import { installDiagnostics } from './editor/diagnostics';
 import { installPerf } from './editor/perf';
 import { installLibraries } from './editor/libraries';
+import { installHistory } from './editor/history';
 
 function EditorCrashed({ error, reset }: { error: Error; reset: () => void }) {
   return (
@@ -58,6 +60,7 @@ export function App() {
 
   useEffect(() => installPerf(), []);
   useEffect(() => installLibraries(), []);
+  useEffect(() => installHistory(), []);
 
   // A narrow pane shows fewer panels (chromeSpace.ts). The state only changes when the pane crosses a limit.
   useEffect(() => {
@@ -141,6 +144,9 @@ export function App() {
           </ErrorBoundary>
           <ErrorBoundary name="design panel" resetKey={doc}>
             <RightPanel />
+          </ErrorBoundary>
+          <ErrorBoundary name="devices" resetKey={doc}>
+            <DevicePreview />
           </ErrorBoundary>
         </ErrorBoundary>
       ) : inVsCode ? (

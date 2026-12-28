@@ -19,6 +19,8 @@ export type PanelState = {
   pane: Pane;
   /** The panel opened last: `small` if that was in a small pane, `was` what closing it in a narrow pane goes back to. */
   panelAsked: { side: Side; small: boolean; was: boolean } | null;
+  /** Height the panel along the bottom takes ("See it on every device"), with its gap; unset while it is closed. */
+  dockHeight?: number;
 };
 
 /** What the chrome covers: the top row (styles.css --bar-h) and a panel with its gaps (--panel-w and --gap). */
@@ -39,7 +41,7 @@ export const rightShown = (s: PanelState) => panelsShown(s).right;
 /** The canvas's edges that the chrome covers right now, in px. */
 export function chromeInsets(s: PanelState) {
   const { left, right } = panelsShown(s);
-  return { left: left ? CHROME.side : 0, right: right ? CHROME.side : 0, top: CHROME.top };
+  return { left: left ? CHROME.side : 0, right: right ? CHROME.side : 0, top: CHROME.top, bottom: s.dockHeight ?? 0 };
 }
 
 /**

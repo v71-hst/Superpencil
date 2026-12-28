@@ -10,6 +10,7 @@ import * as crypto from 'node:crypto';
 import { GUIDE, GUIDE_TOPICS } from './guide';
 import { SKILLS, SKILL_INDEX, findSkill } from './skills';
 import { importFigFile, isFigFile } from '../src/import/figma';
+import { REASONS, type Version } from '../src/editor/historyCore';
 
 const BRIDGE_DIR = path.join(os.homedir(), '.pen-editor', 'bridges');
 
@@ -173,7 +174,7 @@ function tool<T extends z.ZodRawShape>(name: string, description: string, shape:
 }
 
 const server = new McpServer(
-  { name: 'pen-editor', version: '2.0.1' },
+  { name: 'pen-editor', version: '2.1.0' },
   {
     instructions:
       'Superpencil: edit .spen/.pen UI designs open in VS Code (layers, layout, components, variables, vector art, screenshots, imports from HTML/Figma, reading images and videos). Start with list_open_files and select_file (takes an edit lock for this chat), read get_guide once, and before designing or reviewing load the fitting skills with design_skills (they keep designs from looking generic). Edit with apply_operations, then check with screenshot.',
@@ -223,8 +224,18 @@ tool(
   },
 );
 
-tool('file', 'Save the selected design to disk (action "save", needs the edit lock) or release this chat\'s edit lock so another chat can edit it (action "release").', { action: z.enum(['save', 'release']) }, async ({ action }) => {
+tool('file', 'Save the selected design to disk (action "save", needs the edit lock), release this chat\'s edit lock so another chat can edit it ("release"), list its earlier versions ("versions"), or go back to one ("restore" with its id in version; needs the edit lock, one undoable edit).', { action: z.enum(['save', 'release', 'versions', 'restore']), version: z.string().optional() }, async ({ action, version }) => {
   const s = requireSelected();
+  if (action === 'versions') {
+    const list: Version[] = await rpc(s.bridge, 'versions', { path: s.path });
+    if (!list.length) return text('No earlier versions yet. One is kept before an AI edits, on save and while the user works.');
+    return text(`Newest first:\n${list.reverse().slice(0, 60).map(v => `- ${v.id}  ${new Date(v.t).toLocaleString()}  ${v.name ? `"${v.name}" (${REASONS[v.reason]})` : REASONS[v.reason]}`).join('\n')}${list.length > 60 ? `\n(${list.length - 60} older ones are in the editor's Version history.)` : ''}`);
+  }
+  if (action === 'restore') {
+    if (!version) throw new Error('restore needs version: an id from action "versions"');
+    const r = await rpc(s.bridge, 'restoreVersion', { path: s.path, version });
+    return text(`Restored ${path.basename(s.path)} to that version (not saved to disk yet). What was there before is kept as a version too.${r.notes?.length ? `\n${r.notes.join('\n')}` : ''}`);
+  }
   if (action === 'release') {
     await rpc(s.bridge, 'release', { path: s.path });
     selected = { ...s, readOnly: true };
@@ -378,7 +389,7 @@ tool(
 
 tool(
   'variables',
-  'Design tokens (variables) and themes. Without arguments: read them. variables: create or update by name (null deletes one); replace: true replaces them all; themes sets theme axes, e.g. {"Mode":["Light","Dark"]}. Changes need the edit lock.',
+  'Design tokens (variables) and themes. Without arguments: read them, plus the most used colours that are not variables. variables: create or update by name (null deletes one); replace: true replaces them all; themes sets theme axes, e.g. {"Mode":["Light","Dark"]}. Changes need the edit lock.',
   { variables: z.record(z.any()).optional(), replace: z.boolean().optional(), themes: z.record(z.array(z.string())).optional() },
   async a => {
     if (!a.variables && !a.themes) return json(await callEditor('getVariables'));
@@ -406,20 +417,22 @@ server.registerTool(
   'screenshot',
   {
     description:
-      'Screenshot a node (default: the selection) as a PNG to check the result. max_size: longest side (default 1280). background: "dark" | "light" | "checker" | #hex behind transparent art. sizes: an icon at several pixel sizes side by side, e.g. [256, 64, 32, 16].',
+      'Screenshot a node (default: the selection) as a PNG to check the result. max_size: longest side (default 1280). background: "dark" | "light" | "checker" | #hex behind transparent art. sizes: an icon at several pixel sizes side by side, e.g. [256, 64, 32, 16]. devices: the whole screen laid out on Roblox devices, one labelled sheet plus what breaks on each: ["all"] or ids such as iphone-7, ipad-10:portrait, pc-1080, console; fit: true scales the design down instead (UIScale).',
     inputSchema: {
       id: z.string().optional(),
       scale: z.number().min(0.1).max(4).optional(),
       max_size: z.number().int().min(64).max(4096).optional(),
       background: z.string().optional(),
       sizes: z.array(z.number().int().min(8).max(1024)).max(8).optional(),
+      devices: z.array(z.string()).max(16).optional(),
+      fit: z.boolean().optional(),
     },
   },
   (async (a: any) => {
     try {
       const r = await callEditor('screenshot', a);
       const data = String(r.dataUrl).slice(String(r.dataUrl).indexOf(',') + 1);
-      return { content: [{ type: 'image' as const, data, mimeType: 'image/png' }, { type: 'text' as const, text: `${r.width}×${r.height}px` }] };
+      return { content: [{ type: 'image' as const, data, mimeType: 'image/png' }, { type: 'text' as const, text: `${r.width}×${r.height}px${r.text ? `\n${r.text}` : ''}` }] };
     } catch (e: any) {
       return { content: [{ type: 'text' as const, text: `Error: ${e?.message ?? e}` }], isError: true };
     }
@@ -428,10 +441,24 @@ server.registerTool(
 
 tool(
   'export_node',
-  'Export a node to a png, jpg, svg or html file next to the design (default exports/<name>.<format>).',
-  { id: z.string(), format: z.enum(['png', 'jpg', 'svg', 'html']).optional(), scale: z.number().min(0.1).max(8).optional(), path: z.string().optional().describe('Relative to the design') },
-  async ({ id, format, scale, path: target }) => {
+  'Export a node to a png, jpg, svg or html file next to the design (default exports/<name>.<format>). Several at once: ids and/or scales / longest_side; path is then a folder, files are named after the layers (name@2x.png).',
+  {
+    id: z.string().optional(),
+    ids: z.array(z.string()).min(1).max(200).optional(),
+    format: z.enum(['png', 'jpg', 'svg', 'html']).optional(),
+    scale: z.number().min(0.1).max(8).optional(),
+    scales: z.array(z.number().min(0.1).max(8)).max(6).optional(),
+    longest_side: z.number().int().min(8).max(8192).optional().describe('Pixels; Roblox takes at most 1024'),
+    path: z.string().optional().describe('Relative to the design'),
+  },
+  async ({ id, ids, format, scale, scales, longest_side, path: target }) => {
     const s = requireSelected();
+    if (!id && !ids) throw new Error('pass id or ids');
+    if (ids || scales || longest_side) {
+      const r = await rpc(s.bridge, 'export', { path: s.path, target, params: { ids: ids ?? [id], format, scale, scales, longest_side } }, 280_000);
+      const list = `${r.written.length} file(s) in ${r.folder}${r.written.length ? `:\n${r.written.join('\n')}` : ''}`;
+      return text(r.failed.length ? `${list}\n\nNot exported:\n${r.failed.join('\n')}` : list);
+    }
     const r = await rpc(s.bridge, 'export', { path: s.path, target, params: { id, format, scale } });
     return text(`Exported to ${r.path}`);
   },

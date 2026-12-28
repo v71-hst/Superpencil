@@ -1,0 +1,231 @@
+/* Version history (ui/VersionHistory.tsx): the versions on the left, the chosen one on the right; one column when narrow. */
+.vh {
+  display: grid;
+  grid-template-columns: 270px minmax(0, 1fr);
+  gap: 20px;
+  height: min(560px, calc(100vh - 170px));
+}
+.vh-side {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+}
+.vh-now {
+  display: flex;
+  gap: 6px;
+}
+.vh-now .text-input {
+  flex: 1 1 0;
+}
+.vh .rp-btn,
+.vh-empty .rp-btn {
+  padding: 0 12px;
+  flex: none;
+}
+.vh .rp-btn.primary {
+  background: var(--primary);
+  color: var(--primary-fg);
+  font-weight: 600;
+}
+.vh .rp-btn.primary:hover:not(:disabled) {
+  background: var(--action-hover);
+}
+.vh .rp-btn.vh-sure {
+  color: var(--danger);
+}
+.vh-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px;
+  border-radius: var(--r-group);
+  background: var(--group);
+}
+.vh-day {
+  margin: 0;
+  padding: 10px 10px 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.vh-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px;
+  border-radius: 12px;
+  text-align: left;
+  color: var(--fg);
+  transition: background-color var(--fast) ease;
+}
+.vh-item:hover {
+  background: var(--row-hover);
+}
+.vh-item.on {
+  background: var(--row-sel);
+  color: var(--row-sel-fg);
+}
+.vh-item:focus-visible {
+  outline-offset: -2px;
+}
+.vh-pic {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--control);
+  color: var(--faint);
+}
+.vh-pic img {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+}
+.vh-item .vh-pic {
+  flex: none;
+  width: 64px;
+  height: 44px;
+  border-radius: 8px;
+}
+.vh-item .vh-pic svg {
+  width: 16px;
+  height: 16px;
+}
+.vh-what {
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+}
+.vh-what b,
+.vh-what span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vh-what b {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fg-strong);
+}
+.vh-what span {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.vh-main {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+.vh-big {
+  position: relative;
+  flex: 1 1 200px;
+  min-height: 140px;
+  border-radius: var(--r-group);
+  background: var(--group);
+  overflow: hidden;
+}
+.vh-big .vh-pic {
+  position: absolute;
+  inset: 12px;
+  background: none;
+}
+.vh-big .vh-pic svg {
+  width: 28px;
+  height: 28px;
+  margin-bottom: 28px;
+}
+.vh-nopic {
+  position: absolute;
+  inset: calc(50% + 8px) 0 auto;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.vh-about h3 {
+  margin: 0 0 2px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--fg-strong);
+  overflow-wrap: anywhere;
+}
+.vh-about p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.45;
+}
+.vh-about .vh-diff {
+  margin-top: 6px;
+  min-height: 19px;
+  color: var(--fg);
+  overflow-wrap: anywhere;
+}
+.vh .vh-error,
+.vh-empty .vh-error {
+  margin-top: 6px;
+  color: var(--danger);
+}
+.vh-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.vh-actions .text-input {
+  flex: 1 1 180px;
+}
+.vh-note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.vh-empty {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 36px 0 24px;
+  text-align: center;
+  color: var(--muted);
+}
+.vh-empty > svg {
+  width: 26px;
+  height: 26px;
+}
+.vh-empty b {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--fg-strong);
+}
+.vh-empty p {
+  max-width: 400px;
+  margin: 0 0 8px;
+  line-height: 1.5;
+}
+.vh-empty .vh-now {
+  width: min(340px, 100%);
+}
+
+@media (max-width: 680px) {
+  .vh {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+  }
+  .vh-list {
+    flex: none;
+    max-height: 236px;
+  }
+  .vh-main {
+    overflow: visible;
+  }
+  .vh-big {
+    flex: none;
+    height: 180px;
+  }
+}

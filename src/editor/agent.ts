@@ -13,6 +13,7 @@ import type { RNode } from '../model/types';
 import { agentEdit, recordAgentChange, reviewStatus } from './review';
 import { commentsOf, openForAgent, postMessage, setResolved } from './comments';
 import { lintDesign } from './lint';
+import { layersText, plainColors } from './docColors';
 import { exportRoblox } from './roblox';
 import { aiPenDraw, requestsForAgent } from './aipen';
 import { createSection, deleteSection, focusSections, hiddenFrameIds, sectionsOf, updateSection, viewerSections } from './sections';
@@ -25,14 +26,18 @@ import { nextFrames } from '../render/frames';
 import { rendererFailure } from '../skia/renderer';
 import { skiaStatus } from '../skia/SkiaLayer';
 import { renderNodeImage } from '../skia/offscreen';
+import { deviceSheet } from './deviceShots';
 import { skiaTextMeasurer } from '../skia/layoutIndex';
 import { propsOf } from '../skia/painter';
 import { shaderErrorsOf } from '../skia/shaderFills';
 import { iconMissing } from '../skia/icons';
 import { fontStats, skiaFamily } from '../skia/fonts';
 import { scriptState } from './scriptHost';
-import { makeUrlResolver } from './fileio';
+import { makeUrlResolver, parsePen } from './fileio';
+import { agentRequestDone, putBack } from './history';
 import { runBenchmark } from './benchmark';
+import { DEFAULTS, layerName, planFiles } from './exportAll';
+import { makePicture, sizer } from './exportRun';
 
 /** Things the agent should know after any call: review mode, and comments from the user waiting for an answer. */
 function agentNotes(): string[] {
@@ -195,6 +200,15 @@ export async function checkLayout(rootKey?: string): Promise<string[]> {
 }
 
 export async function handleAgentRequest(method: string, params: any): Promise<any> {
+  const before = useStore.getState().doc;
+  try {
+    return await answer(method, params);
+  } finally {
+    agentRequestDone(before);
+  }
+}
+
+async function answer(method: string, params: any): Promise<any> {
   const s = useStore.getState();
   const doc = s.doc;
   const tree = currentTree();
@@ -298,7 +312,7 @@ export async function handleAgentRequest(method: string, params: any): Promise<a
       return exportRoblox(params.id, { units: params.units, center: params.center });
     }
     case 'getVariables':
-      return { variables: doc.variables ?? {}, themes: doc.themes ?? {}, activeTheme: { ...defaultTheme(doc), ...(s.previewTheme ?? {}) } };
+      return { variables: doc.variables ?? {}, themes: doc.themes ?? {}, activeTheme: { ...defaultTheme(doc), ...(s.previewTheme ?? {}) }, plainColorsInUse: plainColors(doc).slice(0, 12).map(u => `${u.color} on ${layersText(u.layers)}`).join(', ') };
     case 'setVariables': {
       agentEdit('variables', () => s.edit(d => {
         if (params.replace) d.variables = {};
@@ -339,6 +353,7 @@ export async function handleAgentRequest(method: string, params: any): Promise<a
       const key = params.id ?? s.selection[0];
       if (!key) throw new Error(`pass "id" (or select something in the editor). Top-level frames: ${tree.roots.map(r => `#${r.key} ${JSON.stringify(displayName(r.props))}`).join(', ')}`);
       requireNode(key);
+      if (Array.isArray(params.devices) && params.devices.length) return deviceSheet(requireNode(rootOf(key)), params.devices.map(String), params.fit === true, params.max_size);
       const sizes: number[] | undefined = Array.isArray(params.sizes) && params.sizes.length ? params.sizes.map(Number).filter((n: number) => n >= 8 && n <= 1024) : undefined;
       // Icon previews render once at twice the largest size, then scale down like a game engine would.
       const shot = sizes ? await capture(key, 'png', 8, Math.max(...sizes) * 2) : await capture(key, 'png', params.scale ?? 1, params.max_size ?? 1280);
@@ -385,8 +400,19 @@ export async function handleAgentRequest(method: string, params: any): Promise<a
     }
     case 'checkLayout':
       return checkLayout(params.id);
+    case 'exportPlan': {
+      // export_node with several layers or sizes: what to make and the file names; the extension then asks for the
+      // pictures one by one ('exportNode' with `size`) and writes each.
+      const format = params.format ?? 'png';
+      const items = [...new Set((params.ids as string[]).map(String))].map(key => ({ key, name: layerName(requireNode(key)), group: 'selected' as const }));
+      const side = Number(params.longest_side) || 0;
+      const scales: number[] = Array.isArray(params.scales) && params.scales.length ? params.scales : side ? [] : [Number(params.scale) || 2];
+      const files = planFiles(items, { ...DEFAULTS, format, scales, custom: side > 0, side }, sizer());
+      return { files: files.map(f => ({ id: f.key, path: f.path, size: f.size })) };
+    }
     case 'exportNode': {
       const n = requireNode(params.id);
+      if (params.size) return { name: '', dataUrl: (await makePicture({ key: n.key, size: params.size, square: false }, params.format === 'jpg' ? 'jpg' : 'png')).dataUrl };
       const name = displayName(n.props).replace(/[\\/:*?"<>|]+/g, '_');
       const format = params.format ?? 'png';
       if (format === 'html') {
@@ -449,6 +475,13 @@ export async function handleAgentRequest(method: string, params: any): Promise<a
         canvas: await canvasSnapshot(),
         log: recentLog(),
       };
+    case 'restoreVersion': {
+      // Back to an earlier version (its text comes from the extension's version history).
+      const version = parsePen(String(params.text ?? ''));
+      agentEdit('restore version', () => putBack(version), () => []);
+      flushEdits();
+      return { ok: true, notes: agentNotes() };
+    }
     case 'benchmark':
       return runBenchmark();
     case 'root':

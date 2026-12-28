@@ -1,0 +1,150 @@
+/* The colours of the design under the colour picker (ui/DocColors.tsx). */
+
+/* On a short window the picker scrolls inside instead of running off the bottom. Rows keep their full height: without
+   this the lists, which scroll themselves, would be squeezed to nothing first. */
+.popover.paint-pop {
+  z-index: 72; /* over a dialog (70): the variables table opens it too */
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  grid-auto-rows: max-content;
+  grid-template-columns: minmax(0, 1fr);
+}
+/* The right-click menu of a colour opens over the picker it belongs to. */
+.paint-pop ~ .menu {
+  z-index: 74;
+}
+
+.dc {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin-top: 2px;
+}
+.dc-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.dc-head {
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.dc-head .sub-label {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.dc-head .dc-more {
+  height: 22px;
+  color: var(--muted);
+}
+
+/* Four rows, and half of the next to show there is more. */
+.dc .dc-vars {
+  max-height: 130px;
+}
+.dc-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dc-count {
+  color: var(--faint);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.dc-grid {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 5px;
+  /* Room for the ring of a colour at the edge, which a list that scrolls would cut off. */
+  margin: -4px;
+  padding: 4px;
+  max-height: 214px;
+  overflow-y: auto;
+}
+.dc .dc-swatch {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  margin: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.dc .dc-swatch:hover::after {
+  box-shadow: inset 0 0 0 1.5px var(--check-line);
+}
+.dc .dc-swatch.on {
+  outline: 2px solid var(--fg-strong);
+  outline-offset: 1px;
+}
+.dc .dc-swatch.on:focus-visible {
+  outline-color: var(--focus);
+}
+.dc-all {
+  justify-self: start;
+  height: 24px;
+  padding: 0 8px;
+  margin-left: -8px;
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.dc-all:hover {
+  background: var(--control);
+  color: var(--fg);
+}
+
+/* Replace everywhere / Make it a variable: they take the picker's place until done. */
+.popover-head.dc-task-head {
+  justify-content: flex-start;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fg-strong);
+}
+.dc-box {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--group);
+}
+.dc-swap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.dc-swap > svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: var(--muted);
+}
+.dc-chip {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--fg-strong);
+}
+.dc-text {
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--fg-2);
+}
+.dc-box .dc-primary {
+  background: var(--action);
+  color: #ffffff;
+  font-weight: 600;
+}
+.dc-box .dc-primary:hover:not(:disabled) {
+  background: var(--action-hover);
+}

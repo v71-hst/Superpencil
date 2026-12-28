@@ -5,6 +5,8 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import * as crypto from 'node:crypto';
+import { safeParts, writeExport } from './exportFolder';
+import { historyOf } from './history';
 
 export const PEN_HOME = path.join(os.homedir(), '.pen-editor');
 /** Superpencil designs (.spen) and pen.dev designs (.pen): same JSON format. */
@@ -104,6 +106,7 @@ export class Bridge {
       if (!e!.panels.size) {
         this.docs.delete(key);
         this.locks.delete(key);
+        void historyOf(document)?.session.close();
       }
     });
   }
@@ -272,6 +275,20 @@ export class Bridge {
         const ok = await e.document.save();
         return { saved: ok };
       }
+      case 'versions': {
+        const h = historyOf(this.requireDoc(params.path).document);
+        await h?.session.idle();
+        return (await h?.store.list()) ?? [];
+      }
+      case 'restoreVersion': {
+        const e = this.requireDoc(params.path);
+        this.assertLock(e, session);
+        const h = historyOf(e.document);
+        if (!h) throw new Error('this design has no version history');
+        const text = await h.store.read(String(params.version ?? ''));
+        await h.session.beforeRestore();
+        return this.call(params.path, 'restoreVersion', { text }, true, session);
+      }
       case 'writeAsset':
       case 'readAsset': {
         const e = this.requireDoc(params.path);
@@ -290,6 +307,7 @@ export class Bridge {
       }
       case 'export': {
         const e = this.requireDoc(params.path);
+        if (Array.isArray(params.params?.ids)) return this.exportMany(path.dirname(e.document.uri.fsPath), params, session);
         const out: any = await this.call(params.path, 'exportNode', params.params ?? {}, false, session);
         const docDir = path.dirname(e.document.uri.fsPath);
         const target = params.target ? path.resolve(docDir, params.target) : path.join(docDir, 'exports', out.name);
@@ -319,6 +337,36 @@ export class Bridge {
       fs.closeSync(fd);
     }
     return buf.toString('base64');
+  }
+
+  /** export_node with several layers or sizes: one picture per message, written into a folder inside the design's. */
+  private async exportMany(docDir: string, params: any, session: Session | undefined) {
+    const folder = String(params.target ?? 'exports').replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+$/, '');
+    if (!safeParts(folder)) throw new Error('path must be a folder inside the design\'s own folder, such as "exports/icons"');
+    const plan: any = await this.call(params.path, 'exportPlan', params.params, false, session);
+    const files: { id: string; path: string; size: any }[] = plan.files;
+    if (files.length > 200) throw new Error(`that is ${files.length} files: ask for at most 200 at a time`);
+    const until = Date.now() + 240_000;
+    const written: string[] = [];
+    const failed: string[] = [];
+    for (const f of files) {
+      if (Date.now() > until) {
+        failed.push(`${f.path}: out of time, ask for it again`);
+        continue;
+      }
+      try {
+        const out: any = await this.call(params.path, 'exportNode', { id: f.id, format: params.params.format, size: f.size }, false, session);
+        const comma = out.dataUrl.indexOf(',');
+        const body = out.dataUrl.slice(comma + 1);
+        const data = out.dataUrl.slice(0, comma).includes(';base64') ? Buffer.from(body, 'base64') : Buffer.from(decodeURIComponent(body), 'utf8');
+        const r = writeExport(docDir, `${folder}/${f.path}`, data, true);
+        if ('ok' in r) written.push(f.path);
+        else failed.push(`${f.path}: ${'error' in r ? r.error : 'already there'}`);
+      } catch (e) {
+        failed.push(`${f.path}: ${e instanceof Error ? e.message : e}`);
+      }
+    }
+    return { folder: path.join(docDir, folder), written, failed };
   }
 
   private requireDoc(file: string): DocEntry {
@@ -388,6 +436,8 @@ export class Bridge {
     while (!e.loaded && Date.now() - t0 < 15_000) await new Promise(r => setTimeout(r, 100));
     const panel = [...e.panels][0];
     if (!panel) throw new Error('editor is not open');
+    // The file's text as it is now goes into the version history before an AI's first change.
+    if (write) historyOf(e.document)?.session.beforeAi();
     const id = ++this.seq;
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {

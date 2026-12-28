@@ -9,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const out = path.join(os.tmpdir(), `superpen-tidy-${process.pid}.mjs`);
 await build({ entryPoints: [path.join(here, '..', 'src', 'model', 'tidy.ts')], bundle: true, format: 'esm', outfile: out, logLevel: 'error' });
-const { tidyPlan, spacingOf, spaceEvenly, regularGrid } = await import(pathToFileURL(out).href);
+const { tidyPlan, spacingOf, spaceEvenly, regularGrid, whyNot } = await import(pathToFileURL(out).href);
 fs.rmSync(out, { force: true });
 
 let failed = 0;
@@ -18,8 +18,8 @@ const ok = (name, cond, info = '') => {
   if (!cond) failed++;
 };
 const b = (key, x, y, w = 100, h = 40) => ({ key, x, y, w, h });
-const moved = (boxes, plan) => boxes.map(o => ({ ...o, ...plan.to.get(o.key) }));
-const pos = plan => Object.fromEntries([...plan.to].map(([k, p]) => [k, [p.x, p.y]]));
+const moved = (boxes, plan) => boxes.map(o => ({ ...o, x: Math.round(plan.to.get(o.key).x), y: Math.round(plan.to.get(o.key).y) }));
+const pos = plan => Object.fromEntries([...plan.to].map(([k, p]) => [k, [Math.round(p.x), Math.round(p.y)]]));
 const same = (a, c) => JSON.stringify(a) === JSON.stringify(c);
 const overlaps = l => l.some((p, i) => l.some((q, j) => j > i && p.x < q.x + q.w && q.x < p.x + p.w && p.y < q.y + q.h && q.y < p.y + p.h));
 
@@ -43,6 +43,18 @@ p = tidyPlan([b('a', 0, 0), b('b', 120, 0)], 40);
 ok('a given gap is used', same(pos(p), { a: [0, 0], b: [140, 0] }), pos(p));
 ok('one layer: nothing to tidy', tidyPlan([b('a', 0, 0)]) === null);
 ok('even spacing is read as one number', spacingOf([b('a', 0, 0), b('b', 120, 0), b('c', 240, 0)]) === 20 && spacingOf([b('a', 0, 0), b('b', 120, 0), b('c', 260, 0)]) === null);
+// A title over (or a footer under) a row of narrower layers: rows of their own, never pulled into columns.
+for (const n of [2, 3, 4])
+  for (const under of [false, true]) {
+    const wide = n * 90 + (n - 1) * 20;
+    const l = [b('title', 0, under ? 57 : 0, wide, 40), ...Array.from({ length: n }, (_, i) => b('c' + i, i * 110 + (i % 2) * 2, (under ? 0 : 57) + i, 90, 40))];
+    p = tidyPlan(l, 20);
+    const at = pos(p);
+    ok(`title ${under ? 'under' : 'over'} ${n} buttons stays that way`, p.kind === 'stack' && at.title[0] === 0 && Array.from({ length: n }, (_, i) => at['c' + i]).every((v, i, a) => v[0] === i * 110 && v[1] === a[0][1]) && at.title[1] - at.c0[1] === (under ? 60 : -60), at);
+  }
+ok('text on its background is not pulled off it', whyNot([b('bg', 0, 0, 300, 200), b('t', 20, 20), b('u', 20, 100)]) === 'on top');
+ok('a picture with two lines of text beside it is left alone', whyNot([b('pic', 0, 0, 60, 60), b('t', 76, 4, 200, 24), b('s', 76, 34, 200, 20)]) === 'beside');
+ok('ordinary rows, grids and piles are fine', !whyNot([b('a', 0, 0), b('b', 113, 4)]) && !whyNot([b('a', 0, 0), b('b', 113, 4), b('c', 3, 60), b('d', 110, 62)]) && !whyNot([b('a', 5, 5), b('b', 5, 5)]));
 const e = spaceEvenly([b('a', 0, 0), b('b', 110, 0), b('c', 400, 0)], 'x');
 ok('space evenly keeps the ends', e.get('a') === 0 && e.get('b') === 200 && e.get('c') === 400, [...e]);
 
@@ -67,20 +79,23 @@ ok('nothing overlaps afterwards', hit === 0, hit);
 ok('tidying twice changes nothing', again === 0, again);
 // Any mess at all: never an overlap, every layer placed, steady the second time.
 wrong = again = hit = 0;
-let far = 0;
-for (let t = 0; t < 4000; t++) {
-  const l = Array.from({ length: 2 + Math.floor(rnd() * 14) }, (_, i) => b('n' + i, Math.floor(rnd() * 900), Math.floor(rnd() * 700), 10 + Math.floor(rnd() * 200), 10 + Math.floor(rnd() * 200)));
-  const plan = tidyPlan(l);
+let far = 0, tried = 0;
+for (let t = 0; t < 20000; t++) {
+  const room = 200 + rnd() * 900;
+  const l = Array.from({ length: 2 + Math.floor(rnd() * 12) }, (_, i) => b('n' + i, Math.floor(rnd() * room), Math.floor(rnd() * room), 10 + Math.floor(rnd() * 200), 10 + Math.floor(rnd() * 200)));
+  if (whyNot(l)) continue;
+  tried++;
+  const plan = tidyPlan(l, t % 3 ? undefined : t % 40);
   if (plan.to.size !== l.length || plan.rows.flat().filter(Boolean).length !== l.length || [...plan.to.values()].some(v => !Number.isFinite(v.x + v.y))) wrong++;
   const m = moved(l, plan);
   if (overlaps(m)) hit++;
-  const p2 = tidyPlan(m);
+  const p2 = tidyPlan(m, t % 3 ? undefined : t % 40);
   if (!same(pos(p2), pos(plan))) {
     again++;
     for (const [k, v] of p2.to) far = Math.max(far, Math.abs(v.x - plan.to.get(k).x), Math.abs(v.y - plan.to.get(k).y));
   }
 }
-ok('4000 random messes: every layer gets a place', wrong === 0, wrong);
+ok('random messes: every layer gets a place', wrong === 0, wrong);
 ok('random messes: nothing overlaps', hit === 0, hit);
-console.log(`     (random messes that move again when tidied a second time: ${again} of 4000, by up to ${far})`);
+console.log(`     (random messes that move again when tidied a second time: ${again} of ${tried}, by up to ${far})`);
 process.exit(failed ? 1 : 0);

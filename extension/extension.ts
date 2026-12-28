@@ -3,6 +3,7 @@
 import * as vscode from 'vscode';
 import { fetchPage } from './fetchPage';
 import { copyAssets } from './copyAssets';
+import { existingIn, isFolder, isNewExport, rememberFolder, writeExport } from './exportFolder';
 import * as path from 'node:path';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -10,6 +11,7 @@ import { exec } from 'node:child_process';
 import { Bridge, PEN_HOME, DESIGN_GLOB } from './bridge';
 import { claudeConfigFile, registerInClaudeConfig } from './claudeConfig';
 import { registerSidebar } from './sidebar';
+import { historyOf, moveHistory, sweepHistory } from './history';
 
 const VIEW_TYPE = 'penEditorRemake.editor';
 const MCP_NAME = 'pen-editor';
@@ -29,6 +31,14 @@ export function activate(context: vscode.ExtensionContext) {
   );
   maybePromptMcp(context);
   registerSidebar(context, VIEW_TYPE);
+  const sweep = setTimeout(() => void sweepHistory().catch(() => undefined), 60_000);
+  context.subscriptions.push(
+    { dispose: () => clearTimeout(sweep) },
+    // Version history follows a design that is renamed or moved in VS Code's file list.
+    vscode.workspace.onDidRenameFiles(e => {
+      for (const f of e.files) if (isDesign(f.oldUri.fsPath)) void moveHistory(f.oldUri.fsPath, f.newUri.fsPath).catch(() => undefined);
+    }),
+  );
   context.subscriptions.push(
     vscode.window.registerCustomEditorProvider(VIEW_TYPE, new PenEditorProvider(context), {
       webviewOptions: { retainContextWhenHidden: true },
@@ -242,6 +252,23 @@ async function saveCopyAs(uri: vscode.Uri, ext?: '.pen' | '.spen') {
   if (pick === 'Open') await vscode.commands.executeCommand('vscode.openWith', target, VIEW_TYPE);
 }
 
+/** Version history's "Open a copy": the earlier version as a file of its own, where the user wants it, then opened. */
+async function openVersionCopy(uri: vscode.Uri, text: string, t: number) {
+  const d = new Date(t);
+  const p = (n: number) => String(n).padStart(2, '0');
+  const ext = path.extname(uri.fsPath);
+  const target = await vscode.window.showSaveDialog({
+    defaultUri: vscode.Uri.file(`${uri.fsPath.slice(0, -ext.length)} ${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}.${p(d.getMinutes())}${ext}`),
+    filters: DESIGN_FILTERS,
+    title: 'Save the earlier version as',
+  });
+  if (!target) return false;
+  if (target.toString() === uri.toString()) throw new Error('choose another name: this one is the design you have open');
+  await vscode.workspace.fs.writeFile(target, Buffer.from(text));
+  await vscode.commands.executeCommand('vscode.openWith', target, VIEW_TYPE);
+  return true;
+}
+
 /** Title-bar button: open the active design visually, or pick a .spen/.pen file from the workspace. */
 async function openPenEditor() {
   const active = activePenUri();
@@ -356,6 +383,10 @@ class PenEditorProvider implements vscode.CustomTextEditorProvider {
       });
 
     bridge.register(document, panel);
+    const history = historyOf(document);
+    history?.session.start(webviewText);
+    /** The editor's last edit on its way into the document: a version kept meanwhile has to include it. */
+    let applying: Thenable<unknown> = Promise.resolve();
     const subs: vscode.Disposable[] = [];
     subs.push(
       panel.webview.onDidReceiveMessage(async m => {
@@ -371,7 +402,20 @@ class PenEditorProvider implements vscode.CustomTextEditorProvider {
             webviewText = m.text;
             const edit = new vscode.WorkspaceEdit();
             edit.replace(document.uri, new vscode.Range(0, 0, document.lineCount, 0), m.text);
-            await vscode.workspace.applyEdit(edit);
+            await (applying = vscode.workspace.applyEdit(edit));
+            break;
+          }
+          case 'history': {
+            // Version history (extension/history.ts); 'openCopy' is here because it asks where to put the file.
+            let result: any;
+            try {
+              if (!history) throw new Error('this design is not a file on disk, so it has no version history');
+              await applying;
+              result = m.op === 'openCopy' ? await openVersionCopy(document.uri, await history.store.read(String(m.version)), Number(m.t)) : await history.handle(m);
+            } catch (e) {
+              result = { error: e instanceof Error ? e.message : String(e) };
+            }
+            if (m.id !== undefined) post({ type: 'response', id: m.id, result: result ?? null });
             break;
           }
           case 'save':
@@ -415,6 +459,17 @@ class PenEditorProvider implements vscode.CustomTextEditorProvider {
               ok = false;
             }
             post({ type: 'response', id: m.id, result: ok });
+            break;
+          }
+          case 'exportFolder': {
+            // Export everything: one folder per design, then one message per picture (see exportFolder below).
+            let result: any;
+            try {
+              result = await this.exportFolder(document, m);
+            } catch (e) {
+              result = { error: e instanceof Error ? e.message : String(e) };
+            }
+            post({ type: 'response', id: m.id, result });
             break;
           }
           case 'fetchPage': {
@@ -530,25 +585,78 @@ class PenEditorProvider implements vscode.CustomTextEditorProvider {
       }),
       vscode.workspace.onDidChangeTextDocument(e => {
         if (e.document.uri.toString() !== document.uri.toString() || !e.contentChanges.length) return;
+        history?.session.changed();
         const text = document.getText();
         if (text === webviewText) return;
         webviewText = text;
         post({ type: 'update', text });
       }),
       vscode.workspace.onDidSaveTextDocument(d => {
-        if (d.uri.toString() === document.uri.toString()) post({ type: 'saved' });
+        if (d.uri.toString() !== document.uri.toString()) return;
+        post({ type: 'saved' });
+        history?.session.saved();
       }),
       vscode.window.onDidChangeActiveColorTheme(() => post({ type: 'theme', theme: themeKind() })),
     );
     // Scripts, shaders and images next to the .pen file re-render when they change on disk.
     const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(docDir, '**/*.{js,glsl,frag,png,jpg,jpeg,webp,gif,svg}'));
     let assetTimer: NodeJS.Timeout | undefined;
-    const assetsChanged = () => {
+    const assetsChanged = (uri: vscode.Uri) => {
+      // A picture that was just exported is new: no layer can be showing it.
+      if (isNewExport(uri.fsPath)) return;
       clearTimeout(assetTimer);
       assetTimer = setTimeout(() => post({ type: 'assetsChanged' }), 120);
     };
     subs.push(watcher, watcher.onDidChange(assetsChanged), watcher.onDidCreate(assetsChanged), watcher.onDidDelete(assetsChanged));
     panel.onDidDispose(() => subs.forEach(s => s.dispose()));
+  }
+
+  /** The file each design exported last, for "Open the folder". */
+  private readonly lastExport = new Map<string, string>();
+
+  /**
+   * Export everything (ui/ExportAll.tsx). The page never names a folder: it asks for the system's folder dialog, and
+   * what was picked there is kept here, per design. It then sends one file at a time by its name inside that folder,
+   * which exportFolder.ts checks again.
+   */
+  private async exportFolder(document: vscode.TextDocument, m: any): Promise<any> {
+    const design = document.uri.toString();
+    const all = this.context.globalState.get<Record<string, string>>('exportFolders') ?? {};
+    const folder = isFolder(all[design]) ? all[design] : undefined;
+    const about = (p: string) => ({ name: path.basename(p) || p, path: p });
+    switch (m.action) {
+      case 'get':
+        return folder ? about(folder) : null;
+      case 'pick': {
+        const picked = await vscode.window.showOpenDialog({
+          canSelectFolders: true,
+          canSelectFiles: false,
+          defaultUri: vscode.Uri.file(folder ?? path.dirname(document.uri.fsPath)),
+          openLabel: 'Export here',
+          title: 'Where should the pictures go?',
+        });
+        if (!picked?.[0]) return null;
+        await this.context.globalState.update('exportFolders', rememberFolder(all, design, picked[0].fsPath));
+        return about(picked[0].fsPath);
+      }
+      case 'check':
+        return { existing: folder ? existingIn(folder, m.files) : [] };
+      case 'write': {
+        if (!folder) return { error: 'The folder is not there any more. Pick it again.', stop: true };
+        const r = writeExport(folder, m.file, dataUrlToBuffer(String(m.dataUrl)), m.overwrite === true);
+        if ('ok' in r) this.lastExport.set(design, r.path);
+        return 'ok' in r ? { ok: true } : r;
+      }
+      case 'reveal': {
+        // Shows the folder with the last picture selected in it, or just the folder.
+        const file = this.lastExport.get(design);
+        if (file && fs.existsSync(file)) await vscode.commands.executeCommand('revealFileInOS', vscode.Uri.file(file));
+        else if (folder) await vscode.env.openExternal(vscode.Uri.file(folder));
+        return true;
+      }
+      default:
+        return null;
+    }
   }
 
   private async html(webview: vscode.Webview, root: vscode.Uri): Promise<string> {

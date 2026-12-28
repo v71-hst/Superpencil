@@ -21,6 +21,14 @@ fs.writeFileSync(
     version: '2.21',
     children: [
       { type: 'frame', id: 'home', name: 'Home', x: 0, y: 0, width: 800, height: 600, fill: '#FFFFFF', layout: 'none', children: [rect('b', 133, 24), rect('a', 20, 20), rect('c', 242, 14), rect('g1', 20, 200), rect('g2', 136, 204), rect('g3', 22, 256), rect('g4', 135, 255)] },
+      {
+        type: 'frame', id: 'more', name: 'More', x: 0, y: 800, width: 800, height: 600, fill: '#FFFFFF', layout: 'none',
+        children: [
+          ...['p', 'q'].map((id, i) => ({ type: 'group', id, name: id, x: 20 + i * 160, y: 20, children: [{ ...rect(id + 'i', 10, 0, 32, 32) }, { type: 'text', id: id + 't', x: 50, y: 6, content: 'A longer label', fontFamily: 'Inter', fontSize: 14, fill: '#111111' }] })),
+          rect('bg', 20, 200, 300, 200),
+          rect('on', 40, 220),
+        ],
+      },
       { type: 'frame', id: 'flow', name: 'Flow', x: 1000, y: 0, width: 400, height: 100, gap: 10, children: [rect('f1', 0, 0), rect('f2', 0, 0)] },
     ],
   }),
@@ -65,9 +73,33 @@ try {
   });
   ok('and nothing moves', Math.abs(where[0].x - 20) <= 1 && Math.abs(where[0].y - 200) <= 1 && Math.abs(where[1].x - where[0].x - 116) <= 3, JSON.stringify(where));
 
+  const rects = ids => page.evaluate(async ids => (await import('/src/editor/ops.ts')).worldRectOf && ids.map((await import('/src/editor/ops.ts')).worldRectOf), ids);
+  const before = await rects(['p', 'q']);
+  await select(['p', 'q']);
+  await page.evaluate(async () => (await import('/src/editor/tidy.ts')).makeAutoLayout());
+  await sleep(200);
+  const after = await rects(['p', 'q']);
+  ok('groups with text keep their size and place in an auto layout', after.every((a, i) => Math.abs(a.x - before[i].x) <= 1.5 && Math.abs(a.w - before[i].w) <= 1.5), JSON.stringify({ before, after }));
+
+  await select(['bg', 'on']);
+  await page.evaluate(async () => (await import('/src/editor/tidy.ts')).tidyUp());
+  ok('a layer on its background is not pulled off it', at(await kids(1), 'on').x === 40 && (await page.evaluate(() => /on top/.test(document.querySelector('.toast')?.textContent ?? ''))));
+
+  await page.evaluate(() => { document.querySelector('#pen-canvas').focus(); });
+  await select(['on']);
+  const box = await page.evaluate(() => { const r = [...document.querySelectorAll('.right-panel .check-row')].find(x => /mask/i.test(x.textContent))?.getBoundingClientRect(); return r && { x: r.x + 8, y: r.y + r.height / 2 }; });
+  if (box) {
+    await page.mouse.click(box.x, box.y);
+    await sleep(150);
+    const on = at(await kids(1), 'on').mask;
+    await page.keyboard.press('Space');
+    await sleep(150);
+    ok('Space after clicking a tick box does not flip it back', on === true && at(await kids(1), 'on').mask === true);
+  }
+
   await select(['f1', 'f2']);
   await page.evaluate(async () => (await import('/src/editor/tidy.ts')).tidyUp());
-  ok('layers an auto layout places are left alone, and it says why', await page.evaluate(() => /auto layout/.test(document.querySelector('.toast')?.textContent ?? '')) && (await kids(1))[1].x === 0);
+  ok('layers an auto layout places are left alone, and it says why', await page.evaluate(() => /auto layout/.test(document.querySelector('.toast')?.textContent ?? '')) && (await kids(2))[1].x === 0);
   ok('no page errors', !errors.length, errors.join(' | '));
 } finally {
   await browser.close();

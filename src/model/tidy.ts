@@ -4,7 +4,8 @@
 export type Box = { key: string; x: number; y: number; w: number; h: number };
 export type Align = 'start' | 'center' | 'end';
 export type TidyPlan = {
-  kind: 'row' | 'column' | 'grid';
+  /** 'stack': rows under each other that do not share columns, such as a title over two buttons. */
+  kind: 'row' | 'column' | 'grid' | 'stack';
   /** Space between neighbours: sideways and downwards. */
   gapX: number;
   gapY: number;
@@ -13,7 +14,7 @@ export type TidyPlan = {
   alignY: Align;
   /** The layers in reading order; null is an empty place in a grid. */
   rows: (string | null)[][];
-  /** New top-left corner of every layer. */
+  /** New top-left corner of every layer, not rounded. */
   to: Map<string, { x: number; y: number }>;
 };
 
@@ -27,6 +28,26 @@ const median = (v: number[]) => {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 };
 
+/** How much two layers cover each other along `a`, as a part of the smaller one (0 or less: not at all). */
+const share = (p: Box, q: Box, a: Axis) => (Math.min(p[a] + size(p, a), q[a] + size(q, a)) - Math.max(p[a], q[a])) / Math.max(1e-6, Math.min(size(p, a), size(q, a)));
+
+/**
+ * Why tidying would pull a design apart instead of lining it up: 'on top' when a layer lies on a larger one (a button's
+ * text on its background), 'beside' when one stands beside several stacked ones (a picture with a title and a subtitle).
+ */
+export function whyNot(boxes: Box[]): 'on top' | 'beside' | null {
+  const area = (b: Box) => b.w * b.h;
+  for (let i = 0; i < boxes.length; i++)
+    for (let j = i + 1; j < boxes.length; j++) {
+      const p = boxes[i], q = boxes[j];
+      // Copies of one size in a pile are fine: they get spread out.
+      if (share(p, q, 'x') > 0.9 && share(p, q, 'y') > 0.9 && Math.min(area(p), area(q)) < 0.8 * Math.max(area(p), area(q))) return 'on top';
+    }
+  for (const row of lines(boxes, 'y'))
+    for (let i = 0; i < row.length; i++) for (let j = i + 1; j < row.length; j++) if (share(row[i], row[j], 'x') >= 0.5 && share(row[i], row[j], 'y') <= 0) return 'beside';
+  return null;
+}
+
 /** Boxes that share a line along `a` (a row when a = 'y'): each overlaps the largest one in it by at least half. */
 function lines(boxes: Box[], a: Axis): Box[][] {
   const out: { ref: Box; items: Box[] }[] = [];
@@ -34,8 +55,7 @@ function lines(boxes: Box[], a: Axis): Box[][] {
     const last = out[out.length - 1];
     if (last) {
       const { ref } = last;
-      const shared = Math.min(ref[a] + size(ref, a), b[a] + size(b, a)) - Math.max(ref[a], b[a]);
-      if (shared >= Math.min(size(ref, a), size(b, a)) / 2) {
+      if (share(ref, b, a) >= 0.5) {
         last.items.push(b);
         if (size(b, a) > size(ref, a)) last.ref = b;
         continue;
@@ -65,12 +85,14 @@ function arrange(boxes: Box[]): { kind: TidyPlan['kind']; rows: (Box | null)[][]
   const rows = lines(boxes, 'y').map(byX);
   const cols = lines(boxes, 'x');
   if (rows.length === 1) return { kind: 'row', rows };
-  if (cols.length === 1) return { kind: 'column', rows };
-  // One layer per row and per column: a slanted line. The longer way it runs is the way it was meant.
+  // One layer per row: a column, or a slanted line. The longer way it runs is the way it was meant.
   if (rows.every(r => r.length === 1)) {
+    if (cols.length === 1) return { kind: 'column', rows };
     const span = (a: Axis) => Math.max(...boxes.map(b => b[a] + size(b, a) / 2)) - Math.min(...boxes.map(b => b[a] + size(b, a) / 2));
     return span('x') > span('y') ? { kind: 'row', rows: [byX(boxes)] } : { kind: 'column', rows };
   }
+  // A layer as wide as several in another row (a title over two buttons): the rows have nothing to do with each other.
+  if (boxes.some(b => rows.some(r => !r.includes(b) && r.filter(o => share(b, o, 'x') >= 0.5).length > 1))) return { kind: 'stack', rows };
   // A grid that already has clear columns keeps its empty places; otherwise each row fills up from the left.
   const colOf = new Map<Box, number>();
   cols.forEach((c, i) => c.forEach(b => colOf.set(b, i)));
@@ -111,6 +133,18 @@ const solid = (l: (Box | null)[]) => l.filter((b): b is Box => !!b);
 
 function read(boxes: Box[]) {
   const { kind, rows } = arrange(boxes);
+  if (kind === 'stack') {
+    // Every row is a block of its own: lined up inside like a row, and with the other blocks like a column.
+    const lines = rows.map(solid);
+    const edge = (l: Box[], a: Axis) => Math.min(...l.map(b => b[a]));
+    const blocks = lines.map((l): Box => ({ key: '', x: edge(l, 'x'), y: edge(l, 'y'), w: Math.max(...l.map(b => b.x + b.w)) - edge(l, 'x'), h: Math.max(...l.map(b => b.h)) }));
+    const alignX = nearestAlign([blocks], 'x');
+    const alignY = nearestAlign(lines, 'y');
+    const rowH = blocks.map(b => b.h);
+    // The top of each row is where its layers' shared line says it is, as for the rows of a grid.
+    const gapsY = gapsAlong([lines.map(l => l[0])], 'y', rowH, alignY);
+    return { kind, rows, alignX, alignY, colW: [], rowH, gapsX: lines.flatMap(l => l.slice(1).map((b, i) => b.x - l[i].x - l[i].w)), gapsY };
+  }
   const cols = rows[0].map((_, i) => rows.map(r => r[i]));
   const alignX = kind === 'row' ? 'start' : nearestAlign(cols.map(solid), 'x');
   const alignY = kind === 'column' ? 'start' : nearestAlign(rows.map(solid), 'y');
@@ -122,17 +156,33 @@ function read(boxes: Box[]) {
 /** Where each layer goes. `gap` sets the space between them; without it the space they mostly have now is kept. */
 export function tidyPlan(boxes: Box[], gap?: number): TidyPlan | null {
   if (boxes.length < 2) return null;
+  let plan = planOnce(boxes, gap);
+  // Rows that were pushed straight can turn out to share columns: go on until tidying again would change nothing.
+  for (let i = 0; i < 4 && plan.kind === 'stack'; i++) {
+    const next = planOnce(boxes.map(b => ({ ...b, ...plan.to.get(b.key)! })), gap);
+    const done = next.kind === 'stack' && [...next.to].every(([k, p]) => Math.abs(p.x - plan.to.get(k)!.x) + Math.abs(p.y - plan.to.get(k)!.y) < 0.5);
+    plan = next;
+    if (done) break;
+  }
+  return plan;
+}
+
+function planOnce(boxes: Box[], gap?: number): TidyPlan {
   const { kind, rows, alignX, alignY, colW, rowH, gapsX, gapsY } = read(boxes);
   const gapX = gap ?? usual(gapsX);
   const gapY = gap ?? usual(gapsY);
-  const place = (from: number, room: number, own: number, m: Align) => Math.round(from + (m === 'start' ? 0 : m === 'center' ? (room - own) / 2 : room - own));
+  const place = (from: number, room: number, own: number, m: Align) => from + (m === 'start' ? 0 : m === 'center' ? (room - own) / 2 : room - own);
   const to: TidyPlan['to'] = new Map();
+  const left = Math.min(...boxes.map(b => b.x));
+  const rowW = rows.map(r => solid(r).reduce((t, b) => t + b.w + gapX, -gapX));
+  const widest = Math.max(...rowW);
   let y = Math.min(...boxes.map(b => b.y));
   rows.forEach((r, ri) => {
-    let x = Math.min(...boxes.map(b => b.x));
+    let x = kind === 'stack' ? place(left, widest, rowW[ri], alignX) : left;
     r.forEach((b, ci) => {
-      if (b) to.set(b.key, { x: place(x, colW[ci], b.w, alignX), y: place(y, rowH[ri], b.h, alignY) });
-      x += colW[ci] + gapX;
+      const room = kind === 'stack' ? b!.w : colW[ci];
+      if (b) to.set(b.key, { x: place(x, room, b.w, alignX), y: place(y, rowH[ri], b.h, alignY) });
+      x += room + gapX;
     });
     y += rowH[ri] + gapY;
   });
@@ -144,7 +194,7 @@ export function spacingOf(boxes: Box[]): number | null {
   if (boxes.length < 2) return null;
   const { gapsX, gapsY } = read(boxes);
   const g = [...gapsX, ...gapsY];
-  return g.length && Math.max(...g) - Math.min(...g) <= 1 ? Math.round(g[0]) : null;
+  return g.length && Math.max(...g) - Math.min(...g) <= 1.01 ? Math.max(0, Math.round(median(g))) : null;
 }
 
 /** Equal space between layers along one axis; the first and last stay where they are. */
@@ -156,7 +206,7 @@ export function spaceEvenly(boxes: Box[], a: Axis): Map<string, number> {
   const gap = (last[a] - first[a] - s.slice(0, -1).reduce((t, b) => t + size(b, a), 0)) / (s.length - 1);
   let at = first[a];
   for (const b of s) {
-    to.set(b.key, Math.round(at));
+    to.set(b.key, at);
     at += size(b, a) + gap;
   }
   return to;

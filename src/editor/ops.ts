@@ -823,9 +823,9 @@ export function figmaSummary(r: FigmaResult): string {
 export function zoomToRect(r: { x: number; y: number; w: number; h: number }, maxZoom = 1, pad = 80, instant = false) {
   const c = canvasRect();
   // The panels and the top bar lie over the canvas: fit into what is left, with less air around it when that is little.
-  const { left, right, top } = chromeInsets(useStore.getState());
+  const { left, right, top, bottom } = chromeInsets(useStore.getState());
   const freeW = Math.max(60, c.width - left - right);
-  const freeH = Math.max(60, c.height - top);
+  const freeH = Math.max(60, c.height - top - bottom);
   const padX = Math.min(pad, freeW * 0.15);
   const padY = Math.min(pad, freeH * 0.15);
   const availW = freeW - padX * 2;
