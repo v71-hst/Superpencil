@@ -6,7 +6,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import * as crypto from 'node:crypto';
 import { safeParts, writeExport } from './exportFolder';
-import { historyOf } from './history';
+import { historyOf, samePath, settled } from './history';
 
 export const PEN_HOME = path.join(os.homedir(), '.pen-editor');
 /** Superpencil designs (.spen) and pen.dev designs (.pen): same JSON format. */
@@ -106,7 +106,7 @@ export class Bridge {
       if (!e!.panels.size) {
         this.docs.delete(key);
         this.locks.delete(key);
-        void historyOf(document)?.session.close();
+        void historyOf(document)?.close();
       }
     });
   }
@@ -185,10 +185,9 @@ export class Bridge {
   }
 
   private findDoc(file: string): DocEntry | undefined {
-    const norm = (p: string) => (process.platform === 'win32' ? path.resolve(p).toLowerCase() : path.resolve(p));
-    const want = norm(file);
-    for (const e of this.docs.values()) if (norm(e.document.uri.fsPath) === want) return e;
-    return undefined;
+    const hits = [...this.docs.values()].filter(e => samePath(e.document.uri.fsPath, file));
+    // An old revision open in a git view has the same path as the design itself.
+    return hits.find(e => e.document.uri.scheme === 'file') ?? hits[0];
   }
 
   private lockInfo(key: string, session?: Session) {
@@ -272,6 +271,7 @@ export class Bridge {
         const e = this.requireDoc(params.path);
         this.assertLock(e, session);
         await new Promise(r => setTimeout(r, 120));
+        await settled(e.document);
         const ok = await e.document.save();
         return { saved: ok };
       }
@@ -283,11 +283,9 @@ export class Bridge {
       case 'restoreVersion': {
         const e = this.requireDoc(params.path);
         this.assertLock(e, session);
-        const h = historyOf(e.document);
-        if (!h) throw new Error('this design has no version history');
-        const text = await h.store.read(String(params.version ?? ''));
-        await h.session.beforeRestore();
-        return this.call(params.path, 'restoreVersion', { text }, true, session);
+        if (!historyOf(e.document)) throw new Error('this design has no version history');
+        // The editor does it the way its Restore button does: what it has not sent yet is kept too.
+        return this.call(params.path, 'restoreVersion', { version: String(params.version ?? '') }, true, session);
       }
       case 'writeAsset':
       case 'readAsset': {
@@ -436,16 +434,26 @@ export class Bridge {
     while (!e.loaded && Date.now() - t0 < 15_000) await new Promise(r => setTimeout(r, 100));
     const panel = [...e.panels][0];
     if (!panel) throw new Error('editor is not open');
-    // The file's text as it is now goes into the version history before an AI's first change.
-    if (write) historyOf(e.document)?.session.beforeAi();
+    // The design goes into the version history before an AI's first change, and again when someone else changed it
+    // since the AI's last one. The editor asks for it (host.ts), after sending edits it still had to itself.
+    const history = write ? historyOf(e.document) : null;
+    let keep = false;
+    if (history) {
+      await settled(e.document);
+      keep = history.session.aiDue();
+    }
     const id = ++this.seq;
-    return new Promise((resolve, reject) => {
+    const answer = new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(id);
         reject(new Error(`the editor did not respond to ${method} within ${Math.round(timeoutMs / 1000)}s`));
       }, timeoutMs);
       this.pending.set(id, { resolve, reject, timer });
-      panel.webview.postMessage({ type: 'mcp', id, method, params });
+      panel.webview.postMessage({ type: 'mcp', id, method, params, write, keep });
     });
+    // Its own change is on its way into the document when the answer comes: only after that does a change count as someone else's.
+    const done = () => void settled(e.document).then(() => history?.session.aiDone());
+    if (history) answer.then(done, done);
+    return answer;
   }
 }

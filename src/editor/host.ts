@@ -12,6 +12,7 @@ export const vscodeApi = typeof acquireVsCodeApi === 'function' ? acquireVsCodeA
 export const inVsCode = !!vscodeApi;
 
 let baseUri = '';
+let fileName = '';
 let lastSentText: string | null = null;
 let lastSyncedDoc: any = null;
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -35,17 +36,24 @@ export function request<T = any>(type: string, payload: any = {}): Promise<T> {
   });
 }
 
-/** Pushes the current document text to VS Code (which owns dirty state, undo and saving). */
-export function flushEdits() {
+/** Why the file's text cannot be shown as a design at the moment (null: it can). */
+function setLoadError(error: string | null) {
+  if (((useStore.getState() as any).loadError ?? null) !== error) useStore.setState({ loadError: error ?? undefined } as any);
+}
+
+/** Pushes the current document text to VS Code (which owns dirty state, undo and saving). True when there was any. */
+export function flushEdits(): boolean {
   clearTimeout(timer);
   timer = undefined;
   const { doc } = useStore.getState();
-  if (!doc || doc === lastSyncedDoc) return;
+  if (!doc || doc === lastSyncedDoc) return false;
   lastSyncedDoc = doc;
   const text = serialize(doc);
-  if (text === lastSentText) return;
+  if (text === lastSentText) return false;
   lastSentText = text;
   post({ type: 'edit', text });
+  setLoadError(null);
+  return true;
 }
 
 export function installVsCodeBridge() {
@@ -56,6 +64,7 @@ export function installVsCodeBridge() {
     switch (m.type) {
       case 'load': {
         baseUri = m.baseUri ?? '';
+        fileName = m.fileName ?? '';
         if (m.theme) useStore.setState({ uiTheme: m.theme });
         if (applyDefaultPerfMode(m.memoryGb)) setTimeout(() => useStore.getState().notify(`Performance mode is on (this PC has ${Math.round(m.memoryGb)} GB of memory). Turn it off with the lightning button by the zoom control.`), 1200);
         try {
@@ -63,8 +72,9 @@ export function installVsCodeBridge() {
           lastSentText = m.text;
           lastSyncedDoc = doc;
           useStore.getState().openDoc(doc, { name: m.fileName, path: null });
+          setLoadError(null);
         } catch (e) {
-          useStore.setState({ loadError: String(e) } as any);
+          setLoadError(String(e));
         }
         break;
       }
@@ -76,12 +86,23 @@ export function installVsCodeBridge() {
           lastSentText = m.text;
           lastSyncedDoc = doc;
           const s = useStore.getState();
-          useStore.setState({ doc, savedDoc: doc, editingKey: null, selection: s.selection.filter(k => keyExists(doc, k)) });
-        } catch {
-          /* invalid JSON while the user is typing in a text editor: ignore until it parses */
+          // The file could not be opened as a design until now: this is the first time it can.
+          if (!s.doc) s.openDoc(doc, { name: fileName, path: null });
+          else useStore.setState({ doc, savedDoc: doc, editingKey: null, selection: s.selection.filter(k => keyExists(doc, k)) });
+          setLoadError(null);
+        } catch (e) {
+          // Invalid JSON while the user is typing in a text editor: the design stays as it was until the text parses.
+          // The file no longer holds the text sent last, so putting that very text back is a change again.
+          lastSentText = null;
+          setLoadError(String(e));
         }
         break;
       }
+      case 'editRefused':
+        // VS Code did not take the last edit: the next one sends the whole design again.
+        lastSentText = null;
+        lastSyncedDoc = null;
+        break;
       case 'saved':
         useStore.getState().markSaved();
         break;
@@ -99,8 +120,13 @@ export function installVsCodeBridge() {
         {
           const t0 = performance.now();
           Promise.resolve()
+            .then(() => {
+              // Edits not sent yet belong to the version kept before the AI's change. Only waits when one is due.
+              if (m.write && m.method !== 'restoreVersion' && (flushEdits() || m.keep)) return request('history', { op: 'beforeAi' });
+            })
             .then(() => handleAgentRequest(m.method, m.params ?? {}))
             .then(result => {
+              if (m.write) flushEdits();
               post({ type: 'mcpResult', id: m.id, result });
               log('info', `mcp ${m.method} ok in ${Math.round(performance.now() - t0)}ms`);
               checkUiAfter(m.method);

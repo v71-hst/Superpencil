@@ -149,9 +149,22 @@ export function App() {
             <DevicePreview />
           </ErrorBoundary>
         </ErrorBoundary>
+      ) : inVsCode && loadError ? (
+        <div className="home">
+          <div className="home-card" role="alert">
+            <h1>This file can't be opened as a design</h1>
+            <p>Part of it is missing or damaged. You can go back to an earlier version; the text it has now is kept as a version too.</p>
+            <p style={{ fontFamily: 'var(--mono, monospace)', overflowWrap: 'anywhere' }}>{loadError}</p>
+            <div className="home-actions" style={{ marginBottom: 0 }}>
+              <button className="primary" onClick={() => useStore.setState({ modal: 'history' })}>
+                Version history
+              </button>
+            </div>
+          </div>
+        </div>
       ) : inVsCode ? (
         <div className="home" style={{ color: 'var(--muted)', fontSize: 13 }}>
-          {loadError ?? 'Loading…'}
+          Loading…
         </div>
       ) : (
         <Home />

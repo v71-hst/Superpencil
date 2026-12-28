@@ -22,6 +22,10 @@ export type HistoryClient = {
   remove(id: string): Promise<unknown>;
   openCopy(v: Version): Promise<unknown>;
   setPicture(p: Picture): void;
+  /** Resolves when the design as it is here has reached the file's document; throws when it was refused. */
+  settled(): Promise<unknown>;
+  /** Puts a version back without the editor's help, for a design that cannot be opened. */
+  putBack(id: string): Promise<unknown>;
 };
 
 // ---------- in VS Code ----------
@@ -32,9 +36,26 @@ async function ask<T>(op: string, payload: Record<string, any> = {}): Promise<T>
   return r as T;
 }
 
+/** The version read last: comparing it again after each edit of a big design must not read it again. */
+let lastRead: { id: string; doc: PenDoc } | null = null;
+export const forgetVersion = () => void (lastRead = null);
+
+async function versionDoc(version: string): Promise<PenDoc> {
+  if (lastRead?.id === version) return lastRead.doc;
+  const text = await ask<string>('text', { version });
+  let doc: PenDoc;
+  try {
+    doc = parsePen(text);
+  } catch {
+    throw new Error('the file was not a complete design at that time, so this version cannot be shown');
+  }
+  lastRead = { id: version, doc };
+  return doc;
+}
+
 const extensionClient: HistoryClient = {
   list: async () => (await ask<Version[]>('list')).reverse(),
-  doc: async version => parsePen(await ask<string>('text', { version })),
+  doc: versionDoc,
   picture: version => ask('picture', { version }),
   keepNow: name => ask('keep', { name }),
   beforeRestore: () => ask('beforeRestore'),
@@ -42,6 +63,8 @@ const extensionClient: HistoryClient = {
   remove: version => ask('remove', { version }),
   openCopy: v => ask('openCopy', { version: v.id, t: v.t }),
   setPicture: p => post({ type: 'history', op: 'setPicture', ...p }),
+  settled: () => ask('settled'),
+  putBack: version => ask('putBack', { version }),
 };
 
 // ---------- in a browser ----------
@@ -127,11 +150,18 @@ const browserClient: HistoryClient = {
     window.open(`?file=${encodeURIComponent(name)}`, '_blank');
   },
   setPicture: p => localSession()?.picture(p),
+  settled: async () => undefined,
+  putBack: async () => {
+    throw new Error('no design is open');
+  },
 };
 
 /** Browser only: an agent request has finished; `before` is the design it started from. */
 export function agentRequestDone(before: PenDoc | null) {
-  if (!inVsCode && before && before !== useStore.getState().doc) localSession()?.beforeAi({ rev: before, content: before });
+  if (inVsCode || !before || before === useStore.getState().doc) return;
+  const h = localSession();
+  h?.beforeAi({ rev: before, content: before });
+  h?.aiDone();
 }
 
 export function historyClient(): HistoryClient {
@@ -150,15 +180,31 @@ export function putBack(version: PenDoc) {
   });
 }
 
-export async function restoreVersion(id: string) {
+/** `change` makes the edit (an AI's goes through review, see agent.ts). What the design is now is kept first. */
+export async function restoreVersion(id: string, change?: (put: () => void) => void) {
   const c = historyClient();
+  if (!useStore.getState().doc) {
+    await c.doc(id); // says so when that version is no design either
+    await c.putBack(id);
+    return;
+  }
   const version = await c.doc(id);
+  // Someone may go on editing while the version of now is being written: then that is not the last state yet.
+  for (let i = 0; i < 4; i++) {
+    flushEdits();
+    const now = useStore.getState().doc;
+    await c.beforeRestore();
+    if (useStore.getState().doc === now) break;
+  }
+  if (change) change(() => putBack(version));
+  else {
+    // Whatever an AI's changes were waiting for approval against is gone now.
+    useStore.setState({ pending: null });
+    putBack(version);
+  }
   flushEdits();
-  await c.beforeRestore();
-  // Whatever an AI's changes were waiting for approval against is gone now.
-  useStore.setState({ pending: null });
-  putBack(version);
-  flushEdits();
+  forgetVersion(); // it is the design now
+  await c.settled();
 }
 
 // ---------- pictures ----------

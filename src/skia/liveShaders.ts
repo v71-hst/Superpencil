@@ -211,6 +211,7 @@ export function noteLiveDrawn(keys: Iterable<string>) {
   tick();
 }
 
+let sweep: ReturnType<typeof setTimeout> | undefined;
 function tick() {
   if (ticking) return;
   ticking = true;
@@ -254,6 +255,13 @@ function tick() {
     }
     if (any) requestDraw();
     else if (waiting) tick();
+    else if (lives.size && sweep === undefined) {
+      // Nothing is shown any more, so nothing will ask again: come back once to free what is still held.
+      sweep = setTimeout(() => {
+        sweep = undefined;
+        tick();
+      }, FREE_MS + 100);
+    }
   });
 }
 

@@ -16,7 +16,7 @@ await build({
   stdin: { contents: "export * from './extension/history'; export * from './src/editor/historyCore';", resolveDir: path.join(here, '..'), loader: 'ts' },
   bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'error',
 });
-const { thin, HistorySession, diffDocs, describeDiff, DiskStore, DesignHistory, historyDirOf, historyOf, moveHistory, sweepHistory } = await import(pathToFileURL(out).href);
+const { thin, HistorySession, diffDocs, describeDiff, DiskStore, DesignHistory, historyDirOf, historyOf, moveHistory, samePath, sweepHistory } = await import(pathToFileURL(out).href);
 
 let failed = 0;
 const ok = (name, cond, info = '') => {
@@ -53,6 +53,12 @@ try {
   list = [...Array.from({ length: 12 }, (_, i) => V('n' + i, now - DAY - i * HOUR, 'auto', { bytes: 30 * 1024 * 1024, name: 'n' })), ...Array.from({ length: 8 }, (_, i) => V('u' + i, now - i * 60_000, 'auto', { bytes: 1024 }))];
   k = kept(list);
   ok('named versions over the limit do not push out the newest five', k.filter(v => v.name).length === 12 && k.filter(v => !v.name).length === 5, k.length);
+
+  list = Array.from({ length: 260 }, (_, i) => V('x' + i, now - (260 - i) * 5 * 60_000, i % 13 ? (i % 2 ? 'saved' : 'auto') : i % 26 ? 'restore' : 'ai'));
+  k = kept(list);
+  ok('over the limit saves and pauses go first; versions from before an AI edit or a restore stay', k.length === 200 && ['ai', 'restore'].every(x => k.filter(v => v.reason === x).length === 10), k.length);
+  list = Array.from({ length: 40 }, (_, i) => V('t' + i, now - (40 - i) * 10 * 60_000));
+  ok('a limit on how many go for their age, the oldest first', thin(list, now + 365 * DAY, undefined, 5).join() === 't0,t1,t2,t3,t4' && thin(list, now + 365 * DAY, undefined, 0).length === 0, thin(list, now + 365 * DAY, undefined, 5));
 
   // ---------- what differs ----------
   const rect = (id, more = {}) => ({ type: 'rectangle', id, name: id, width: 10, height: 10, ...more });
@@ -92,11 +98,12 @@ try {
     let rev = 1, content = 'v1', clock = 0;
     const log = [];
     const store = {
-      add: async (c, reason, opts) => { const e = { id: `id${log.length}`, c, reason, name: opts.name, pic: opts.picture?.of }; log.push(e); return e; },
+      add: async (c, reason, opts) => { const e = { id: `id${log.length}`, c, reason, name: opts.name, pic: opts.picture?.of, t: opts.t }; log.push(e); return e; },
       setPicture: async (id, p) => { log.find(e => e.id === id).pic = p.of; },
     };
     const s = new HistorySession({ rev: () => rev, content: () => content }, store, { clock: () => clock, ...o });
-    return { s, log, edit: (c, ms = 0) => { rev++; content = c; clock += ms; s.changed(); }, wait: ms => (clock += ms), seen: async () => { await s.idle(); return log.map(e => `${e.reason}:${e.c}`).join(' '); } };
+    const edit = (c, ms = 0) => { rev++; content = c; clock += ms; s.changed(); };
+    return { s, log, edit, ai: (c, ms) => { s.beforeAi(); edit(c, ms); s.aiDone(); }, wait: ms => (clock += ms), seen: async () => { await s.idle(); return log.map(e => `${e.reason}:${e.c}`).join(' '); } };
   };
   let h = make();
   h.s.start();
@@ -111,13 +118,26 @@ try {
   ok('the design as it was opened, and once per save with changes', (await h.seen()) === 'opened:v1 saved:v3', await h.seen());
   h = make();
   h.s.start();
-  h.s.beforeAi(); h.edit('ai1', 1000);
-  h.s.beforeAi(); h.edit('ai2', 60_000);
-  h.s.beforeAi(); h.edit('ai3', 100_000);
+  h.ai('ai1', 1000); h.ai('ai2', 60_000); h.ai('ai3', 100_000);
   const burst = await h.seen();
   h.wait(130_000);
-  h.s.beforeAi(); h.edit('ai4');
+  h.ai('ai4');
   ok('one version before a burst of AI edits, another before the next burst', burst === 'ai:v1' && (await h.seen()) === 'ai:v1 ai:ai3', await h.seen());
+  h = make();
+  h.s.start();
+  h.ai('ai1', 1000); h.ai('ai2', 1000);
+  h.edit('mine', 1000);
+  h.ai('ai3', 1000); h.ai('ai4', 1000);
+  ok('an edit by the user between two AI edits is kept, although the AI never pauses', (await h.seen()) === 'ai:v1 ai:mine', await h.seen());
+  h = make();
+  h.s.start();
+  for (let i = 1; i <= 65; i++) h.ai('ai' + i, 60_000);
+  ok('an AI that never pauses gets a new version every half hour', (await h.seen()) === 'ai:v1 ai:ai31 ai:ai62', await h.seen());
+  h = make();
+  h.s.start();
+  h.edit('v2', 3 * HOUR);
+  await h.s.idle();
+  ok('"When you opened it" has the time it was opened, not of the first change', h.log[0].reason === 'opened' && h.log[0].t === 0, h.log[0]);
   h = make({ autoMs: 40 });
   h.s.start();
   h.edit('v2'); h.edit('v3');
@@ -186,6 +206,58 @@ try {
   await st.rename(c.id, 'After a crash');
   ok('a lock left by a crashed window does not block', (await st.list())[1].name === 'After a crash');
 
+  fs.writeFileSync(path.join(st.dir, 'lock'), '');
+  fs.utimesSync(path.join(st.dir, 'lock'), new Date(Date.now() + 400 * DAY), new Date(Date.now() + 400 * DAY));
+  t0 = Date.now();
+  await st.rename(c.id, 'After a wrong clock');
+  ok('nor one from the future', Date.now() - t0 < 2000 && (await st.list())[1].name === 'After a wrong clock');
+
+  // A virus scanner or a backup program holding a file: every read or rename of `name` fails while `held` says so.
+  const real = { readFile: fs.promises.readFile, rename: fs.promises.rename, readdir: fs.promises.readdir };
+  const hold = (fn, arg, name) => (fs.promises[fn] = (...x) => (String(x[arg]).endsWith(name) ? Promise.reject(Object.assign(new Error('EBUSY: resource busy or locked'), { code: 'EBUSY' })) : real[fn](...x)));
+  const letGo = () => Object.assign(fs.promises, real);
+  const files = d => fs.readdirSync(d).filter(n => n.endsWith('.gz')).length;
+  hold('readFile', 0, 'index.json');
+  let said = await st.list().then(() => '', e => e.message);
+  let said2 = await st.add(T(30), 'saved').then(() => '', e => e.message);
+  letGo();
+  ok('a list in use by another program is not taken for a damaged one', /in use by another program/.test(said) && /in use/.test(said2) && files(st.dir) === 2 && (await st.list())[1].name === 'After a wrong clock', said);
+  hold('readFile', 0, 'index.json');
+  setTimeout(letGo, 100);
+  ok('held for a moment only: nobody notices', (await st.list()).length === 2);
+  hold('readdir', 0, path.basename(st.dir));
+  said = await st.list().then(() => '', e => e.message);
+  letGo();
+  ok('a folder that cannot be read is not "no versions"', /in use/.test(said), said);
+  hold('rename', 1, 'index.json');
+  said = await st.add(T(31), 'saved').then(() => '', e => e.message);
+  letGo();
+  ok('a version whose entry cannot be written leaves nothing behind', said !== '' && files(st.dir) === 2 && !fs.readdirSync(st.dir).some(n => /tmp|lock/.test(n)), fs.readdirSync(st.dir));
+  const lone = `${(now + 5000).toString(36)}-abcdef.json.gz`;
+  fs.copyFileSync(path.join(st.dir, `${c.id}.json.gz`), path.join(st.dir, lone));
+  fs.utimesSync(path.join(st.dir, lone), new Date(now - 9 * DAY), new Date(now - 9 * DAY));
+  await st.add(T(32), 'saved', { t: now + 9000 });
+  l = await st.list();
+  ok('a version missing from the list is listed again, never deleted', l.some(v => lone.startsWith(v.id) && v.reason === 'found') && (await st.read(lone.slice(0, -8))) === T(3), l.map(v => v.name ?? v.reason));
+
+  const hurt = new DiskStore(path.join(tmp, 'hurt.spen'), path.join(tmp, 'h3'));
+  const h1 = await hurt.add(T(1), 'saved');
+  fs.truncateSync(path.join(hurt.dir, `${h1.id}.json.gz`), 40);
+  const h2 = await hurt.add(T(1), 'manual');
+  said = await hurt.read(h1.id).then(() => '', e => e.message);
+  ok('a damaged newest version is not reused for a new one, and says so in plain words', h2.id !== h1.id && (await hurt.read(h2.id)) === T(1) && /damaged/.test(said) && !/unexpected/.test(said), said);
+
+  // The clock jumps a year ahead, one version is kept, and it is set right again.
+  const clocky = new DiskStore(path.join(tmp, 'clocky.spen'), path.join(tmp, 'h3'));
+  for (let i = 0; i < 20; i++) await clocky.add(T(i), 'auto', { t: Date.now() - (20 - i) * 120_000 });
+  const dateNow = Date.now;
+  Date.now = () => dateNow() + 365 * DAY;
+  try { await clocky.add(T(50), 'auto'); await clocky.add(T(51), 'auto'); } finally { Date.now = dateNow; }
+  const afterJump = (await clocky.list()).length;
+  await clocky.add(T(52), 'saved');
+  const again = await clocky.add(T(52), 'saved');
+  ok('a clock that is a year ahead for a moment does not clear the history', afterJump >= 17 && (await clocky.list()).length === afterJump + 1 && again.t < dateNow() + 1000, `22 kept -> ${afterJump}`);
+
   const small = new DiskStore(path.join(tmp, 'small.spen'), root, { count: 8, bytes: 1e9 });
   for (let i = 0; i < 20; i++) await small.add(T(i), 'auto', { t: Date.now() - (20 - i) * 60_000 });
   l = await small.list();
@@ -208,8 +280,11 @@ for (let i = 0; i < 15; i++) await s.add(process.argv[4] + i, 'auto');`);
   const type = t => { doc.version++; doc.text = t; dh.session.changed(); };
   const dh = new DesignHistory(doc, path.join(tmp, 'h2'));
   dh.session.start(doc.text);
-  dh.session.beforeAi(); type(T(10));
-  dh.session.beforeAi(); type(T(11));
+  for (const n of [10, 11]) {
+    await dh.handle({ op: 'beforeAi' });
+    type(T(n));
+    dh.session.aiDone();
+  }
   dh.session.saved();
   await dh.handle({ op: 'setPicture', dataUrl: PIC, of: 'Home' });
   await sleep(100);
@@ -225,16 +300,39 @@ for (let i = 0; i < 15; i++) await s.add(process.argv[4] + i, 'auto');`);
   ok('the design file itself was never touched', fs.readFileSync(design, 'utf8') === T(0) && fs.statSync(design).mtimeMs === stamp);
   ok('a design that is not a file has no history', historyOf({ uri: { scheme: 'git', fsPath: design }, version: 1, getText: () => '' }) === null);
 
+  // ---------- renaming and moving ----------
+  const there = async f => (await new DiskStore(f, root).list()).length;
+  const had = await there(design);
   const moved = path.join(tmp, 'sub', 'Renamed.spen');
   await moveHistory(design, moved, root);
-  ok('renaming the design takes its versions along', (await new DiskStore(moved, root).list()).length === 2 && (await st.list()).length === 0);
+  ok('renaming the design takes its versions along', had >= 4 && (await there(moved)) === had && (await there(design)) === 0);
   await moveHistory(moved, shared, root);
-  ok('but never over the versions of another one', (await new DiskStore(moved, root).list()).length === 2 && (await sh.list()).length === 45);
-  // moved.spen does not exist and has named versions; small.spen and shared.spen do not exist and have none.
-  await sweepHistory(root, Date.now() + 80 * DAY);
-  const early = fs.readdirSync(root).length;
-  await sweepHistory(root, Date.now() + 95 * DAY);
-  ok('versions of deleted designs go after three months, unless one is named', early === 3 && fs.readdirSync(root).join() === path.basename(historyDirOf(moved, root)), `${early} -> ${fs.readdirSync(root).length}`);
+  l = await sh.list();
+  ok('onto a name that had versions: both are kept, in one list by time', (await there(moved)) === 0 && l.length === 45 + had && l.every((v, i) => !i || l[i - 1].t <= v.t) && l.some(v => v.name === 'After a wrong clock') && (await sh.read(a.id)) === text, l.length);
+  const F = (...p) => path.join(tmp, 'Designs', ...p);
+  for (const f of [F('one.spen'), F('deep', 'two.spen'), path.join(tmp, 'Designs2', 'three.spen')]) await new DiskStore(f, root).add(f, 'saved');
+  const oldName = process.platform === 'win32' ? F().toUpperCase() : F();
+  await moveHistory(oldName, path.join(tmp, 'New place'), root);
+  const N = (...p) => path.join(tmp, 'New place', ...p);
+  ok('renaming a folder takes along every design in it, and only those', (await Promise.all([N('one.spen'), N('deep', 'two.spen'), path.join(tmp, 'Designs2', 'three.spen'), F('one.spen'), F('deep', 'two.spen')].map(there))).join() === '1,1,1,0,0');
+  if (process.platform === 'win32') {
+    await moveHistory(N('one.spen'), N('ONE.spen'), root);
+    ok('a new name that differs only in capitals', (await there(N('one.spen'))) === 1);
+    ok('capitals do not make another file', samePath(design, design.toUpperCase()));
+  }
+
+  // ---------- designs that are gone ----------
+  const swept = path.join(tmp, 'swept');
+  const put = async (f, ...x) => { const d = new DiskStore(f, swept); await d.add(f, 'saved'); for (const name of x) await d.rename((await d.list())[0].id, name); return path.basename(d.dir); };
+  const gone = await put(path.join(tmp, 'gone.spen'));
+  const named = await put(path.join(tmp, 'gone too.spen'), 'Named');
+  const exists = await put(design);
+  const unplugged = await put(path.join(tmp, 'not plugged in', 'usb.spen'));
+  const noDrive = await put('Q:\\nowhere\\at all.spen');
+  await sweepHistory(swept, Date.now() + 360 * DAY);
+  const early = fs.readdirSync(swept).length;
+  await sweepHistory(swept, Date.now() + 900 * DAY);
+  ok('versions of a deleted design go after a year; not when named, nor when its folder or drive is not there', early === 5 && fs.readdirSync(swept).sort().join() === [named, exists, unplugged, noDrive].sort().join() && !!gone, `${early} -> ${fs.readdirSync(swept).length}`);
 
   // ---------- cost ----------
   const huge = JSON.stringify(big, null, 2);
@@ -253,28 +351,38 @@ for (let i = 0; i < 15; i++) await s.add(process.argv[4] + i, 'auto');`);
   process.env.HOME = process.env.USERPROFILE = home; // everything under ~/.pen-editor goes here
   const ext = path.join(tmp, 'extension.cjs');
   await build({ entryPoints: [path.join(here, '..', 'extension', 'extension.ts')], bundle: true, platform: 'node', format: 'cjs', external: ['vscode'], outfile: ext, logLevel: 'error' });
-  const uri = f => ({ scheme: 'file', fsPath: f, path: f.replace(/\\/g, '/'), toString: () => 'file:///' + f.replace(/\\/g, '/') });
+  const uri = (f, scheme = 'file') => ({ scheme, fsPath: f, path: f.replace(/\\/g, '/'), toString: () => `${scheme}:///${f.replace(/\\/g, '/')}` });
   const on = {}, listen = k => fn => ((on[k] ??= []).push(fn), { dispose() {} });
   const nothing = { dispose() {} };
   let provider;
   const file = path.join(tmp, 'app.spen');
   fs.writeFileSync(file, T(0));
-  const td = {
-    uri: uri(file), version: 1, text: T(0), isDirty: false, lineCount: 1,
+  const BY_USER = 1, AFTER_DELAY = 2;
+  const design_ = (f, text, scheme) => ({
+    uri: uri(f, scheme), version: 1, text, isDirty: false, lineCount: 1,
     getText() { return this.text; },
-    set(t) { this.version++; this.text = t; for (const f of on.change ?? []) f({ document: td, contentChanges: [1] }); },
-    async save() { fs.writeFileSync(file, this.text); for (const f of on.save ?? []) f(td); return true; },
-  };
+    set(t) { this.version++; this.text = t; for (const f of on.change ?? []) f({ document: this, contentChanges: [1] }); },
+    async save(reason = BY_USER) {
+      for (const f of on.willSave ?? []) f({ document: this, reason });
+      fs.writeFileSync(this.uri.fsPath, this.text);
+      for (const f of on.save ?? []) f(this);
+      return true;
+    },
+  });
+  const td = design_(file, T(0));
   let copyTo;
+  /** How many of the next edits VS Code refuses (the document changed while they were on their way). */
+  let refuse = 0;
+  const docs = new Map([[td.uri.toString(), td]]);
   const opened = [];
   const fake = {
     Uri: { file: uri, joinPath: (u, ...p) => uri(path.join(u.fsPath, ...p)) },
-    Range: class {}, RelativePattern: class {}, WorkspaceEdit: class { replace(_u, _r, t) { this.t = t; } },
-    ColorThemeKind: {}, StatusBarAlignment: {}, TreeItem: class {}, ThemeIcon: class {}, EventEmitter: class { event = () => nothing; fire() {} },
+    Range: class {}, RelativePattern: class {}, WorkspaceEdit: class { replace(u, _r, t) { this.u = u; this.t = t; } },
+    ColorThemeKind: {}, TextDocumentSaveReason: { Manual: BY_USER, AfterDelay: AFTER_DELAY }, StatusBarAlignment: {}, TreeItem: class {}, ThemeIcon: class {}, EventEmitter: class { event = () => nothing; fire() {} },
     workspace: {
-      workspaceFolders: [], onDidChangeTextDocument: listen('change'), onDidSaveTextDocument: listen('save'), onDidRenameFiles: listen('rename'), onDidChangeWorkspaceFolders: () => nothing,
+      workspaceFolders: [], onDidChangeTextDocument: listen('change'), onDidSaveTextDocument: listen('save'), onWillSaveTextDocument: listen('willSave'), onDidRenameFiles: listen('rename'), onDidChangeWorkspaceFolders: () => nothing,
       createFileSystemWatcher: () => ({ dispose() {}, onDidChange: () => nothing, onDidCreate: () => nothing, onDidDelete: () => nothing }),
-      applyEdit: async e => (await sleep(30), td.set(e.t), true),
+      applyEdit: async e => (await sleep(30), refuse-- > 0 ? false : (docs.get(e.u.toString()).set(e.t), true)),
       findFiles: async () => [],
       fs: { readFile: async () => Buffer.from('<head></head>'), writeFile: async (u, b) => fs.writeFileSync(u.fsPath, b) },
     },
@@ -305,14 +413,28 @@ for (let i = 0; i < 15; i++) await s.add(process.argv[4] + i, 'auto');`);
       asWebviewUri: u => u, cspSource: 'x', onDidReceiveMessage: f => ((hear = f), nothing),
       postMessage: m => {
         if (m.type === 'response') answers.get(m.id)?.(m.result);
-        if (m.type === 'mcp') {
-          if (m.method === 'applyOps') say({ type: 'edit', text: m.params.text });
-          if (m.method === 'restoreVersion') say({ type: 'edit', text: m.params.text });
-          setTimeout(() => say({ type: 'mcpResult', id: m.id, result: { ok: true } }), 60);
-        }
+        if (m.type === 'mcp') void act(m).then(result => say({ type: 'mcpResult', id: m.id, result }), e => say({ type: 'mcpResult', id: m.id, error: e.message }));
       },
     },
   };
+  // What src/editor/host.ts and history.ts do; the real ones take over further down.
+  let asked = 0;
+  const act = async m => {
+    if (m.keep && m.method !== 'restoreVersion') asked++, await ask('beforeAi');
+    if (m.method === 'applyOps') say({ type: 'edit', text: m.params.text });
+    if (m.method === 'restoreVersion') {
+      const old = await ask('text', { version: m.params.version });
+      if (old.error) throw new Error(old.error);
+      await ask('beforeRestore');
+      say({ type: 'edit', text: old });
+      await ask('settled');
+    }
+    await sleep(20);
+    return { ok: true };
+  };
+  // The same design open in a git view, before the design itself: an old revision, with the same path.
+  const revision = design_(file, 'an old revision', 'git');
+  await provider.resolveCustomTextEditor(revision, { onDidDispose: () => nothing, webview: { asWebviewUri: u => u, cspSource: 'x', onDidReceiveMessage: () => nothing, postMessage() {} } });
   await provider.resolveCustomTextEditor(td, panel);
   say({ type: 'ready' });
   const dir = path.join(home, '.pen-editor', 'bridges');
@@ -327,17 +449,33 @@ for (let i = 0; i < 15; i++) await s.add(process.argv[4] + i, 'auto');`);
   await call('applyOps', true, { text: T(20) });
   await call('applyOps', true, { text: T(21) });
   l = await ask('list');
-  ok('the first AI edit keeps the design from before it; the second does not', l.map(v => v.reason).join() === 'ai' && (await ask('text', { version: l[0].id })) === T(0), l.map(v => v.reason));
+  ok('an old revision in a git view is not taken for the design', td.text === T(21) && revision.text === 'an old revision');
+  ok('the first AI edit keeps the design from before it; the second does not, and does not wait', asked === 1 && l.map(v => v.reason).join() === 'ai' && (await ask('text', { version: l[0].id })) === T(0), l.map(v => v.reason));
   say({ type: 'edit', text: T(22) });
   const mine = await ask('keep', { name: 'Mine' });
   ok('a version saved by hand has the edit that was still on its way', (await ask('text', { version: mine.id })) === T(22));
   await td.save();
   ok('saving without further changes adds nothing', (await names()) === 'ai,Mine', await names());
+  say({ type: 'edit', text: T(25) });
+  await ask('settled');
+  await td.save(AFTER_DELAY);
+  const afterAuto = await names();
+  await td.save();
+  ok("VS Code's auto save keeps no version, saving yourself does", afterAuto === 'ai,Mine' && (await names()) === 'ai,Mine,saved', `${afterAuto} -> ${await names()}`);
+  refuse = 1;
+  for (const n of [26, 27, 28]) say({ type: 'edit', text: T(n) });
+  await ask('settled');
+  ok('an edit VS Code refuses is made again, and edits stay in order', td.text === T(28));
+  refuse = 6;
+  say({ type: 'edit', text: T(29) });
+  const no = await ask('settled');
+  refuse = 0;
+  ok('refused for good: the editor is told', /did not accept/.test(no?.error ?? ''), no);
   const vs = (await rpc('versions', { path: file })).result;
   say({ type: 'edit', text: T(23) });
   await sleep(60);
   const rr = await rpc('restoreVersion', { path: file, version: vs[0].id });
-  ok('an AI can list the versions and go back to one; what was there is kept first', rr.result?.ok && td.text === T(0) && (await names()) === 'ai,Mine,restore' && (await ask('text', { version: (await ask('list'))[2].id })) === T(23), await names());
+  ok('an AI can list the versions and go back to one; what was there is kept first', rr.result?.ok && td.text === T(0) && (await names()) === 'ai,Mine,saved,restore' && (await ask('text', { version: (await ask('list'))[3].id })) === T(23), await names());
   ok('a wrong id is explained', /no such version|no longer there/.test((await rpc('restoreVersion', { path: file, version: 'nope' })).error ?? ''));
   await rpc('release', {});
   ok('going back needs the edit lock', /lock/.test((await rpc('restoreVersion', { path: file, version: vs[0].id })).error ?? ''));
@@ -345,15 +483,146 @@ for (let i = 0; i < 15; i++) await s.add(process.argv[4] + i, 'auto');`);
   await ask('openCopy', { version: mine.id, t: mine.t });
   ok('open a copy: a new file with that version, opened', fs.readFileSync(copyTo.fsPath, 'utf8') === T(22) && opened.includes(copyTo.fsPath));
   copyTo = td.uri;
-  ok('but never over the design itself', /another name/.test((await ask('openCopy', { version: mine.id, t: mine.t })).error ?? '') && fs.readFileSync(file, 'utf8') === T(22));
+  ok('but never over the design itself', /another name/.test((await ask('openCopy', { version: mine.id, t: mine.t })).error ?? '') && fs.readFileSync(file, 'utf8') === T(25));
+  if (process.platform === 'win32') {
+    copyTo = uri(path.join(path.dirname(file), 'APP.SPEN'));
+    ok('nor when its name is typed in capitals', /another name/.test((await ask('openCopy', { version: mine.id, t: mine.t })).error ?? '') && fs.readFileSync(file, 'utf8') === T(25));
+  }
   say({ type: 'edit', text: T(24) });
   await sleep(60);
   for (const f of closed) f();
   await sleep(150);
   const stay = await new DiskStore(file, path.join(home, '.pen-editor', 'history')).list();
   ok('closing the tab keeps the last state; all of it is in the home folder, not the project', stay.at(-1).reason === 'auto' && fs.readdirSync(tmp).filter(f => /history|\.gz|index/.test(f)).join() === 'history,history.mjs', stay.map(v => v.name ?? v.reason));
+
+  // ---------- the same with the editor's own side: src/editor/host.ts, history.ts and store.ts ----------
+  const web = path.join(tmp, 'web.mjs');
+  const stub = { name: 'stub', setup(b) {
+    b.onResolve({ filter: /\/(agent|offscreen|tree|scripts)$/ }, a => ({ path: a.path.split('/').pop(), namespace: 'stub' }));
+    b.onLoad({ filter: /.*/, namespace: 'stub' }, a => ({ resolveDir: path.join(here, '..', 'src', 'editor'), loader: 'ts', contents: {
+      // agent.ts itself needs the canvas: its restoreVersion, and an edit that takes its time to reach the file.
+      agent: `import { useStore } from './store'; import { restoreVersion } from './history';
+        export async function handleAgentRequest(method, params) {
+          if (method === 'restoreVersion') { await restoreVersion(String(params.version), put => put()); return { ok: true }; }
+          useStore.getState().edit(d => { d.children.push({ type: 'rectangle', id: params.id }); });
+          return { ok: true };
+        }`,
+      offscreen: 'export const renderNodeImage = async () => { throw new Error("no canvas here"); };',
+      tree: 'export const currentTree = () => null;',
+      scripts: 'export const invalidateAssets = () => {};',
+    }[a.path] }));
+  } };
+  await build({
+    stdin: { contents: "export { installVsCodeBridge, flushEdits } from './src/editor/host'; export { historyClient, restoreVersion, forgetVersion } from './src/editor/history'; export { useStore } from './src/editor/store';", resolveDir: path.join(here, '..'), loader: 'ts' },
+    bundle: true, format: 'esm', platform: 'browser', outfile: web, logLevel: 'error', plugins: [stub], loader: { '.css': 'empty', '.wasm': 'empty' }, define: { 'import.meta.env': '{}' },
+  });
+  let toWeb, toExt, sent = [];
+  const mem = new Map();
+  const g = {
+    acquireVsCodeApi: () => ({ postMessage: m => (sent.push(m), m = JSON.parse(JSON.stringify(m)), setTimeout(() => toExt?.(m), 2)), getState() {}, setState() {} }),
+    localStorage: { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v), removeItem: k => mem.delete(k) },
+    window: { addEventListener: (e, f) => e === 'message' && (toWeb = f), innerWidth: 1200, innerHeight: 800, devicePixelRatio: 1, matchMedia: () => ({ matches: false, addEventListener() {} }) },
+    document: { querySelector: () => null, querySelectorAll: () => [], getElementById: () => null, addEventListener() {}, documentElement: { classList: { contains: () => false } }, body: {} },
+    location: { search: '', href: 'http://x/', hostname: 'x' }, innerWidth: 1200, innerHeight: 800, devicePixelRatio: 1,
+    requestAnimationFrame: f => setTimeout(f, 5),
+  };
+  for (const [key, value] of Object.entries(g)) Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
+  Object.assign(window, g);
+  const { installVsCodeBridge, historyClient, restoreVersion, forgetVersion, useStore } = await import(pathToFileURL(web).href);
+  const store = useStore.getState;
+  const shut = [];
+  const openReal = async (name, text, older = []) => {
+    const f = path.join(tmp, name);
+    fs.mkdirSync(path.dirname(f), { recursive: true });
+    fs.writeFileSync(f, text);
+    const d = design_(f, text);
+    docs.set(d.uri.toString(), d);
+    const ds = new DiskStore(f, path.join(home, '.pen-editor', 'history'));
+    for (const [i, o] of older.entries()) await ds.add(o, 'saved', { t: Date.now() - (older.length - i) * 60_000 });
+    useStore.setState({ doc: null, file: null, loadError: undefined });
+    await provider.resolveCustomTextEditor(d, {
+      onDidDispose: x => (shut.push(x), nothing),
+      webview: { asWebviewUri: u => u, cspSource: 'x', onDidReceiveMessage: x => ((toExt = x), nothing), postMessage: m => (m = JSON.parse(JSON.stringify(m)), setTimeout(() => toWeb({ data: m }), 2)) },
+    });
+    return { d, f, ds };
+  };
+  const ids = t => JSON.parse(t).children.map(x => x.id).join();
+  const add = id => store().edit(x => void x.children.push(rect(id)));
+
+  let o = await openReal('real.spen', T(0), [T(90)]);
+  installVsCodeBridge();
+  await sleep(50);
+  await rpc('claim', { path: o.f });
+  const real2 = (method, params) => rpc('call', { path: o.f, method, write: true, params });
+  add('mine1');
+  await real2('applyOps', { id: 'ai1' });
+  l = await historyClient().list();
+  ok('an AI edit right after your own: the version before it has your edit', l[0].reason === 'ai' && ids(await o.ds.read(l[0].id)) === 'r0,mine1' && ids(o.d.text) === 'r0,mine1,ai1', l.map(v => v.reason));
+  await real2('applyOps', { id: 'ai2' });
+  await sleep(300);
+  await real2('applyOps', { id: 'ai3' });
+  const quiet = (await historyClient().list()).length;
+  add('mine2');
+  await real2('applyOps', { id: 'ai4' });
+  l = await historyClient().list();
+  ok('your edit between two AI edits gets its own version, further AI edits do not', quiet === 3 && l.length === 4 && ids(await o.ds.read(l[0].id)) === 'r0,mine1,ai1,ai2,ai3,mine2', { quiet, now: l.length });
+  add('mine3');
+  let rv = await rpc('restoreVersion', { path: o.f, version: l.at(-1).id });
+  l = await historyClient().list();
+  ok('an AI going back right after your edit: the edit is in the version kept first', rv.result?.ok && ids(o.d.text) === 'r90' && l[0].reason === 'restore' && ids(await o.ds.read(l[0].id)).endsWith('ai4,mine3'), rv);
+  store().undo();
+  await sleep(320);
+  ok('and Ctrl+Z takes it back', ids(o.d.text).endsWith('ai4,mine3'), ids(o.d.text));
+
+  // The file is broken from outside (merge markers) while the design is open.
+  const good = o.d.text, broken = '<<<<<<< HEAD\n' + good;
+  o.d.set(broken);
+  await sleep(20);
+  ok('text that is not a design: the editor knows, and leaves it alone', !!store().loadError && (toExt, o.d.text === broken));
+  const same_ = await historyClient().keepNow('Broken');
+  const last_ = (await historyClient().list()).find(v => v.reason === 'restore');
+  rv = await rpc('restoreVersion', { path: o.f, version: last_.id });
+  ok('going back to what the editor still shows really changes the file', rv.result?.ok && JSON.stringify(JSON.parse(o.d.text)) === JSON.stringify(JSON.parse(good)) && !store().loadError && (await o.ds.read(same_.id)) === broken, rv.error ?? '');
+  refuse = 1;
+  await restoreVersion((await historyClient().list()).at(-1).id);
+  ok('the Restore button waits until the file has it, also when VS Code refuses once', ids(o.d.text) === 'r90');
+  refuse = 6;
+  const refusedAt = o.d.text;
+  said = await restoreVersion(last_.id).then(() => '', e => e.message);
+  refuse = 0;
+  ok('and says so when it did not work', /did not accept/.test(said) && o.d.text === refusedAt, said);
+  sent = [];
+  forgetVersion();
+  for (let i = 0; i < 3; i++) await historyClient().doc(last_.id);
+  ok('comparing the same version again does not read it again', sent.filter(m => m.op === 'text').length === 1, sent.length);
+
+  o = await openReal('cut off.spen', T(5).slice(0, 60), [T(4), T(5)]);
+  toExt({ type: 'ready' });
+  await sleep(50);
+  l = await historyClient().list();
+  ok('a design that cannot be opened still has its versions', !store().doc && !!store().loadError && l.length === 2, store().loadError);
+  await restoreVersion(l[0].id);
+  await sleep(20);
+  l = await historyClient().list();
+  ok('and Restore opens it again, keeping the broken text as a version', store().doc?.children[0].id === 'r5' && store().file.name === 'cut off.spen' && !store().loadError && o.d.text === T(5) && l[0].reason === 'restore' && (await o.ds.read(l[0].id)) === T(5).slice(0, 60), l.map(v => v.reason));
+  o.d.set('{ broken again');
+  await sleep(20);
+  useStore.setState({ doc: null });
+  await rpc('claim', { path: o.f });
+  rv = await rpc('restoreVersion', { path: o.f, version: l[1].id });
+  ok('an AI can do that too', rv.result?.ok && o.d.text === T(5), rv.error ?? '');
+
+  // Renaming its folder while it is open, then VS Code closes with work that is not kept yet.
+  o = await openReal(path.join('Designs', 'open.spen'), T(1));
+  toExt({ type: 'ready' });
+  await sleep(50);
+  add('late');
+  await sleep(300);
+  for (const f of on.rename) f({ files: [{ oldUri: uri(path.join(tmp, 'Designs')), newUri: uri(path.join(tmp, 'Later')) }] });
   for (const s of ctx.subscriptions) s.dispose?.();
-  extension.deactivate();
+  await extension.deactivate();
+  l = await new DiskStore(path.join(tmp, 'Later', 'open.spen'), path.join(home, '.pen-editor', 'history')).list();
+  ok('VS Code closing waits until the last work is kept, under the new folder name', l.map(v => v.reason).join() === 'opened,auto' && !fs.existsSync(o.ds.dir), l.map(v => v.reason));
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }

@@ -58,7 +58,8 @@ export async function makePicture(f: Pick<PlannedFile, 'key' | 'size' | 'square'
   const side = f.size && 'side' in f.size ? f.size.side : MAX_SIDE;
   // A longest side: any scale, cut down to it.
   const scale = f.size && 'scale' in f.size ? f.size.scale : 1e6;
-  const r = await renderNodeImage(f.key, { scale, maxSize: side, format: f.square ? 'png' : format, waitMs: 8000 });
+  const r = await renderNodeImage(f.key, { scale, maxSize: side, format: f.square ? 'png' : format, waitMs: 15000 });
+  if (!r.complete) throw new Error('A picture or font in it did not load in time. Try again.');
   const long = Math.max(r.width, r.height);
   if (long <= side && (!f.square || r.width === r.height) && (!f.square || format === 'png')) return { dataUrl: r.dataUrl, width: r.width, height: r.height };
   // Centred on a square, or a very large layer that still came out over the size asked for.
@@ -218,7 +219,8 @@ export async function beginExport(files: PlannedFile[], settings: Settings): Pro
     update({ place: place.name });
     const existing = await alreadyThere([...files.map(f => f.path), ...(settings.index ? [INDEX_FILE] : [])]);
     waiting = { files, settings };
-    if (!existing.length) return void run(true);
+    // Not "replace": a file that turns up in the meantime is left alone.
+    if (!existing.length) return void run(false);
     update({ phase: 'ask', existing });
     if (!dialogOpen()) useStore.setState({ modal: 'exportAll' });
   } catch (e) {

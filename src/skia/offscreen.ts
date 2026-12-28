@@ -15,8 +15,10 @@ import { paintContext } from './testing';
 import { isLiveKey, liveReady } from './liveShaders';
 import { sceneGpu } from './scene';
 import { free } from './lifetime';
+import { scriptsBusy } from '../render/scripts';
 
-export type NodeImage = { dataUrl: string; width: number; height: number; bytes: Uint8Array };
+/** `complete`: false when the time was up before every picture and font in it had loaded. */
+export type NodeImage = { dataUrl: string; width: number; height: number; bytes: Uint8Array; complete: boolean };
 
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 
@@ -38,6 +40,12 @@ export async function renderNodeImage(key: string, opts: { scale?: number; maxSi
   await loadBundledFonts(ck);
   const ctx = paintContext(ck);
   const alone = opts.root;
+  const until = performance.now() + (opts.waitMs ?? 15000);
+  // Layers a script makes are not there until it has run (it runs again when files next to the design change).
+  if (!alone) {
+    currentTree();
+    for (const end = Math.min(until, performance.now() + 5000); scriptsBusy() && performance.now() < end; currentTree()) await sleep(40);
+  }
   const tree = alone ? null : currentTree();
   const rootKey = alone ? null : rootOf(key);
   const root = alone ?? (rootKey ? tree?.byKey.get(rootKey) : null);
@@ -45,7 +53,6 @@ export async function renderNodeImage(key: string, opts: { scale?: number; maxSi
   const stopIfCancelled = () => {
     if (opts.cancelled?.()) throw new Error('cancelled');
   };
-  const until = performance.now() + (opts.waitMs ?? 15000);
   // Fonts, pictures and shader files the frame needs.
   while (/loading$/.test(skiaEligible(ctx, root) ?? '') || fontStats().loading || imageStats().loading) {
     if (performance.now() > until) break;
@@ -66,13 +73,16 @@ export async function renderNodeImage(key: string, opts: { scale?: number; maxSi
   const ratio = Math.max(0.05, Math.min(opts.scale ?? 1, (opts.maxSize ?? 4096) / Math.max(w, h)));
   // Record, ask for what is missing at the size it is drawn, and record again until nothing is.
   let pic = null as ReturnType<typeof recordPicture> | null;
+  let complete = true;
   for (;;) {
     const uses: ImageUse[] = [];
     const asked = new Set<string>();
     if (pic) free(pic);
     pic = recordPicture(ctx, ln(), uses, true, asked);
     for (const u of uses) wantImage(u.url, u.side * ratio, true);
-    const waiting = [...asked].some(u => (isLiveKey(u) ? !liveReady(u) : getImage(u, false).status === 'loading')) || imageStats().sharpening > 0;
+    const missing = [...asked].some(u => (isLiveKey(u) ? !liveReady(u) : getImage(u, false).status === 'loading'));
+    complete = !missing && !fontStats().loading;
+    const waiting = missing || imageStats().sharpening > 0;
     if (!waiting || performance.now() > until) break;
     await sleep(60);
     if (opts.cancelled?.()) free(pic);
@@ -105,7 +115,7 @@ export async function renderNodeImage(key: string, opts: { scale?: number; maxSi
       fr.onerror = () => rej(fr.error);
       fr.readAsDataURL(new Blob([bytes], { type: jpg ? 'image/jpeg' : 'image/png' }));
     });
-    return { dataUrl, width: W, height: H, bytes };
+    return { dataUrl, width: W, height: H, bytes, complete };
   } finally {
     free(pic);
     surface.delete();

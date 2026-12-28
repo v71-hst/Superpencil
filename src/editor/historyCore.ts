@@ -41,14 +41,18 @@ export type Caps = { count: number; bytes: number };
 export const CAPS: Caps = { count: 200, bytes: 200 * 1024 * 1024 };
 /** The newest versions the size limits never touch, however large they are. */
 const ALWAYS = 5;
+/** Kept by the clock or a save: over the limits these go before the ones that mark a moment worth going back to. */
+const isRoutine = (v: Version) => v.reason === 'auto' || v.reason === 'saved';
 
 /**
  * The ids to let go of: everything is kept for a day, then one an hour for a week, then one a day. Of an hour (or a
  * day) the version from before the first AI edit stays, since that is the one people come back for; without one, the
- * last. Over the limits, versions closest to their neighbours go first, so a long history gets coarser instead of
- * losing its oldest part. Pinned versions and the newest few always stay.
+ * last. Over the limits, routine versions go first, and of those the ones closest to their neighbours, so a long
+ * history gets coarser instead of losing its oldest part. Pinned versions and the newest few always stay.
+ * `mostByAge`: how many may go for their age in one turn, the oldest first (a computer whose clock is wrong for a
+ * moment must not cost a week of history).
  */
-export function thin(versions: Version[], now: number, caps: Caps = CAPS): string[] {
+export function thin(versions: Version[], now: number, caps: Caps = CAPS, mostByAge = Infinity): string[] {
   const list = [...versions].sort((a, b) => a.t - b.t);
   const gone = new Set<string>();
   const newest = new Set(list.slice(-ALWAYS).map(v => v.id));
@@ -65,16 +69,17 @@ export function thin(versions: Version[], now: number, caps: Caps = CAPS): strin
   }
   for (const b of buckets.values()) {
     const stays = b.find(v => v.reason === 'ai') ?? b[b.length - 1];
-    for (const v of b) if (v !== stays) gone.add(v.id);
+    for (const v of b) if (v !== stays && gone.size < mostByAge) gone.add(v.id);
   }
   const left = list.filter(v => !gone.has(v.id));
   let bytes = left.reduce((a, v) => a + v.bytes, 0);
   while (left.length > caps.count || bytes > caps.bytes) {
     let pick = -1;
     let least = Infinity;
+    const routine = left.some(v => isRoutine(v) && !isPinned(v) && !newest.has(v.id));
     for (let i = 0; i < left.length; i++) {
       const v = left[i];
-      if (isPinned(v) || newest.has(v.id)) continue;
+      if (isPinned(v) || newest.has(v.id) || (routine && !isRoutine(v))) continue;
       // How much of the past it alone stands for, against how long ago that was.
       // The oldest goes last of all.
       const score = i ? ((left[i + 1]?.t ?? now) - left[i - 1].t) / (now - v.t + 60_000) : Number.MAX_VALUE;
@@ -117,8 +122,10 @@ export function sameAgain(last: Version, reason: Reason, name: string | undefine
 
 export const AUTO_MS = 10 * 60_000;
 export const BURST_MS = 2 * 60_000;
+/** An AI that never pauses still gets a new "Before AI edit" this often. */
+export const BURST_MAX_MS = 30 * 60_000;
 
-type Snapshot<C> = { rev: unknown; content: C };
+type Snapshot<C> = { rev: unknown; content: C; t?: number };
 
 /** One open design: is told what happens to it and decides when to keep a version. Never throws at its callers. */
 export class HistorySession<C> {
@@ -126,7 +133,8 @@ export class HistorySession<C> {
   private started = false;
   private kept: { rev: unknown; id?: string; pic?: boolean } | null = null;
   private pic: { rev: unknown; picture: Picture } | null = null;
-  private lastAi = -Infinity;
+  /** The AI's burst of edits: when it began, when the last call was, and the design as that call left it. */
+  private burst: { from: number; last: number; rev: unknown } | null = null;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private queue: Promise<unknown> = Promise.resolve();
 
@@ -145,7 +153,7 @@ export class HistorySession<C> {
   start(content?: C) {
     if (this.started) return;
     this.started = true;
-    this.first = { rev: this.source.rev(), content: content ?? this.source.content() };
+    this.first = { rev: this.source.rev(), content: content ?? this.source.content(), t: this.now() };
   }
 
   /** The content changed (called after it did). */
@@ -156,16 +164,38 @@ export class HistorySession<C> {
     this.timer ??= setTimeout(() => this.keep('auto'), this.o.autoMs ?? AUTO_MS);
   }
 
+  /** The user saved. (Not for VS Code's auto save, which would keep one at every pause: those have `changed`.) */
   saved() {
     this.keep('saved');
   }
 
-  /** An AI is about to change the design (`at`: the design before it, when it already has). One version per burst. */
-  beforeAi(at?: Snapshot<C>) {
+  /** Whether an AI's next edit needs a version first: a new burst, or someone else changed the design since its last. */
+  aiDue(rev: unknown = this.source.rev()): boolean {
+    const b = this.burst;
     const t = this.now();
-    const fresh = t - this.lastAi > (this.o.burstMs ?? BURST_MS);
-    this.lastAi = t;
-    if (fresh) void this.put(at ?? this.snapshot(), 'ai');
+    return !b || rev !== b.rev || t - b.last > (this.o.burstMs ?? BURST_MS) || t - b.from > BURST_MAX_MS;
+  }
+
+  /** An AI is about to change the design (`at`: the design before it, when it already has). */
+  beforeAi(at?: Snapshot<C>) {
+    const rev = at ? at.rev : this.source.rev();
+    if (!this.aiDue(rev)) return;
+    const t = this.now();
+    this.burst = { from: t, last: t, rev };
+    void this.put(at ?? this.snapshot(), 'ai');
+  }
+
+  /** The AI's change is in the design. */
+  aiDone() {
+    const t = this.now();
+    this.burst = { from: this.burst?.from ?? t, last: t, rev: this.source.rev() };
+  }
+
+  /** Runs something in turn with the versions being stored. */
+  inTurn<T>(fn: () => Promise<T>): Promise<T> {
+    const run = this.queue.then(fn);
+    this.queue = run.catch(() => undefined);
+    return run;
   }
 
   beforeRestore() {
@@ -219,15 +249,14 @@ export class HistorySession<C> {
     const k: NonNullable<typeof this.kept> = { rev: at.rev };
     this.kept = k;
     const picture = this.pic && this.pic.rev === at.rev ? this.pic.picture : undefined;
-    const t = this.now();
-    const run = this.queue.then(async () => {
+    const t = at.t ?? this.now();
+    const run = this.inTurn(async () => {
       const v = await this.store.add(at.content, reason, { name, picture, t });
       k.id = v.id;
       k.pic = !!v.pic;
       await this.attach(k);
       return v;
     });
-    this.queue = run.catch(() => undefined);
     return run.catch(e => {
       if (this.kept === k) this.kept = null;
       this.o.onError?.(e);

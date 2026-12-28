@@ -118,8 +118,8 @@ try {
   await page.setViewport({ width: 520, height: 700 });
   await sleep(400);
   await shot('choose-narrow');
-  const fits = await S(() => ({ body: document.querySelector('.modal-body').scrollWidth <= document.querySelector('.modal-body').clientWidth, foot: document.querySelector('.ex-foot').getBoundingClientRect().bottom <= innerHeight }));
-  ok('a 520 px pane: nothing sticks out sideways and the button is in view', fits.body && fits.foot, JSON.stringify(fits));
+  const fits = await S(() => ({ body: document.querySelector('.modal-body').scrollWidth <= document.querySelector('.modal-body').clientWidth, right: document.querySelector('.modal').getBoundingClientRect().right <= innerWidth, foot: document.querySelector('.ex-foot').getBoundingClientRect().bottom <= innerHeight }));
+  ok('a 520 px pane: nothing sticks out sideways and the button is in view', fits.body && fits.right && fits.foot, JSON.stringify(fits));
   await page.setViewport({ width: 1200, height: 850 });
   await sleep(300);
 
@@ -137,6 +137,15 @@ try {
   ok('search by name', JSON.stringify((await rows()).filter(r => !r.group).map(r => r.name)) === '["Coin","coin"]');
   await page.keyboard.press('Escape');
   ok('Escape clears the search and leaves the dialog open', (await rows()).length === 8);
+  // After a click on a row nothing in the dialog has the focus: Escape must still close it.
+  const rowAt = await S(() => { const r = document.querySelector('.ex-row:not(.ex-group)').getBoundingClientRect(); return { x: r.x + 40, y: r.y + r.height / 2 }; });
+  await page.mouse.click(rowAt.x, rowAt.y);
+  await page.mouse.click(rowAt.x, rowAt.y);
+  await page.keyboard.press('Escape');
+  await sleep(200);
+  ok('Escape closes the dialog after a click on a row', await S(() => !document.querySelector('.modal')));
+  await S(() => void window.__penStore.setState({ modal: 'exportAll' }));
+  await sleep(600);
 
   // Real files.
   await click('.ex-chip', '2x');

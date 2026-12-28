@@ -114,8 +114,20 @@ try {
   await open();
   ok('saving keeps one, saving again without changes does not', (await rows()).join() === 'Saved,Good one,Before AI edit', (await rows()).join());
 
+  // A version arriving while a name is being typed: the newest was only chosen by default, and stays chosen.
+  await press('Name and keep');
+  await sleep(100);
+  await page.keyboard.type('Half a na');
+  await S(() => window.__penStore.getState().edit(d => { d.children[1].children[0].x = 210; }));
+  await ai([{ op: 'update', id: 'hC', props: { fill: '#0000FF' } }]);
+  await sleep(1200);
+  const typing = await S(() => ({ typed: document.querySelector('.vh-actions input')?.value, chosen: document.querySelector('.vh-item[aria-pressed="true"] b')?.textContent }));
+  ok('a new version does not take the one being named away', typing.typed === 'Half a na' && typing.chosen === 'Saved' && (await rows()).join() === 'Before AI edit,Saved,Good one,Before AI edit', JSON.stringify(typing) + (await rows()).join());
+  await page.keyboard.press('Escape');
+  await sleep(100);
+
   // Keyboard: every version and button can be reached, and the list says which one is chosen.
-  await S(() => document.querySelectorAll('.vh-item')[1].focus());
+  await S(() => [...document.querySelectorAll('.vh-item')].find(b => b.querySelector('b').textContent === 'Good one').focus());
   await page.keyboard.press('Enter');
   await sleep(100);
   ok('Enter chooses a version', (await S(() => document.querySelector('.vh-item[aria-pressed="true"] b').textContent)) === 'Good one');

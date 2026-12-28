@@ -452,10 +452,9 @@ function Dock({ onClose }: { onClose: () => void }) {
       role="region"
       aria-label="See it on every device"
       style={{ left: between && left ? CHROME.side : 12, right: between && right ? CHROME.side : 12 }}
-      // Enter and Space press the button that has the focus, not the canvas's shortcuts.
       onKeyDown={e => {
-        if (e.key === 'Escape' && picking) setPicking(false);
-        else if (e.key !== 'Enter' && e.key !== ' ') return;
+        if (e.key !== 'Escape' || !picking) return;
+        setPicking(false);
         e.stopPropagation();
       }}
     >

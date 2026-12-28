@@ -196,6 +196,7 @@ export function PaintPopover({
         return stopPicking();
       }
       if (menuOpen.current) return; // the menu closes itself
+      e.stopPropagation(); // not also the dialog under it
       if (task) return setTask(null);
       onClose();
     };

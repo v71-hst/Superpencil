@@ -164,6 +164,11 @@ for (let i = 0; i < 7; i++) {
   if (colorCounts(after).get('#ABCDEF') !== colorCounts(next).get(normalColor(palette[5]))) ok('replaced as many as there were', false);
 }
 const layers = 100 + 2000 + 38000;
+{
+  const doc = { version: '2.21', variables: { size: { type: 'number', value: 4 } }, children: [{ type: 'script', id: 's', inputs: { color: '#FF0000', other: '$brand', count: '#100', label: 'red', n: 3 } }] };
+  const next = edit(doc, d => applyChange(d, replaceColor(doc, '#FF0000', '#00FF00', {})));
+  eq("a script's colour settings count and change; what may be a number does not", [colorCounts(doc).get('#FF0000'), colorCounts(doc).get('$brand'), colorCounts(doc).has('#110000'), next.children[0].inputs], [1, 1, false, { color: '#00FF00', other: '$brand', count: '#100', label: 'red', n: 3 }]);
+}
 ok(`first count of ${layers} layers`, median(firsts) < 150, `${coldTime.toFixed(1)} ms the very first time, then ${median(firsts).toFixed(1)} ms; ${uses.size} colours`);
 ok('count again after one edit walks only what changed', median(agains) < 8, `${median(agains).toFixed(2)} ms`);
 ok('asking again is free', median(cached) < 1, `${median(cached).toFixed(3)} ms`);

@@ -168,8 +168,9 @@ just say "polish this" or "review this screen".
 - **Version history** ("…" menu): a version is kept before an AI changes the design, when you save, and about every
   10 minutes while you work. See what differs, restore one, open it as a copy, or name it to keep it for good. Versions
   stay on your computer in `~/.pen-editor/history`, never in your project: all of them for a day, then one an hour for a
-  week, then one a day (up to 200 versions or 200 MB per design). If a design's file is gone for 90 days its history is
-  deleted too, unless it has named or hand-saved versions. Your AI can list and restore versions when you ask.
+  week, then one a day (up to 200 versions or 200 MB per design; routine ones go first). Versions you name or save
+  yourself stay until you delete them. The history of a design you deleted is cleared after a year, unless it has one of
+  those. VS Code's auto save doesn't make a version each time. Your AI can list and restore versions when you ask.
 - **Mixed selections**: select shapes and text together and edit fill, stroke and typography at once.
 
 **Design system**

@@ -3,7 +3,7 @@
 import * as vscode from 'vscode';
 import { fetchPage } from './fetchPage';
 import { copyAssets } from './copyAssets';
-import { existingIn, isFolder, isNewExport, rememberFolder, writeExport } from './exportFolder';
+import { existingIn, isFolder, recentExport, rememberFolder, writeExport } from './exportFolder';
 import * as path from 'node:path';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -11,7 +11,7 @@ import { exec } from 'node:child_process';
 import { Bridge, PEN_HOME, DESIGN_GLOB } from './bridge';
 import { claudeConfigFile, registerInClaudeConfig } from './claudeConfig';
 import { registerSidebar } from './sidebar';
-import { historyOf, moveHistory, sweepHistory } from './history';
+import { closeHistories, historyOf, moveHistory, samePath, settled, sweepHistory, writeInOrder } from './history';
 
 const VIEW_TYPE = 'penEditorRemake.editor';
 const MCP_NAME = 'pen-editor';
@@ -34,9 +34,9 @@ export function activate(context: vscode.ExtensionContext) {
   const sweep = setTimeout(() => void sweepHistory().catch(() => undefined), 60_000);
   context.subscriptions.push(
     { dispose: () => clearTimeout(sweep) },
-    // Version history follows a design that is renamed or moved in VS Code's file list.
-    vscode.workspace.onDidRenameFiles(e => {
-      for (const f of e.files) if (isDesign(f.oldUri.fsPath)) void moveHistory(f.oldUri.fsPath, f.newUri.fsPath).catch(() => undefined);
+    // Version history follows a design, or a folder with designs in it, that is renamed or moved in VS Code's file list.
+    vscode.workspace.onDidRenameFiles(async e => {
+      for (const f of e.files) await moveHistory(f.oldUri.fsPath, f.newUri.fsPath).catch(() => undefined);
     }),
   );
   context.subscriptions.push(
@@ -64,6 +64,8 @@ export function activate(context: vscode.ExtensionContext) {
 
 export function deactivate() {
   bridge?.stop();
+  // VS Code waits (a few seconds) for the last work to get into the version history.
+  return closeHistories();
 }
 
 /** Copies the bundled MCP server to a stable location so the registration survives extension updates. */
@@ -263,7 +265,7 @@ async function openVersionCopy(uri: vscode.Uri, text: string, t: number) {
     title: 'Save the earlier version as',
   });
   if (!target) return false;
-  if (target.toString() === uri.toString()) throw new Error('choose another name: this one is the design you have open');
+  if (samePath(target.fsPath, uri.fsPath)) throw new Error('choose another name: this one is the design you have open');
   await vscode.workspace.fs.writeFile(target, Buffer.from(text));
   await vscode.commands.executeCommand('vscode.openWith', target, VIEW_TYPE);
   return true;
@@ -385,8 +387,31 @@ class PenEditorProvider implements vscode.CustomTextEditorProvider {
     bridge.register(document, panel);
     const history = historyOf(document);
     history?.session.start(webviewText);
-    /** The editor's last edit on its way into the document: a version kept meanwhile has to include it. */
-    let applying: Thenable<unknown> = Promise.resolve();
+    /** VS Code did not take the last edit (see write). */
+    let refused = false;
+    /**
+     * Makes `text` the document's text, after the edits before it. VS Code refuses an edit when the document changed
+     * while it was on its way: then it is made again. `own`: the editor has this text already, no need to send it back.
+     */
+    const write = (text: string, own = true) =>
+      writeInOrder(document, async () => {
+        for (let i = 0; i < 6; i++) {
+          if (text === document.getText()) break;
+          // Refused once: the editor may have been sent the other change meanwhile, so it hears about this one too.
+          if (own && !i) webviewText = text;
+          const edit = new vscode.WorkspaceEdit();
+          edit.replace(document.uri, new vscode.Range(0, 0, document.lineCount, 0), text);
+          if (await vscode.workspace.applyEdit(edit)) break;
+          if (i === 5) {
+            refused = true;
+            post({ type: 'editRefused' });
+            throw new Error('VS Code did not accept the change to the file, try again');
+          }
+          await new Promise(r => setTimeout(r, 30 * (i + 1)));
+        }
+        refused = false;
+      });
+    let savedByUser = false;
     const subs: vscode.Disposable[] = [];
     subs.push(
       panel.webview.onDidReceiveMessage(async m => {
@@ -397,21 +422,24 @@ class PenEditorProvider implements vscode.CustomTextEditorProvider {
             sendLoad();
             bridge.markLoaded(document);
             break;
-          case 'edit': {
-            if (typeof m.text !== 'string' || m.text === document.getText()) return;
-            webviewText = m.text;
-            const edit = new vscode.WorkspaceEdit();
-            edit.replace(document.uri, new vscode.Range(0, 0, document.lineCount, 0), m.text);
-            await (applying = vscode.workspace.applyEdit(edit));
+          case 'edit':
+            if (typeof m.text === 'string') await write(m.text).catch(e => writeLog(path.basename(document.uri.fsPath), 'error', String(e)));
             break;
-          }
           case 'history': {
             // Version history (extension/history.ts); 'openCopy' is here because it asks where to put the file.
             let result: any;
             try {
               if (!history) throw new Error('this design is not a file on disk, so it has no version history');
-              await applying;
-              result = m.op === 'openCopy' ? await openVersionCopy(document.uri, await history.store.read(String(m.version)), Number(m.t)) : await history.handle(m);
+              await settled(document);
+              if (m.op === 'openCopy') result = await openVersionCopy(document.uri, await history.store.read(String(m.version)), Number(m.t));
+              else if (m.op === 'settled') {
+                if (refused) throw new Error('VS Code did not accept the change to the file, try again');
+              } else if (m.op === 'putBack') {
+                // For a design the editor could not open: straight into the file; the editor opens what arrives.
+                const text = await history.store.read(String(m.version));
+                await history.handle({ op: 'beforeRestore' });
+                await write(text, false);
+              } else result = await history.handle(m);
             } catch (e) {
               result = { error: e instanceof Error ? e.message : String(e) };
             }
@@ -421,6 +449,7 @@ class PenEditorProvider implements vscode.CustomTextEditorProvider {
           case 'save':
             // Give a just-sent edit a moment to land before saving.
             setTimeout(async () => {
+              await settled(document);
               if (await document.save()) post({ type: 'saved' });
             }, 50);
             break;
@@ -594,7 +623,12 @@ class PenEditorProvider implements vscode.CustomTextEditorProvider {
       vscode.workspace.onDidSaveTextDocument(d => {
         if (d.uri.toString() !== document.uri.toString()) return;
         post({ type: 'saved' });
-        history?.session.saved();
+        // Auto save writes at every pause: those are left to the version kept every ten minutes.
+        if (savedByUser) history?.session.saved();
+        savedByUser = false;
+      }),
+      vscode.workspace.onWillSaveTextDocument(e => {
+        if (e.document.uri.toString() === document.uri.toString()) savedByUser = e.reason === vscode.TextDocumentSaveReason.Manual;
       }),
       vscode.window.onDidChangeActiveColorTheme(() => post({ type: 'theme', theme: themeKind() })),
     );
@@ -603,9 +637,12 @@ class PenEditorProvider implements vscode.CustomTextEditorProvider {
     let assetTimer: NodeJS.Timeout | undefined;
     const assetsChanged = (uri: vscode.Uri) => {
       // A picture that was just exported is new: no layer can be showing it.
-      if (isNewExport(uri.fsPath)) return;
+      const exported = recentExport(uri.fsPath);
+      if (exported === 'new') return;
+      // Everything is loaded again after this, scripts and shaders too: while an export replaces one file after the
+      // other, wait for the last one.
       clearTimeout(assetTimer);
-      assetTimer = setTimeout(() => post({ type: 'assetsChanged' }), 120);
+      assetTimer = setTimeout(() => post({ type: 'assetsChanged' }), exported ? 4000 : 120);
     };
     subs.push(watcher, watcher.onDidChange(assetsChanged), watcher.onDidCreate(assetsChanged), watcher.onDidDelete(assetsChanged));
     panel.onDidDispose(() => subs.forEach(s => s.dispose()));

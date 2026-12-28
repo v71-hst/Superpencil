@@ -94,15 +94,14 @@ export async function deviceSheet(root: RNode, ids: string[], fit: boolean, long
     return lookOn(root, device, turn === 'portrait', fit);
   });
   const gap = 24, label = 26, maxRow = Math.max(1600, px + gap * 2);
-  const tiles: { look: Look; img: HTMLImageElement; x: number; y: number; w: number; h: number }[] = [];
+  const tiles: { look: Look; img: ImageBitmap; x: number; y: number; w: number; h: number }[] = [];
   let x = gap, y = gap, rowH = 0, width = 0;
   for (const look of looks) {
     const k = Math.min(px / Math.max(look.size.w, look.size.h), 1);
     const w = Math.round(look.size.w * k), h = Math.round(look.size.h * k);
     const shot = await drawLook(look, Math.max(look.drawn.w, look.drawn.h) * (look.fit?.k ?? 1) * k);
-    const img = new Image();
-    img.src = shot.dataUrl;
-    await img.decode();
+    // Not <img>.decode(): in a background tab that can wait for a frame that never comes.
+    const img = await createImageBitmap(new Blob([shot.bytes as BlobPart]));
     if (x > gap && x + w + gap > maxRow) {
       x = gap;
       y += rowH + gap;
@@ -134,6 +133,7 @@ export async function deviceSheet(root: RNode, ids: string[], fit: boolean, long
       g.fillRect(t.x + a.x * k, t.y + a.y * k, a.w * k, a.h * k);
     }
   }
+  for (const t of tiles) t.img.close();
   const tree = currentTree();
   const names = (keys: string[]) => keys.slice(0, 8).map(id => `#${id}${tree?.byKey.get(id) ? ` ${JSON.stringify(displayName(tree.byKey.get(id)!.props))}` : ''}`).join(', ') + (keys.length > 8 ? `, and ${keys.length - 8} more` : '');
   const lines = looks.map(l => `${l.device.name}${l.portrait ? ' (portrait)' : ''} ${l.size.w}×${l.size.h}: ${l.problems.length ? l.problems.map(p => `${p.text}: ${names(p.keys)}`).join('; ') : 'no problems found'}`);

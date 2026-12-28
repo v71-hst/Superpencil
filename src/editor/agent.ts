@@ -33,8 +33,8 @@ import { shaderErrorsOf } from '../skia/shaderFills';
 import { iconMissing } from '../skia/icons';
 import { fontStats, skiaFamily } from '../skia/fonts';
 import { scriptState } from './scriptHost';
-import { makeUrlResolver, parsePen } from './fileio';
-import { agentRequestDone, putBack } from './history';
+import { makeUrlResolver } from './fileio';
+import { agentRequestDone, restoreVersion } from './history';
 import { runBenchmark } from './benchmark';
 import { DEFAULTS, layerName, planFiles } from './exportAll';
 import { makePicture, sizer } from './exportRun';
@@ -212,6 +212,11 @@ async function answer(method: string, params: any): Promise<any> {
   const s = useStore.getState();
   const doc = s.doc;
   const tree = currentTree();
+  if (method === 'restoreVersion') {
+    // Back to an earlier version, the way the Restore button does it; also for a file that cannot be read as a design.
+    await restoreVersion(String(params.version ?? ''), put => agentEdit('restore version', put, () => []));
+    return { ok: true, notes: useStore.getState().doc ? agentNotes() : [] };
+  }
   if (!doc || !tree) throw new Error('document is not loaded yet');
   switch (method) {
     case 'summary': {
@@ -475,13 +480,6 @@ async function answer(method: string, params: any): Promise<any> {
         canvas: await canvasSnapshot(),
         log: recentLog(),
       };
-    case 'restoreVersion': {
-      // Back to an earlier version (its text comes from the extension's version history).
-      const version = parsePen(String(params.text ?? ''));
-      agentEdit('restore version', () => putBack(version), () => []);
-      flushEdits();
-      return { ok: true, notes: agentNotes() };
-    }
     case 'benchmark':
       return runBenchmark();
     case 'root':

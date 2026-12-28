@@ -74,6 +74,12 @@ function mapOwn(n: any, key: string, fn: Fn): any {
   if (n.fill !== undefined) out = swap(out, 'fill', mapPaint(n.fill, key, fn));
   if (n.stroke !== undefined) out = swap(out, 'stroke', mapPaint(n.stroke, key, fn));
   if (n.effect !== undefined) out = swap(out, 'effect', mapPaint(n.effect, key, fn));
+  // What a script is given. Only what is surely a colour: "#100" may be a number in a list, and "$size" a number.
+  if (n.inputs && typeof n.inputs === 'object' && !Array.isArray(n.inputs)) {
+    let i = n.inputs;
+    for (const k of Object.keys(n.inputs)) if (typeof n.inputs[k] === 'string' && /^(#([0-9a-f]{6}|[0-9a-f]{8})|\$.+)$/i.test(n.inputs[k])) i = swap(i, k, fn(n.inputs[k], key));
+    out = swap(out, 'inputs', i);
+  }
   return out;
 }
 

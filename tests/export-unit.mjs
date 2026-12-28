@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { cleanSettings, collect, DEFAULTS, indexText, overRoblox, pixelsOf, plainReason, planFiles, safeName, tickedAtFirst } from '../src/editor/exportAll.ts';
-import { existingIn, isFolder, isNewExport, placeIn, rememberFolder, safeParts, writeExport } from '../extension/exportFolder.ts';
+import { existingIn, isFolder, placeIn, recentExport, rememberFolder, safeParts, writeExport } from '../extension/exportFolder.ts';
 
 let pass = 0, fail = 0;
 const ok = (name, cond, info = '') => {
@@ -117,9 +117,10 @@ try {
   ok('nothing was written by any of that', !fs.readdirSync(folder).length && !fs.readdirSync(outside).length && fs.readdirSync(home).length === 2, fs.readdirSync(home).join());
   const one = writeExport(folder, 'Icons/Coin@2x.png', Buffer.from('one'), false);
   ok('a picture is written, its group folder made', one.ok && fs.readFileSync(path.join(folder, 'Icons', 'Coin@2x.png'), 'utf8') === 'one', JSON.stringify(one));
-  ok('the file watcher can tell it is a new export', isNewExport(path.join(folder, 'Icons', 'Coin@2x.png')) && !isNewExport(path.join(folder, 'other.png')));
+  ok('the file watcher can tell it is a new export', recentExport(path.join(folder, 'Icons', 'Coin@2x.png')) && !recentExport(path.join(folder, 'other.png')));
   ok('not replaced without being asked', writeExport(folder, 'Icons/Coin@2x.png', Buffer.from('two'), false).exists === true && fs.readFileSync(path.join(folder, 'Icons', 'Coin@2x.png'), 'utf8') === 'one');
   ok('replaced when asked', writeExport(folder, 'Icons/Coin@2x.png', Buffer.from('two'), true).ok && fs.readFileSync(path.join(folder, 'Icons', 'Coin@2x.png'), 'utf8') === 'two');
+  ok('and the file watcher can tell that too', recentExport(path.join(folder, 'Icons', 'Coin@2x.png')) === 'replaced');
   eq('which files are already there', existingIn(folder, ['Icons/Coin@2x.png', 'Icons/Gem.png', '../outside', null]), ['Icons/Coin@2x.png']);
   fs.mkdirSync(path.join(folder, 'dir.png'));
   ok('a folder with the file name is an error, not a crash', 'error' in writeExport(folder, 'dir.png', Buffer.from('x'), true));

@@ -53,13 +53,14 @@ export function existingIn(folder: string, rels: unknown): string[] {
 
 export type WriteResult = { ok: true; path: string } | { exists: true } | { error: string; /** Every other file would fail too. */ stop?: boolean };
 
-/** Files made here that were not there before: the editor's file watcher skips them (no design can be using them yet). */
-const made = new Map<string, number>();
+/** Files written here lately, and whether they were there before (the editor's file watcher asks). */
+const made = new Map<string, { at: number; replaced: boolean }>();
 const keyOf = (p: string) => path.resolve(p).toLowerCase();
 
-export function isNewExport(file: string): boolean {
-  const t = made.get(keyOf(file));
-  return t !== undefined && Date.now() - t < 10_000;
+/** 'new': no design can be showing it yet. 'replaced': one may, but the rest of the export may still be coming. */
+export function recentExport(file: string): 'new' | 'replaced' | null {
+  const m = made.get(keyOf(file));
+  return m && Date.now() - m.at < 10_000 ? (m.replaced ? 'replaced' : 'new') : null;
 }
 
 export function writeExport(folder: string, rel: unknown, data: Buffer, overwrite: boolean): WriteResult {
@@ -70,11 +71,9 @@ export function writeExport(folder: string, rel: unknown, data: Buffer, overwrit
     const is = fs.statSync(at, { throwIfNoEntry: false });
     if (is?.isDirectory()) return { error: 'A folder with this name is in the way.' };
     if (is && !overwrite) return { exists: true };
-    if (!is) {
-      const now = Date.now();
-      for (const [k, t] of made) if (now - t > 10_000) made.delete(k);
-      made.set(keyOf(at), now);
-    }
+    const now = Date.now();
+    for (const [k, m] of made) if (now - m.at > 10_000) made.delete(k);
+    made.set(keyOf(at), { at: now, replaced: !!is });
     fs.mkdirSync(path.dirname(at), { recursive: true });
     // 'wx': should the file have appeared since the check, it is not replaced without being asked.
     fs.writeFileSync(at, data, { flag: is ? 'w' : 'wx' });

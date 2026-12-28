@@ -154,7 +154,17 @@ export function setScriptNotifier(fn: () => void) {
 
 function changed() {
   clearTimeout(notifyTimer);
-  notifyTimer = setTimeout(() => notify?.(), 30);
+  notifyTimer = setTimeout(() => {
+    notifyTimer = undefined;
+    notify?.();
+  }, 30);
+}
+
+/** Some script is still running, or its layers are not in the tree yet: a picture taken now would miss them. */
+export function scriptsBusy(): boolean {
+  if (notifyTimer !== undefined) return true;
+  for (const r of results.values()) if (r.status === 'pending') return true;
+  return false;
 }
 
 export type ScriptRequest = { key: string; url: string; inputs: Record<string, any>; width: number; height: number };

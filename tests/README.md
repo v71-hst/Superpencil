@@ -40,13 +40,13 @@ closer to the real extension with `PEN_PROD=1 node start.mjs <folder>` (a produc
 | `qol.mjs <url>` | Paste in place, replace with clipboard, copy / paste style, select matching, copy as PNG, auto-scroll at the canvas edge, saved views (Ctrl+Alt+1 / Alt+1), the quick switcher (Ctrl+P, `>` commands), Roblox screens (device size, top bar and notch shading, portrait, overlay off) | any design (dev server: imports /src); writes and removes `__qol.spen` | 16 PASS |
 | `tidy-unit.mjs` | Tidy up's arranging: rows, columns, grids, a title over buttons, spacing, 2000 shaken grids, thousands of random messes without overlaps. No browser | none | 27 PASS |
 | `tidy.mjs <url>` | Tidy up in the editor: panel, Ctrl+Alt+T, Shift+A, one undo step, groups with text, a tick box and Space | any design (dev server); writes and removes `__tidy.spen` | all PASS |
-| `colors-unit.mjs` | Colours in this design: counting, replacing, making variables, timing on 40,000 layers. No browser | none | 38 PASS |
+| `colors-unit.mjs` | Colours in this design: counting, replacing, making variables, timing on 40,000 layers. No browser | none | 39 PASS |
 | `colors.mjs <url> [shot dir]` | The lists under the colour picker, undo steps, the right-click menu, replace, variable, a short window | any design (dev server); writes and removes `__colors.spen` | all PASS |
 | `devices-unit.mjs` | See it on every device: sizes, the problems found, the document left untouched. No browser | none | 47 PASS |
 | `devices.mjs <url> <shot dir>` | The device panel: pictures, problems, turning, larger view, Make this a screen | any design (dev server) | all PASS |
-| `export-unit.mjs` | Export everything: what is offered, names, collisions, sizes, path safety. No browser | none | 46 PASS |
+| `export-unit.mjs` | Export everything: what is offered, names, collisions, sizes, path safety. No browser | none | 47 PASS |
 | `exportall.mjs <url> [shot prefix]` | The export dialog, real pictures, Cancel, narrow and light layouts | any design (dev server) | all PASS |
-| `history-unit.mjs` | Version history: which versions are kept, what differs, the files on disk, the extension side with a stand-in for VS Code. No browser | none | 60 PASS |
+| `history-unit.mjs` | Version history: which versions are kept, what differs, the files on disk, the extension side with a stand-in for VS Code. No browser | none | 94 PASS |
 | `history.mjs <url>` | Version history in the editor: keeping, looking, restoring, undo | any design (dev server) | all PASS |
 | `vectorize.mjs <url> [shot dir]` | Vectorize gives smooth outlines: a ring and a cornered block with a hole traced the old way and the new way; far fewer pieces, no tiny notch segments, still matches the picture, corners stay sharp | any design (dev server: imports /src) | 5 PASS |
 | `vectorize-logo.mjs <url> [shot dir]` | Vectorize on the real AI picture in `media/icon.spen`: old and new trace scored against the hand-cleaned logo in the same file (match, number of pieces), old / new / clean saved side by side. `FIT='{...}'` tries other fitting settings | a copy of `media/icon.spen` with `logo-source.png` next to it (dev server) | 3 PASS |

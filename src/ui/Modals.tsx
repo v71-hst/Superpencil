@@ -16,13 +16,20 @@ import { figmaPages, figmaSummary, importFigma, importHtml, zoomToKeys } from '.
 
 export function Modals() {
   const modal = useStore(s => s.modal);
+  // On the window: after a click on a tick box or a row, nothing inside the dialog has the focus.
+  useEffect(() => {
+    if (!modal || modal === 'devices') return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !e.defaultPrevented && useStore.setState({ modal: null });
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [modal]);
   // 'devices' opens the panel along the bottom (DevicePreview.tsx), which leaves the canvas free.
   if (!modal || modal === 'devices') return null;
   const close = () => useStore.setState({ modal: null });
   const titles: Record<string, string> = { shortcuts: 'Keyboard Shortcuts', variables: 'Variables & Themes', settings: 'Settings', about: 'About', find: 'Find & Replace', lint: 'Design Lint', importHtml: 'Import a web page or HTML', importFigma: 'Import from Figma', history: 'Version history', exportAll: 'Export everything' };
   const widths: Partial<Record<string, number>> = { settings: 560, about: 560, find: 560, lint: 560, importHtml: 560, importFigma: 560, history: 820, exportAll: 760 };
   return (
-    <div className="modal-backdrop" onPointerDown={e => e.target === e.currentTarget && close()} onKeyDown={e => e.key === 'Escape' && close()}>
+    <div className="modal-backdrop" onPointerDown={e => e.target === e.currentTarget && close()}>
       <div className="modal" style={widths[modal] ? { width: widths[modal] } : undefined}>
         <div className="modal-head">
           {titles[modal]}

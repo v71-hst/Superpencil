@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { History as HistoryIcon, Image as ImageIcon } from 'lucide-react';
 import { useStore } from '../editor/store';
-import { historyClient, restoreVersion } from '../editor/history';
+import { forgetVersion, historyClient, restoreVersion } from '../editor/history';
 import { REASONS, describeDiff, diffDocs, titleOf, type DocDiff, type Version } from '../editor/historyCore';
 import '../styles/history.css';
 
@@ -54,6 +54,8 @@ function Picture({ v, alt, cache }: { v: Version; alt: string; cache: Map<string
 
 export function VersionHistory() {
   const doc = useStore(s => s.doc);
+  /** The file's text is not a design right now (cut off, merge markers): nothing to compare with, but a way back. */
+  const broken = useStore(s => !!(s as any).loadError);
   const [list, setList] = useState<Version[] | null>(null);
   const [error, setError] = useState('');
   const [chosen, setChosen] = useState<string | null>(null);
@@ -64,17 +66,24 @@ export function VersionHistory() {
   const [busy, setBusy] = useState(false);
   const [pictures] = useState(() => new Map<string, string>());
   const alive = useRef(true);
-  useEffect(() => () => void (alive.current = false), []);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+      forgetVersion();
+    };
+  }, []);
 
   const load = useCallback(async () => {
     try {
       const l = await historyClient().list();
-      if (alive.current) setList(l);
+      if (!alive.current) return;
+      setList(l);
+      setError('');
+      // Chosen by name, not "the newest one": a version arriving meanwhile must not move the selection.
+      setChosen(c => (l.some(x => x.id === c) ? c : (l[0]?.id ?? null)));
     } catch (e) {
-      if (alive.current) {
-        setList([]);
-        setError(message(e));
-      }
+      if (alive.current) setError(message(e));
     }
   }, []);
   // An AI may be working behind this window: read the list again once the design has come to rest.
@@ -83,7 +92,7 @@ export function VersionHistory() {
     const t = setTimeout(load, loaded.current ? 700 : 0);
     loaded.current = true;
     return () => clearTimeout(t);
-  }, [doc, load]);
+  }, [doc, broken, load]);
 
   const v = list?.find(x => x.id === chosen) ?? list?.[0];
   const id = v?.id;
@@ -91,11 +100,11 @@ export function VersionHistory() {
     setNaming(null);
     setDeleting(false);
     setError('');
+    setDiff(null);
   }, [id]);
   // Reading a version of a big design takes a moment: only for the one the user stops at.
   useEffect(() => {
-    setDiff(null);
-    if (!id || !doc) return;
+    if (!id || !doc || broken) return;
     let gone = false;
     const t = setTimeout(async () => {
       try {
@@ -109,7 +118,7 @@ export function VersionHistory() {
       gone = true;
       clearTimeout(t);
     };
-  }, [id, doc]);
+  }, [id, doc, broken]);
 
   /** Runs one action with the buttons off, shows what went wrong, and reads the list again. */
   const act = async (fn: () => Promise<unknown>) => {
@@ -149,7 +158,7 @@ export function VersionHistory() {
       setChosen((list![i + 1] ?? list![i - 1])?.id ?? null);
     });
 
-  const words = diff && describeDiff(diff);
+  const words = !broken && diff ? describeDiff(diff) : null;
   const saveNow = (
     <form
       className="vh-now"
@@ -167,7 +176,23 @@ export function VersionHistory() {
   );
   const note = <p className="vh-note">Versions stay on this computer, outside your project. All are kept for a day, then one an hour for a week, then one a day. Named ones and ones you save yourself stay until you delete them.</p>;
 
-  if (!list) return <div className="vh-empty">Loading…</div>;
+  if (!list)
+    return (
+      <div className="vh-empty">
+        {error ? (
+          <>
+            <p className="vh-error" role="alert">
+              The versions can't be read: {error}
+            </p>
+            <button className="rp-btn" disabled={busy} onClick={() => void act(async () => undefined)}>
+              Try again
+            </button>
+          </>
+        ) : (
+          'Loading…'
+        )}
+      </div>
+    );
   if (!v)
     return (
       <div className="vh-empty">
@@ -220,8 +245,8 @@ export function VersionHistory() {
             {v.pic ? `. The picture shows ${v.pic}.` : ''}
           </p>
           <p className="vh-diff" aria-live="polite">
-            {error ? '' : !diff ? 'Comparing with your design now…' : words ? `Since then: ${words}.` : 'The same as your design now.'}
-            {diff && diff.places.length > 0 && <span> In {diff.places.length > 4 ? `${diff.places.slice(0, 3).join(', ')} and ${diff.places.length - 3} more` : diff.places.join(', ')}.</span>}
+            {error ? '' : broken ? "The file can't be read as a design right now. Restoring puts this version in its place; the text it has now is kept as a version too." : !diff ? 'Comparing with your design now…' : words ? `Since then: ${words}.` : 'The same as your design now.'}
+            {!broken && diff && diff.places.length > 0 && <span> In {diff.places.length > 4 ? `${diff.places.slice(0, 3).join(', ')} and ${diff.places.length - 3} more` : diff.places.join(', ')}.</span>}
           </p>
           {error && <p className="vh-error" role="alert">{error}</p>}
         </div>
@@ -230,7 +255,7 @@ export function VersionHistory() {
             className="vh-actions"
             onKeyDown={e => {
               e.stopPropagation();
-              if (e.key === 'Escape') setNaming(null);
+              if (e.key === 'Escape') (e.stopPropagation(), setNaming(null)); // not also the dialog
             }}
             onSubmit={e => {
               e.preventDefault();
