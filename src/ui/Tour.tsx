@@ -49,7 +49,7 @@ const STOPS: Stop[] = [
   },
   { at: '.topbar .toolbar', title: 'Tools', text: <>Draw a frame for each screen, then add shapes and text. The tool you are using shows its name.</> },
   { at: '.left-panel', side: 'left', title: 'Layers', text: <>Everything in your design is listed here. Double-click a name to change it, and right-click for more. The tabs hold components and sections.</> },
-  { at: '.right-panel', side: 'right', title: 'Design panel', text: <>Select something and its colour, size and text settings show up here. With nothing selected, it suggests what to do next.</> },
+  { at: '.right-panel, .side-toggle', side: 'right', title: 'Design panel', text: <>Select something and its colour, size and text settings show up here. With nothing selected, it suggests what to do next. Ctrl+Shift+\ hides or shows it.</> },
   { at: '[data-tour="more"]', title: 'More', text: <>Version history, every-device preview and Export everything are in this menu. If something goes wrong, version history can bring back an older copy.</> },
   {
     title: 'Work with Claude',
@@ -104,7 +104,8 @@ function Card({ index }: { index: number }) {
   const next = () => (last ? end() : go(index + 1));
 
   useLayoutEffect(() => {
-    if (stop.side) useStore.setState(s => showPanel(s, stop.side!, true));
+    // A design panel the user has hidden stays hidden: the card points at the button that shows it.
+    if (stop.side && (stop.side === 'left' || useStore.getState().rightOpen)) useStore.setState(s => showPanel(s, stop.side!, true));
     const measure = () => {
       const r = stop.at ? document.querySelector(stop.at)?.getBoundingClientRect() : null;
       setRect(r && r.width ? r : null);

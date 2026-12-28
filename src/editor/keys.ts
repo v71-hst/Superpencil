@@ -1,6 +1,7 @@
 // Global keyboard shortcuts (mirroring pen.dev / Figma conventions).
 import { useStore } from './store';
 import { togglePanel } from './chromeSpace';
+import { toggleDesignPanel } from './designPanel';
 import { arrowPan, smoothZoomBy, smoothZoomTo, zoomSettings } from './smoothZoom';
 import { copyStyle, pasteStyle } from './layerTools';
 import { goToView, saveView } from './savedViews';
@@ -143,6 +144,10 @@ export function installShortcuts() {
       if (e.key === '0') {
         e.preventDefault();
         return smoothZoomTo(1);
+      }
+      if (e.shiftKey && (e.key === '|' || e.key === '\\' || e.code === 'Backslash')) {
+        e.preventDefault();
+        return toggleDesignPanel();
       }
       if (e.key === '\\') {
         e.preventDefault();

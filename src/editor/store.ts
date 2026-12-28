@@ -4,7 +4,7 @@ import { produce, setAutoFreeze } from 'immer';
 import type { PenDoc, PenNode, Theme } from '../model/types';
 import { locate } from '../model/doc';
 import { log, takeViewSource } from './diagnostics';
-import { paneOf, type PanelState } from './chromeSpace';
+import { DESIGN_PANEL_KEY, paneOf, type PanelState } from './chromeSpace';
 
 // Deep freezing of every document is off (some code builds nodes and keeps changing them after they are inserted).
 // But with nothing frozen, the editing library has to walk the whole document after every edit to be sure no
@@ -129,7 +129,7 @@ export const useStore = create<State & Actions>((set, get) => ({
   view: { x: 0, y: 0, zoom: 1 },
   previewTheme: null,
   leftOpen: false,
-  rightOpen: true,
+  rightOpen: localStorage.getItem(DESIGN_PANEL_KEY) !== 'hidden',
   pane: paneOf(innerWidth),
   panelAsked: null,
   leftTab: 'layers',

@@ -7,7 +7,8 @@ import React, { useEffect, useState } from 'react';
 import { setRobloxSettings, useRobloxSettings } from '../editor/robloxScreens';
 import { Plus, Trash2, X } from 'lucide-react';
 import { useStore } from '../editor/store';
-import { leftShown, showPanel } from '../editor/chromeSpace';
+import { leftShown, rightShown, showPanel } from '../editor/chromeSpace';
+import { setDesignPanel } from '../editor/designPanel';
 import { defaultTheme, resolveVariable, isVarRef } from '../model/resolve';
 import { colorCss } from '../render/paint';
 import { PaintPopover } from './ColorPicker';
@@ -264,6 +265,7 @@ const SHORTCUTS: [string, [string, string][]][] = [
       ['Zoom to selection', 'Shift 2'],
       ['Zoom to 100%', 'Shift 0'],
       ['Toggle sidebar', 'Ctrl \\'],
+      ['Toggle design panel', 'Ctrl Shift \\'],
       ['Show frame rate (FPS)', 'F8'],
       ['Edit a path\'s points', 'Enter / double-click'],
       ['Distances to the hovered layer', 'Alt + hover'],
@@ -461,6 +463,7 @@ function Variables() {
 function Settings() {
   const uiTheme = useStore(s => s.uiTheme);
   const layers = useStore(leftShown);
+  const design = useStore(rightShown);
   return (
     <div style={{ display: 'grid', gap: 14 }}>
       <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -483,6 +486,7 @@ function Settings() {
         />
       </label>
       <CheckRow checked={layers} label="Show layers sidebar" onChange={v => useStore.setState(s => showPanel(s, 'left', v))} />
+      <CheckRow checked={design} label="Show design panel" onChange={setDesignPanel} />
       <ZoomSettingsSection />
       <RobloxSettingsSection />
     </div>

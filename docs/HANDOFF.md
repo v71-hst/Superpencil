@@ -67,7 +67,8 @@ Written on the owner's PC, where no browser may run, so all of it was checked by
 - **First-run guide**: `src/ui/Tour.tsx` (localStorage `pen.tourSeen`; not offered when `navigator.webdriver` is set).
 - **Narrow panes**: `src/editor/chromeSpace.ts` decides which panels show (both from 900 px, one from 620 px, below that
   only when asked) and holds `CHROME` and the insets `zoomToRect` and the edge scroll use. Never write
-  `leftOpen` / `rightOpen` directly: use `showPanel` / `togglePanel`.
+  `leftOpen` / `rightOpen` directly: use `showPanel` / `togglePanel`. The design panel's own switch is
+  `src/editor/designPanel.ts` (localStorage `pen.designPanel`): once hidden, nothing but the user may open it.
 - **Keyboard**: `pressable()` in `common.tsx` for controls that are not buttons, `src/editor/keyNav.ts` (Space / Enter
   press a control only when Tab was used to reach it), `:focus-visible` rings in `styles.css`.
 

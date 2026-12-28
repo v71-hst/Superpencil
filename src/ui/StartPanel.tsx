@@ -4,6 +4,7 @@ import React from 'react';
 import { ChevronRight, Compass, Component, FileDown, Frame, Keyboard, Palette, PanelRight, PenLine, Search, SlidersHorizontal, Smartphone, Type } from 'lucide-react';
 import { useStore } from '../editor/store';
 import { showPanel } from '../editor/chromeSpace';
+import { setDesignPanel } from '../editor/designPanel';
 import { docIndex } from '../model/doc';
 import { ROBLOX_DEVICES, createRobloxScreen } from '../editor/robloxScreens';
 import { openQuickSwitcher } from './QuickSwitcher';
@@ -60,7 +61,7 @@ export function StartPanel() {
           <div className="rp-kicker">{file?.name ?? 'This design'}</div>
           <div className="rp-name">Nothing selected</div>
         </div>
-        <button className="icon-btn" title="Hide this panel" onClick={() => useStore.setState(s => showPanel(s, 'right', false))}>
+        <button className="icon-btn" title="Hide this panel (Ctrl+Shift+\)" onClick={() => setDesignPanel(false)}>
           <PanelRight />
         </button>
       </div>

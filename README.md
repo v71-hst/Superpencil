@@ -291,6 +291,8 @@ just say "polish this" or "review this screen".
 - **Quick guide**: a one-minute look around for new users ("…" menu > Show me around).
 - **Works in a narrow pane**: below 900 px one side panel shows at a time, and the top bar drops what doesn't fit into
   its "…" menu.
+- **Hide the design panel for good** (its corner button, or Ctrl+Shift+\\): it stays hidden in every design until you
+  show it again.
 - **Easier to read**: small text is bigger, the Light theme has proper contrast, and Tab shows where you are and works
   on every button and tick box.
 - **Go to anything** (Ctrl+P) has bigger rows, in groups.

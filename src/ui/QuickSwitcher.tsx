@@ -13,6 +13,7 @@ import { makeAutoLayout, tidyUp } from '../editor/tidy';
 import { askAbout } from '../editor/comments';
 import { startTour } from './Tour';
 import { togglePanel } from '../editor/chromeSpace';
+import { toggleDesignPanel } from '../editor/designPanel';
 import type { RNode } from '../model/types';
 
 let isOpen = false;
@@ -52,6 +53,7 @@ function commands(): Item[] {
     c('Settings', () => useStore.setState({ modal: 'settings' })),
     c('Keyboard shortcuts', () => useStore.setState({ modal: 'shortcuts' }), 'Ctrl+/'),
     c('Toggle layers sidebar', () => useStore.setState(s => togglePanel(s, 'left')), 'Ctrl+\\'),
+    c('Toggle design panel', toggleDesignPanel, 'Ctrl+Shift+\\'),
     c('Toggle performance mode', () => setPerfMode(!s.perfMode)),
     c(zoomSettings().classic ? 'Movement: switch to Smooth' : 'Movement: switch to Classic (faster)', () => setZoomSettings({ classic: !zoomSettings().classic })),
     c('Present', () => useStore.setState({ presenting: 0 }), 'Ctrl+Alt+Enter'),

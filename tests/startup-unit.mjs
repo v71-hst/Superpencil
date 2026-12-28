@@ -4,7 +4,7 @@ import { checker, fakePage, load } from './bundle.mjs';
 fakePage();
 const { ok, done } = checker();
 try {
-  const m = await load('App.tsx', 'editor/store.ts', 'ui/RenameMany.tsx', 'ui/SwapComponent.tsx', 'ui/SliceControls.tsx', 'ui/StartPanel.tsx', "export { renderToStaticMarkup } from 'react-dom/server.browser';", "export { createElement } from 'react';");
+  const m = await load('App.tsx', 'editor/store.ts', 'ui/RenameMany.tsx', 'ui/SwapComponent.tsx', 'ui/SliceControls.tsx', 'ui/StartPanel.tsx', 'editor/designPanel.ts', 'editor/chromeSpace.ts', "export { renderToStaticMarkup } from 'react-dom/server.browser';", "export { createElement } from 'react';");
   ok('the editor loads', typeof m.App === 'function');
   // The dialogs draw what they should (their first picture; nothing can be clicked here).
   const text = (id, content) => ({ type: 'text', id, name: 'Label', content });
@@ -30,6 +30,26 @@ try {
   html = draw(m.SliceControls, { paint: { type: 'image', url: 'a.png', mode: 'stretch', slice: [4, 5, 6, 7] }, onChange() {} });
   ok('9-slice shows its four numbers', [4, 5, 6, 7].every(v => html.includes(`value="${v}"`)), html.slice(0, 500));
   ok('the start panel offers the guide', /Show me around/.test(draw(m.StartPanel)));
+  // The design panel's switch: hidden stays hidden.
+  const s = () => m.useStore.getState();
+  m.setDesignPanel(false);
+  ok('hiding the design panel hides it and is remembered', !m.rightShown(s()) && localStorage.getItem('pen.designPanel') === 'hidden');
+  s().select(['A']);
+  s().select([]);
+  for (const w of [700, 500, 1400]) m.useStore.setState(x => m.resized(x, w));
+  ok('selecting layers and resizing do not bring it back', !m.rightShown(s()));
+  m.toggleDesignPanel();
+  ok('the switch shows it again', m.rightShown(s()) && localStorage.getItem('pen.designPanel') === 'shown');
+  m.useStore.setState(x => m.resized(x, 700));
+  if (!m.rightShown(s())) m.toggleDesignPanel();
+  m.setDesignPanel(false);
+  m.useStore.setState(x => m.showPanel(x, 'left', true));
+  m.useStore.setState(x => m.showPanel(x, 'left', false));
+  m.useStore.setState(x => m.resized(x, 1400));
+  ok('hidden in a narrow pane, it stays hidden in a wide one', !m.rightShown(s()));
+  localStorage.setItem('pen.designPanel', 'hidden');
+  const again = await load('editor/store.ts');
+  ok('a design opened later starts with it hidden', again.useStore.getState().rightOpen === false);
 } catch (e) {
   ok('the editor loads', false, String(e?.stack ?? e).slice(0, 600));
 }

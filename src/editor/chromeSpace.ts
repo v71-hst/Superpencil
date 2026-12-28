@@ -81,6 +81,14 @@ export function showPanel(s: PanelState, side: Side, show: boolean): Partial<Pan
   return { leftOpen: open.left, rightOpen: open.right, panelAsked: next };
 }
 
+/** Where the user's choice to hide the design panel is kept (localStorage; see designPanel.ts). */
+export const DESIGN_PANEL_KEY = 'pen.designPanel';
+
+/** The state after the user hides the design panel: unlike showPanel(s, 'right', false), a wider pane does not bring it back. */
+export function hideDesign(s: PanelState): Partial<PanelState> {
+  return { rightOpen: false, panelAsked: s.panelAsked?.side === 'right' ? null : s.panelAsked };
+}
+
 export function togglePanel(s: PanelState, side: Side): Partial<PanelState> {
   return showPanel(s, side, !panelsShown(s)[side]);
 }

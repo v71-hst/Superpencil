@@ -3,6 +3,7 @@ import { ContextMenuHost } from './ui/ContextMenu';
 import { QuickSwitcherHost } from './ui/QuickSwitcher';
 import { useStore } from './editor/store';
 import { chromeMargins, leftShown, resized, rightShown } from './editor/chromeSpace';
+import { installDesignPanel } from './editor/designPanel';
 import { installShortcuts } from './editor/keys';
 import { openDroppedFile, isDesignFile, openFromWorkspace, watchFile } from './editor/fileio';
 import { zoomToFit } from './editor/ops';
@@ -54,6 +55,7 @@ export function App() {
   useEffect(() => installShortcuts(), []);
   useEffect(() => installVsCodeBridge(), []);
   useEffect(() => installDiagnostics(), []);
+  useEffect(() => installDesignPanel(), []);
 
   useEffect(() => {
     document.documentElement.className = uiTheme;

@@ -55,7 +55,8 @@ import {
   Crop,
 } from 'lucide-react';
 import { useStore, applyProps, keySource } from '../editor/store';
-import { rightShown, showPanel } from '../editor/chromeSpace';
+import { rightShown } from '../editor/chromeSpace';
+import { setDesignPanel } from '../editor/designPanel';
 import { useTree, type Tree } from '../editor/tree';
 import type { PenDoc, RNode } from '../model/types';
 import { deepResolve, isVarRef, resolveVariable } from '../model/resolve';
@@ -91,7 +92,7 @@ export function RightPanel() {
   if (!tree || !doc) return null;
   if (!shown)
     return (
-      <button className="island side-toggle" style={{ right: 12, top: 68, width: 44, height: 44, display: 'grid', placeItems: 'center', borderRadius: 22 }} title="Show the design panel" onClick={() => useStore.setState(s => showPanel(s, 'right', true))}>
+      <button className="island side-toggle" style={{ right: 12, top: 68, width: 44, height: 44, display: 'grid', placeItems: 'center', borderRadius: 22 }} title="Show the design panel (Ctrl+Shift+\)" onClick={() => setDesignPanel(true)}>
         <PanelRight strokeWidth={1.75} />
       </button>
     );
@@ -170,7 +171,7 @@ function LayerPanel({ nodes, tree, doc }: { nodes: RNode[]; tree: Tree; doc: Pen
         >
           <Play />
         </button>
-        <button className="icon-btn" title="Hide this panel" onClick={() => useStore.setState(s => showPanel(s, 'right', false))}>
+        <button className="icon-btn" title="Hide this panel (Ctrl+Shift+\)" onClick={() => setDesignPanel(false)}>
           <PanelRight />
         </button>
       </div>

@@ -43,7 +43,7 @@ closer to the real extension with `PEN_PROD=1 node start.mjs <folder>` (a produc
 | `rename-unit.mjs` | Rename many: reading order, patterns, suggested names. No browser | none | all PASS |
 | `slice-unit.mjs` | 9-slice: the nine pieces, finding the lines, the Scale tool. No browser | none | all PASS |
 | `slice-draw.mjs [png]` | 9-slice drawn by the real painter with Skia in node: corners, no gaps at 7 zooms. No browser | none | all PASS |
-| `startup-unit.mjs` | The whole editor loads without a circular import, and the new dialogs draw what they should. No browser | none | 6 PASS |
+| `startup-unit.mjs` | The whole editor loads without a circular import, and the new dialogs draw what they should. No browser | none | 11 PASS |
 | `swap-unit.mjs` | Swap component: what carries over to the new one, what cannot be swapped. No browser | none | all PASS |
 | `comments-unit.mjs` | Comments sent to Claude (and the ones that must not be), the swap operation and undo, on the editor's store. No browser | none | all PASS |
 | `extras.mjs <url> <shot dir>` | Rename dialog, swap dialog, 9-slice controls, asking Claude, the guide, with screenshots | any design (dev server); writes and removes `__extras.spen` | never run |
