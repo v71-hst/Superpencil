@@ -267,6 +267,16 @@ export class Bridge {
         }
         return out;
       }
+      case 'commentsPending': {
+        // Comments the user sent to Claude from an open design of this window (read-only, no lock needed).
+        const out: { path: string; name: string; comments: any[] }[] = [];
+        for (const e of this.docs.values()) {
+          if (!e.loaded || !e.panels.size) continue;
+          const comments: any = await this.call(e.document.uri.fsPath, 'sentComments', {}, false, session).catch(() => null);
+          if (Array.isArray(comments) && comments.length) out.push({ path: e.document.uri.fsPath, name: path.basename(e.document.uri.fsPath), comments });
+        }
+        return out;
+      }
       case 'save': {
         const e = this.requireDoc(params.path);
         this.assertLock(e, session);

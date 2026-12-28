@@ -8,7 +8,7 @@ sessions) and `tests/README.md`.
 
 A VS Code extension that edits `.spen` / `.pen` design files (pen.dev's JSON format) in a visual editor, plus an MCP
 server so Claude Code and Codex chats can read and edit designs. The owner designs Roblox game UI with it and shares it
-with a friend. Repository: `v71-hst/Superpencil`. Version **2.1.0** (five new features on top of the 2.0.0 look) is on `main`; the owner makes the GitHub release by hand.
+with a friend. Repository: `v71-hst/Superpencil`. Version **2.1.0** (ten new features on top of the 2.0.0 look) is on `main`; the owner makes the GitHub release by hand.
 
 - Editor: React + zustand in `src/`, canvas drawn by Skia (CanvasKit, WebAssembly) in `src/skia/`. There is no other
   renderer.
@@ -54,6 +54,17 @@ Written on the owner's PC, where no browser may run, so all of it was checked by
   dialog), `extension/exportFolder.ts` (the only place that writes; the webview never sends a folder path).
 - **Colours in this design**: `src/editor/docColors.ts` (pure), `src/ui/DocColors.tsx`, in `ColorPicker.tsx`.
 - **Tidy up / Make auto layout**: `src/model/tidy.ts` (pure), `src/editor/tidy.ts`.
+- **9-slice pictures**: fill keys `slice: [left, top, right, bottom]` (pixels of the picture) and `sliceScale`, next to
+  `mode: "stretch"`. `src/model/slice.ts` (pure: pieces, the guess), drawn in `painter.ts` drawFill, set in
+  `src/ui/SliceControls.tsx`; HTML export uses `border-image`, Roblox export SliceCenter. A picture on an ellipse or path
+  exported as SVG falls back to stretching.
+- **Swap component**: `src/model/swap.ts` (pure: what carries over), `src/editor/swap.ts`, `src/ui/SwapComponent.tsx`,
+  `apply_operations` op `swap`.
+- **Rename many**: `src/model/rename.ts` (pure), `src/editor/rename.ts`, `src/ui/RenameMany.tsx`.
+- **Comments to Claude**: `src/editor/comments.ts`. Messages can be a `note` (for the user only). Only comments sent from
+  this editor (localStorage `pen.sentComments`) are pushed to a chat by the message hook or `comments wait_seconds`: a
+  design made by someone else must not be able to talk to the user's Claude. Keep it that way.
+- **First-run guide**: `src/ui/Tour.tsx` (localStorage `pen.tourSeen`; not offered when `navigator.webdriver` is set).
 - **Narrow panes**: `src/editor/chromeSpace.ts` decides which panels show (both from 900 px, one from 620 px, below that
   only when asked) and holds `CHROME` and the insets `zoomToRect` and the edge scroll use. Never write
   `leftOpen` / `rightOpen` directly: use `showPanel` / `togglePanel`.
@@ -113,8 +124,8 @@ What to run and what was expected last time (full list with arguments in `tests/
 | Suite | Last result | Notes |
 |---|---|---|
 | `uishot.mjs $U <out prefix>` | screenshots | look at both themes, menus, a narrow pane: first look at 2.0.0 and 2.1.0 |
-| `tidy-unit`, `colors-unit`, `devices-unit`, `export-unit`, `history-unit` | all pass | no browser |
-| `tidy.mjs $U`, `colors.mjs $U <shot dir>`, `devices.mjs $U <shot dir>`, `exportall.mjs $U <shot prefix>`, `history.mjs $U` | **never run** | new in 2.1.0; a failure can be the test's own mistake: check both |
+| `tidy-unit`, `colors-unit`, `devices-unit`, `export-unit`, `history-unit`, `rename-unit`, `slice-unit`, `swap-unit`, `comments-unit`, `slice-draw` | all pass | no browser; `slice-draw` runs the real painter with Skia in node |
+| `tidy.mjs $U`, `colors.mjs $U <shot dir>`, `devices.mjs $U <shot dir>`, `exportall.mjs $U <shot prefix>`, `history.mjs $U`, `extras.mjs $U <shot dir>` | **never run** | new in 2.1.0; a failure can be the test's own mistake: check both |
 | `features.mjs $U` | 20 | |
 | `v1.mjs $U <shot dir>` | 55 (49 without the private Figma samples) | the samples are not in the repo |
 | `aipen.mjs $U <shot dir>` | 17 | |
@@ -126,7 +137,7 @@ What to run and what was expected last time (full list with arguments in `tests/
 | `stress.mjs $U 150 7` | 0 issues | random pan / zoom / select / drag / MCP |
 | `video.mjs $U` | 15 (14 without ffmpeg) | `read_video` |
 | `claudeconfig.mjs` | 9 | no browser; MCP registration without the `claude` command |
-| `skills.mjs`, `mcpcalls.mjs` | 12, 34 | no browser; `npm run build:mcp` first |
+| `skills.mjs`, `mcpcalls.mjs` | 12, 37 | no browser; `npm run build:mcp` first |
 
 The five commits made in a cloud session on 2026-12-06 (camera during drag-pan, performance mode, hide / show, MCP 45 ->
 32 tools) were tested there; the 1.3.0 features above were last tested on the PC before them. Software WebGL makes frame

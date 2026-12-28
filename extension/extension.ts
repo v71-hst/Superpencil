@@ -173,7 +173,7 @@ function installAiPenHook(): string {
     } else list.push({ hooks: [{ type: 'command', command, timeout: 15 }] });
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, JSON.stringify(settings, null, 2) + '\n');
-    return 'AI Pen requests are now passed to Claude with each message you send.';
+    return 'AI Pen requests and comments you send to Claude are now passed along with each message you write.';
   } catch (e) {
     return `Could not add the AI Pen hook to ${file} (${e instanceof Error ? e.message : e}).`;
   }
@@ -605,6 +605,10 @@ class PenEditorProvider implements vscode.CustomTextEditorProvider {
             break;
           case 'log':
             writeLog(path.basename(document.uri.fsPath), String(m.level), String(m.message));
+            break;
+          case 'registerMcp':
+            // The guide's "Connect Claude Code" button.
+            void vscode.commands.executeCommand('penEditorRemake.registerMcp');
             break;
           case 'reload':
             writeLog(path.basename(document.uri.fsPath), 'info', 'editor reloaded by user');

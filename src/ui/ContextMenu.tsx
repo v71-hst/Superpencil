@@ -4,9 +4,13 @@
 // it as SVG, and pasting where you clicked.
 import React, { useSyncExternalStore } from 'react';
 import { makeAutoLayout, tidyUp } from '../editor/tidy';
+import { askAbout } from '../editor/comments';
+import { openRenameMany } from '../editor/rename';
+import { selectedInstances } from '../editor/swap';
 import {
   ArrowDownToLine,
   ArrowUpToLine,
+  ArrowRightLeft,
   ClipboardPaste,
   Component,
   Copy,
@@ -17,6 +21,7 @@ import {
   LayoutGrid,
   SquareDashed,
   Hash,
+  MessageSquare,
   Pencil,
   Scissors,
   CopyPlus,
@@ -105,6 +110,7 @@ function items(o: NonNullable<Open>): MenuItem[] {
   const names = nodes.map(n => n.props.name ?? n.type).join(', ');
   const hidden = nodes.every(n => n.props.enabled === false);
   const isInstance = !!one?.instanceOf && keySource(one.key).kind === 'real';
+  const instances = selectedInstances();
   const isComponent = !!one && one.props.reusable === true;
   const canGroup = real.length >= 1;
 
@@ -132,6 +138,8 @@ function items(o: NonNullable<Open>): MenuItem[] {
 
   const out: MenuItem[] = [
     { heading: nodes.length > 1 ? `${nodes.length} layers` : names },
+    { label: `Ask Claude to change ${nodes.length > 1 ? 'these' : 'this'}…`, icon: <MessageSquare />, onClick: () => askAbout(sel) },
+    { sep: true },
     { label: 'Cut', icon: <Scissors />, kbd: 'Ctrl+X', disabled: !real.length, onClick: () => void copySelection(true) },
     { label: 'Copy', icon: <Copy />, kbd: 'Ctrl+C', onClick: () => void copySelection() },
     { label: 'Copy as', icon: <Share />, items: copyAs },
@@ -166,12 +174,14 @@ function items(o: NonNullable<Open>): MenuItem[] {
   if (one && keySource(one.key).kind === 'real') {
     out.push({ sep: true });
     if (isInstance) {
+      out.push({ label: 'Swap component…', icon: <ArrowRightLeft />, onClick: () => useStore.setState({ modal: 'swap' }) });
       out.push({ label: 'Go to main component', icon: <Component />, onClick: () => goToComponent(one.key) });
       out.push({ label: 'Detach instance', icon: <Unlink />, onClick: () => detachInstance(one.key) });
     } else {
       out.push({ label: isComponent ? 'Remove component' : 'Create component', icon: <Component />, kbd: 'Ctrl+Alt+K', onClick: toggleComponent });
     }
   }
+  if (!one && instances.length) out.push({ sep: true }, { label: `Swap ${instances.length === 1 ? 'the component' : `${instances.length} components`}…`, icon: <ArrowRightLeft />, onClick: () => useStore.setState({ modal: 'swap' }) });
   out.push(
     { sep: true },
     {
@@ -182,11 +192,12 @@ function items(o: NonNullable<Open>): MenuItem[] {
       onClick: () => setLayersHidden(sel, !hidden),
     },
     {
-      label: 'Rename',
+      label: one ? 'Rename' : 'Rename them all…',
       icon: <Pencil />,
       kbd: 'Ctrl+R',
-      disabled: !one || keySource(one.key).kind !== 'real',
+      disabled: one ? keySource(one.key).kind !== 'real' : real.length < 2,
       onClick: () => {
+        if (!one) return void openRenameMany();
         // The layers panel renames in place; open it if it is not on screen.
         useStore.setState(s => ({ ...showPanel(s, 'left', true), leftTab: 'layers' }));
         setTimeout(() => document.querySelector<HTMLElement>(`[data-row="${CSS.escape(one!.key)}"]`)?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })), 50);

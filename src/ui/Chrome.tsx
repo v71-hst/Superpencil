@@ -7,6 +7,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Compass,
   CircleUser,
   Ellipsis,
   PenLine,
@@ -59,6 +60,7 @@ import { blobToDataUrl, inVsCode, post, request } from '../editor/host';
 import { sectionsOf, viewerSections } from '../editor/sections';
 import { createAssetFile } from './AssetControls';
 import { setReviewMode } from '../editor/review';
+import { startTour } from './Tour';
 
 const SHAPES = [
   { tool: 'rect', label: 'Rectangle', kbd: 'R', Icon: Square },
@@ -181,6 +183,7 @@ function Tools() {
     { label: 'Design lint', icon: <ShieldCheck />, onClick: () => useStore.setState({ modal: 'lint' }) },
     { label: 'Review AI edits before they apply', icon: <ListChecks />, kbd: reviewMode ? 'On' : 'Off', onClick: () => setReviewMode(!reviewMode) },
     { sep: true },
+    { label: 'Show me around', icon: <Compass />, onClick: startTour },
     { label: 'Keyboard shortcuts', icon: <Keyboard />, kbd: 'Ctrl+/', onClick: () => useStore.setState({ modal: 'shortcuts' }) },
     { label: 'Settings', icon: <SlidersHorizontal />, onClick: () => useStore.setState({ modal: 'settings' }) },
     { label: 'About', icon: <CircleUser />, onClick: () => useStore.setState({ modal: 'about' }) },
@@ -244,6 +247,7 @@ function Tools() {
       <span className="tb-sep" />
       <button
         className={'tool' + (tool === 'note' ? ' active' : '')}
+        data-tour="more"
         title="More: tools that do not fit here, note, components, variables, find, lint, review mode, shortcuts, settings"
         onClick={e => menu.open({ anchor: (e.currentTarget as HTMLElement).getBoundingClientRect(), items: more((e.currentTarget as HTMLElement).closest<HTMLElement>('.topbar')!) })}
       >

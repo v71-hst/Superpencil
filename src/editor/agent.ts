@@ -11,7 +11,7 @@ import { defaultTheme, isVarRef } from '../model/resolve';
 import { displayName } from '../model/doc';
 import type { RNode } from '../model/types';
 import { agentEdit, recordAgentChange, reviewStatus } from './review';
-import { commentsOf, openForAgent, postMessage, setResolved } from './comments';
+import { commentsOf, openForAgent, postMessage, sentToClaude, setResolved } from './comments';
 import { lintDesign } from './lint';
 import { layersText, plainColors } from './docColors';
 import { exportRoblox } from './roblox';
@@ -296,12 +296,15 @@ async function answer(method: string, params: any): Promise<any> {
     case 'comments': {
       const all = commentsOf(doc);
       return all
-        .filter(c => params.include_resolved || !c.resolved)
+        // Notes the user wrote for themselves are not requests.
+        .filter(c => params.include_resolved || (!c.resolved && c.messages.some(m => !m.note)))
         .map(c => {
           const n = c.node ? tree.byKey.get(c.node) : undefined;
-          return { id: c.id, on: n ? describe(n) : c.node ? `#${c.node} (deleted)` : `canvas at ${c.x},${c.y}`, node_id: c.node, resolved: !!c.resolved, thread: c.messages.map(m => `${m.author === 'agent' ? (m.name ?? 'agent') : 'user'}: ${m.text}`) };
+          return { id: c.id, on: n ? describe(n) : c.node ? `#${c.node} (deleted)` : `canvas at ${c.x},${c.y}`, node_id: c.node, ...(c.also?.length ? { also_node_ids: c.also } : {}), resolved: !!c.resolved, thread: c.messages.map(m => `${m.author === 'agent' ? (m.name ?? 'agent') : m.note ? 'user (note to self, not a request)' : 'user'}: ${m.text}`) };
         });
     }
+    case 'sentComments':
+      return sentToClaude(doc);
     case 'replyComment': {
       const c = commentsOf(doc).find(x => x.id === params.id);
       if (!c) throw new Error(`comment "${params.id}" not found (use comments)`);

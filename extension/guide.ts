@@ -42,6 +42,8 @@ fill / stroke: "#RRGGBB" | "#RRGGBBAA" | "$variable" | array of paints (last pai
   { type: "image", url: "./relative.png", mode: "cover"|"contain"|"stretch", transform?: [a,b,c,d,tx,ty] }.
   Image crop: transform is applied to the picture after it is fitted to the box, in units of the box
   ([2,0,0,2,-0.5,-0.5] zooms into the middle 2x; [2,0,0,1,-1,0] shows the right half). Omit it for no crop.
+  9-slice (panels and buttons whose corners must not stretch, Roblox ScaleType.Slice): add mode: "stretch",
+  slice: [left, top, right, bottom] in pixels of the picture, and sliceScale (default 1) for how big the corners are drawn.
 strokeWidth (n or {top,right,bottom,left}), strokeAlignment: inner|center|outer.
 effect: { type: "shadow", shadowType: "outer"|"inner", offset: {x,y}, blur, spread, color } | { type: "blur", radius } |
         { type: "background_blur", radius } — or an array of these.
@@ -75,7 +77,8 @@ Clicking it in Present mode navigates. Use this to wire up flows (buttons -> scr
 
 ## Comments
 The user can pin comments on the canvas. Tool results include a note when comments are waiting: read them with comments,
-do what they ask, then reply with comments (id, text; optionally resolve: true).
+do what they ask, then reply with comments (id, text; optionally resolve: true). Asked to keep an eye on them: comments
+with wait_seconds waits for the next one.
 
 ## Sections
 Files with many top-level frames should be grouped into sections (the sections tool); hidden sections are not
@@ -90,6 +93,7 @@ rendered, so big files stay fast. get_guide topic "sections" has the details.
   { "op": "duplicate", "id": "<id>", "props": { "x": 400 } },
   { "op": "replace", "id": "<id>", "node": { ...full node... } },
   { "op": "scale", "id": "<id>", "factor": 1.5 },   // the layer and everything in it: sizes, positions, gaps, padding, radii, strokes, font sizes, shadows
+  { "op": "swap", "id": "<instance id>", "component": "<component id>" },   // another component in its place; matching text and changes are kept
   { "op": "instantiate", "component": "<component id>", "parent": "<frame>", "props": { "x": 0 }, "overrides": { "<childId>": { "content": "Buy" } } }
 ]
 If any operation is invalid the whole batch is rejected and nothing changes.

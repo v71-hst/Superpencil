@@ -57,7 +57,7 @@ formats and AI.
 1. Install [Claude Code](https://claude.com/claude-code): the VS Code extension or the terminal version, either works.
 2. In VS Code: **Ctrl+Shift+P → "Superpencil: Register MCP Server with Claude Code"** (you are also asked once on
    first start). With Node.js installed this also adds a small hook to `~/.claude/settings.json` (a `.bak` copy is
-   kept) that tells Claude about AI Pen requests waiting on the canvas.
+   kept) that tells Claude about AI Pen requests and comments waiting on the canvas.
 3. Start a new Claude chat and ask it to work on one of your open designs.
 
 **Using Codex?** Run **Ctrl+Shift+P → "Superpencil: Register MCP Server with Codex"**. It adds a
@@ -74,8 +74,9 @@ How working together goes:
   design.
 - **Review mode** (**…** menu in the top bar → *Review AI edits before they apply*): the chat's edits show up
   straight away but wait in a banner until you **Accept** or **Reject** them.
-- **Comments** (C): pin a comment anywhere on the canvas. The chat is told about open comments, does the work and
-  answers in the thread.
+- **Comments** (C, or right-click a layer → *Ask Claude to change this*): write what you want on the design. Claude Code
+  gets it with your next message, any chat does when you say "do my comments", and the answer appears in the thread.
+  *Just a note* keeps a comment for yourself. Only comments you send from your own editor are passed on by themselves.
 - **AI Pen** (Shift+P): drag a box, describe a drawing, and the chat draws it in passes while you watch each stroke.
   Put a reference image under the box and it measures the image and matches it. If the chat is idle, tell it "draw my
   AI Pen requests".
@@ -171,12 +172,16 @@ just say "polish this" or "review this screen".
   week, then one a day (up to 200 versions or 200 MB per design; routine ones go first). Versions you name or save
   yourself stay until you delete them. The history of a design you deleted is cleared after a year, unless it has one of
   those. VS Code's auto save doesn't make a version each time. Your AI can list and restore versions when you ask.
+- **Rename many** (Ctrl+R with several layers selected): `Slot #` numbers them left to right, then down; `##` gives 01, 02
+  and `{name}` keeps the old name.
 - **Mixed selections**: select shapes and text together and edit fill, stroke and typography at once.
 
 **Design system**
 - **Auto layout**, **components and instances**, **variables and themes**.
 - **Colours in this design**: under the colour picker, your colour variables and every colour in use. Right-click one to
   replace it across the whole design in one step, or to make it a variable.
+- **Swap component** (right-click an instance, or the Design panel): turns it into another component in the same place.
+  Changes inside it move to the layers of the same name in the new one, and texts by their order.
 - **Slots**: mark a frame inside a component as a slot, and each instance fills it with its own content (a card's
   body, a dialog's buttons). Suggested components can be inserted with one click.
 - **Libraries**: use another design file's components and variables in this one (left panel → **Libraries**). They
@@ -203,6 +208,8 @@ just say "polish this" or "review this screen".
   layer. **Mesh gradients** have a grid of colour points you can move and bend.
 - **Masks**: tick *Use as mask* on a shape and it clips the layers above it in the same group.
 - **Image crop**: *Crop* on an image fill, then drag the picture or the handles; *Reset crop* undoes it.
+- **9-slice** (a picture fill's *Fill* menu): the corners keep their size while the edges and middle stretch, like Roblox's
+  ScaleType.Slice. Drag the four lines, or let *Find for me* place them; *Size* sets how big the corners are drawn.
 - **Remove background**: makes a plain or gently graded background transparent. It is built in, nothing is
   downloaded and no AI model is involved, so it is meant for icons, renders and product shots, not busy photos.
 - **AI Pen** (Shift+P): described above. Select a drawing to ask for changes.
@@ -273,6 +280,15 @@ just say "polish this" or "review this screen".
   you picked. Right-click one to select what uses it, replace it everywhere, or make it a variable.
 - **Tidy up** (Ctrl+Alt+T): select a messy handful of layers for a neat row, column or grid. Set the space between them
   with one number, space them evenly, or turn them into an auto layout (Shift+A).
+- **9-slice pictures**: panels and buttons that stretch without squashing their corners, like Roblox's ScaleType.Slice.
+  Click a picture's swatch and choose 9-slice: Superpencil finds the lines, and you can drag them.
+- **Swap component**: right-click an instance to turn it into another component in the same place. Text you changed moves
+  over where the new one has a match.
+- **Rename many layers** (Ctrl+R with several selected): type `Slot #` for Slot 1, Slot 2, Slot 3, and see every new name
+  before it happens.
+- **Ask Claude to change this** (right-click a layer): write what you want right on the design. Claude gets it with your
+  next message, or when you say "do my comments". "Just a note" keeps a comment to yourself.
+- **Quick guide**: a one-minute look around for new users ("…" menu > Show me around).
 - **Works in a narrow pane**: below 900 px one side panel shows at a time, and the top bar drops what doesn't fit into
   its "…" menu.
 - **Easier to read**: small text is bigger, the Light theme has proper contrast, and Tab shows where you are and works

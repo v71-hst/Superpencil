@@ -10,6 +10,7 @@ import { Canvas } from './ui/Canvas';
 import { LeftPanel } from './ui/LeftPanel';
 import { RightPanel } from './ui/RightPanel';
 import { DevicePreview } from './ui/DevicePreview';
+import { Tour } from './ui/Tour';
 import { FpsMeter, SectionBar, Toast, TopBar } from './ui/Chrome';
 import { Modals, openFigmaImport } from './ui/Modals';
 import { Home } from './ui/Home';
@@ -173,6 +174,9 @@ export function App() {
       <ContextMenuHost />
       <QuickSwitcherHost />
       <Presenter />
+      <ErrorBoundary name="guide">
+        <Tour />
+      </ErrorBoundary>
       <Toast />
       <FpsMeter />
       {dragging && <div className="drop-hint">Drop a .spen or .pen file to open it</div>}

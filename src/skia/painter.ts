@@ -6,6 +6,7 @@
 import type { Canvas, CanvasKit, Paint, Paragraph, Path, SkPicture, Shader } from 'canvaskit-wasm';
 import type { PenDoc, RNode } from '../model/types';
 import { resolveProps } from '../model/props';
+import { slicePieces, sliceOf } from '../model/slice';
 import { effectList, fillList, imageTransform, isEnabled, linearEndpoints, normalizeStroke, parseColor, primaryColor, type StrokeInfo } from '../render/paint';
 import { ellipseGeometry, pathGeometry, polygonGeometry } from '../render/geometry';
 import { weightNum } from '../render/fonts';
@@ -286,9 +287,16 @@ function drawFill(r: Rec, world: Mat, f: any, x: number, y: number, w: number, h
       dw = iw * k;
       dh = ih * k;
     }
-    if (svg || f.shader) paint.setAlphaf(num(f.opacity, 1));
+    const cut = sliceOf(f);
+    if (svg || f.shader || cut) paint.setAlphaf(num(f.opacity, 1));
     // The crop: the fitted picture transformed in units of the box (see imageTransform).
-    const t = imageTransform(f);
+    const nine = cut && slicePieces(iw, ih, w, h, cut);
+    const t = nine ? null : imageTransform(f);
+    // A 9-slice picture's corners are drawn at their own size, whatever the size of the box.
+    if (nine) {
+      dw = iw * nine.scale;
+      dh = ih * nine.scale;
+    }
     const grow = t ? Math.max(Math.hypot(t[0], t[1]), Math.hypot(t[2], t[3])) : 1;
     if (r.uses && f.liveImage === undefined) {
       const [a, b, cc, d, e, g] = world;
@@ -296,6 +304,21 @@ function drawFill(r: Rec, world: Mat, f: any, x: number, y: number, w: number, h
       const ys = [x, x + w].flatMap(px => [y, y + h].map(py => b * px + d * py + g));
       const x0 = Math.min(...xs), y0 = Math.min(...ys);
       r.uses.push({ url, x: x0, y: y0, w: Math.max(...xs) - x0, h: Math.max(...ys) - y0, side: Math.max(dw, dh) * grow * Math.sqrt(Math.abs(a * d - b * cc)) });
+    }
+    if (nine) {
+      // Source places in the version being drawn, which can be smaller than the original. Without anti-aliasing the
+      // pieces share their edges to the pixel: with it, a thin line of what is behind shows between them.
+      const kx = image.width() / iw, ky = image.height() / ih;
+      paint.setAntiAlias(false);
+      // A stretched piece is read from the middle of its first pixel to the middle of its last: read from edge to edge,
+      // the pixels next to it are blended in and smeared across the stretch.
+      const inside = (at: number, size: number, stretched: boolean): [number, number] => (!stretched ? [at, size] : size > 1.02 ? [at + 0.5, size - 1] : [at + size / 2 - 0.01, 0.02]);
+      for (const p of nine.pieces) {
+        const [sx, sw] = inside(p.sx * kx, p.sw * kx, p.dw > p.sw * nine.scale * 1.001);
+        const [sy, sh] = inside(p.sy * ky, p.sh * ky, p.dh > p.sh * nine.scale * 1.001);
+        c.drawImageRectOptions(image, ck.XYWHRect(sx, sy, sw, sh), ck.XYWHRect(x + p.dx, y + p.dy, p.dw, p.dh), ck.FilterMode.Linear, ck.MipmapMode.Linear, paint);
+      }
+      return;
     }
     c.save();
     c.clipRect(rect, ck.ClipOp.Intersect, true);

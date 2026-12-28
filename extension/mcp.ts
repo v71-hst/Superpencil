@@ -149,6 +149,11 @@ async function pendingAll(): Promise<{ path: string; name: string; requests: any
   return lists.flat();
 }
 
+async function commentsAll(): Promise<{ path: string; name: string; comments: any[] }[]> {
+  const lists = await Promise.all((await bridges()).map(b => rpc(b, 'commentsPending', {}, 10_000).catch(() => [])));
+  return lists.flat();
+}
+
 async function callEditor(method: string, params: any = {}, write = false) {
   const s = requireSelected();
   if (write && s.readOnly) throw new Error(`${path.basename(s.path)} is selected read-only because another chat holds the lock. Call select_file with force: true to take over (ask the user first).`);
@@ -313,7 +318,7 @@ tool(
 
 tool(
   'apply_operations',
-  'Edit the selected design: an atomic batch of insert, update, delete, move, duplicate, replace, scale and instantiate operations (all or none; one undo step). Needs the edit lock. Syntax: get_guide.',
+  'Edit the selected design: an atomic batch of insert, update, delete, move, duplicate, replace, scale, swap and instantiate operations (all or none; one undo step). Needs the edit lock. Syntax: get_guide.',
   { operations: z.array(z.record(z.any())).min(1), description: z.string().optional() },
   async ({ operations, description }) => {
     const r = await callEditor('applyOps', { operations, description }, true);
@@ -323,9 +328,18 @@ tool(
 
 tool(
   'comments',
-  'Canvas comments the user pinned on layers. Without id: list the open threads (treat them as requests; include_resolved for all). With id: reply (text, shown in the editor; say briefly what you changed) and/or resolve: true. Replying needs the edit lock.',
-  { id: z.string().optional(), text: z.string().optional(), resolve: z.boolean().optional(), include_resolved: z.boolean().optional() },
-  async ({ id, text: reply, resolve, include_resolved }) => {
+  'Canvas comments the user pinned on layers ("do my comments"). Without id: list the open threads (treat them as requests; include_resolved for all). With id: reply (text, shown in the editor; say briefly what you changed) and/or resolve: true. Replying needs the edit lock. wait_seconds: wait up to that long for the next comment sent from any open design.',
+  { id: z.string().optional(), text: z.string().optional(), resolve: z.boolean().optional(), include_resolved: z.boolean().optional(), wait_seconds: z.number().int().min(1).max(600).optional() },
+  async ({ id, text: reply, resolve, include_resolved, wait_seconds }) => {
+    if (wait_seconds && !id) {
+      const until = Date.now() + wait_seconds * 1000;
+      for (;;) {
+        const waiting = await commentsAll();
+        if (waiting.length) return json({ waiting, next: 'select_file on the file (if not already selected), do what each comment asks, then reply to it with comments (id, text).' });
+        if (Date.now() >= until) return text('No comments arrived. Call comments with wait_seconds again to keep waiting.');
+        await new Promise(r => setTimeout(r, 1500));
+      }
+    }
     if (id) return json(await callEditor('replyComment', { id, text: reply, resolve, name: session.label }, true));
     const r: any[] = await callEditor('comments', { include_resolved });
     return r.length ? json(r) : text('No open comments.');
@@ -694,13 +708,18 @@ tool(
 );
 
 /**
- * `node mcp.cjs --ai-pen-hook`: run by a Claude Code UserPromptSubmit hook. Prints waiting AI Pen requests (which
+ * `node mcp.cjs --ai-pen-hook`: run by a Claude Code UserPromptSubmit hook. Prints waiting AI Pen requests and comments (which
  * Claude Code adds to the prompt as context) so a chat never misses one; prints nothing when there are none.
  */
 const HOOK = process.argv.includes('--ai-pen-hook');
 if (HOOK) {
-  pendingAll()
-    .then(list => {
+  Promise.all([pendingAll(), commentsAll()])
+    .then(([list, comments]) => {
+      const asked = comments.flatMap(f => f.comments.map((c: any) => `- ${JSON.stringify(f.name)}, comment ${c.id}${c.node_ids.length ? ` on layer ${c.node_ids.slice(0, 20).join(', ')}` : ''}: ${JSON.stringify(c.text)}`));
+      if (asked.length)
+        process.stdout.write(
+          `Superpencil comments: the user sent you ${asked.length} comment${asked.length > 1 ? 's' : ''} from the canvas:\n${asked.join('\n')}\nUnless the user's message is about something else, select_file that design, do what each asks, then reply with the comments tool (id, text).\n`,
+        );
       const n = list.reduce((a, f) => a + f.requests.length, 0);
       if (!n) return;
       const lines = list.flatMap(f =>

@@ -28,13 +28,14 @@ function toDataUrl(url: string): Promise<string> {
 async function inlineImages(root: HTMLElement): Promise<void> {
   const jobs: Promise<void>[] = [];
   for (const el of [root, ...root.querySelectorAll<HTMLElement>('*')]) {
-    const bg = el.style?.backgroundImage;
-    if (bg && bg.includes('url(')) {
+    for (const prop of ['backgroundImage', 'borderImageSource'] as const) {
+      const bg = el.style?.[prop];
+      if (!bg || !bg.includes('url(')) continue;
       jobs.push(
         (async () => {
           let out = bg;
           for (const m of bg.matchAll(/url\("?([^")]+)"?\)/g)) if (!m[1].startsWith('data:')) out = out.split(m[1]).join(await toDataUrl(new URL(m[1], location.href).href));
-          el.style.backgroundImage = out;
+          el.style[prop] = out;
         })(),
       );
     }

@@ -10,6 +10,8 @@ import { savedViews, goToView, saveView } from '../editor/savedViews';
 import { setPerfMode } from '../editor/perf';
 import { setZoomSettings, zoomSettings } from '../editor/smoothZoom';
 import { makeAutoLayout, tidyUp } from '../editor/tidy';
+import { askAbout } from '../editor/comments';
+import { startTour } from './Tour';
 import { togglePanel } from '../editor/chromeSpace';
 import type { RNode } from '../model/types';
 
@@ -43,6 +45,10 @@ function commands(): Item[] {
     c('Version history', () => useStore.setState({ modal: 'history' })),
     c('Tidy up', () => tidyUp(), 'Ctrl+Alt+T'),
     c('Make auto layout', makeAutoLayout, 'Shift+A'),
+    c('Rename the selected layers', () => useStore.setState({ modal: 'rename' }), 'Ctrl+R'),
+    c('Swap component', () => useStore.setState({ modal: 'swap' })),
+    c('Ask Claude to change the selection', () => askAbout(useStore.getState().selection)),
+    c('Show me around', startTour),
     c('Settings', () => useStore.setState({ modal: 'settings' })),
     c('Keyboard shortcuts', () => useStore.setState({ modal: 'shortcuts' }), 'Ctrl+/'),
     c('Toggle layers sidebar', () => useStore.setState(s => togglePanel(s, 'left')), 'Ctrl+\\'),

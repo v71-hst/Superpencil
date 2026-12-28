@@ -6,6 +6,7 @@ import { copyStyle, pasteStyle } from './layerTools';
 import { goToView, saveView } from './savedViews';
 import { pressesControl, watchKeyNav } from './keyNav';
 import { makeAutoLayout, tidyUp } from './tidy';
+import { openRenameMany } from './rename';
 import { openQuickSwitcher } from '../ui/QuickSwitcher';
 import { currentTree } from './tree';
 import {
@@ -118,6 +119,7 @@ export function installShortcuts() {
       }
       if (k === 'r') {
         e.preventDefault();
+        if (openRenameMany()) return;
         const row = document.querySelector<HTMLElement>(`[data-row="${CSS.escape(s.selection[0] ?? '')}"]`);
         row?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
         return;

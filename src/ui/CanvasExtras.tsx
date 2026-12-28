@@ -1,14 +1,16 @@
 // Canvas overlays beyond selection: smart guides, auto-layout gap handles, distances to the hovered layer (Alt),
 // prototype links, comment pins, and the banners for component-state editing and pending AI changes (review mode).
-import React, { useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
+import { chromeInsets } from '../editor/chromeSpace';
 import { coveredAreas, deviceById, useRobloxSettings } from '../editor/robloxScreens';
-import { Check, Trash2, Undo2 } from 'lucide-react';
+import { Check, Trash2, Undo2, X } from 'lucide-react';
 import { useStore } from '../editor/store';
 import type { Tree } from '../editor/tree';
 import { canvasRect, propsRect, worldRectOf, zoomToKeys } from '../editor/ops';
 import { displayName } from '../model/doc';
 import type { Guides } from '../editor/snapping';
-import { commentPos, commentsOf, deleteComment, dropIfEmpty, postMessage, setResolved, type PenComment } from '../editor/comments';
+import { askedIn, commentPos, commentsOf, deleteComment, dropIfEmpty, postMessage, sendToClaude, sentIn, setResolved, type PenComment } from '../editor/comments';
 import { acceptPending, rejectPending } from '../editor/review';
 
 type Rect = { x: number; y: number; w: number; h: number };
@@ -360,7 +362,7 @@ function CommentPins({ tree }: { tree: Tree }) {
           </div>
         );
       })}
-      {open && comments.some(c => c.id === open) && <CommentPopover c={comments.find(c => c.id === open)!} tree={tree} at={pos.get(open) ?? null} />}
+      {open && comments.some(c => c.id === open) && <CommentPopover key={open} c={comments.find(c => c.id === open)!} tree={tree} at={pos.get(open) ?? null} />}
     </>
   );
 }
@@ -369,32 +371,64 @@ function CommentPopover({ c, tree, at }: { c: PenComment; tree: Tree; at: { x: n
   const view = useStore(s => s.view);
   const [text, setText] = useState('');
   const p = at ?? commentPos(c);
+  const box = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLTextAreaElement>(null);
+  const [size, setSize] = useState({ w: 352, h: 170 });
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (el && (el.offsetWidth !== size.w || el.offsetHeight !== size.h)) setSize({ w: el.offsetWidth, h: el.offsetHeight });
+  });
+  useEffect(() => {
+    // Not autoFocus: that scrolls the canvas when the box is at its edge.
+    field.current?.focus({ preventScroll: true });
+    // Left without a word (another comment was opened, say): no empty pin stays behind.
+    const id = c.id;
+    return () => void setTimeout(() => useStore.getState().openComment !== id && dropIfEmpty(id));
+  }, []);
+  // Beside its pin, on the part of the canvas the panels leave free.
+  const free = useStore(useShallow(chromeInsets));
+  const px = view.x + p.x * view.zoom, py = view.y + p.y * view.zoom;
+  const right = innerWidth - free.right - 8;
+  const left = Math.max(free.left + 8, Math.min(px + 16 + size.w > right ? px - 16 - size.w : px + 16, right - size.w));
+  const top = Math.max(free.top + 8, Math.min(py - 12, innerHeight - free.bottom - 8 - size.h));
   const close = () => {
     useStore.setState({ openComment: null });
     dropIfEmpty(c.id);
   };
-  const send = () => {
+  const send = (note = false) => {
     const t = text.trim();
     if (!t) return;
-    postMessage(c.id, { author: 'user', text: t, t: Date.now() });
+    if (note) postMessage(c.id, { author: 'user', text: t, t: Date.now(), note: true });
+    else sendToClaude(c.id, t);
     setText('');
   };
+  const waiting = !c.resolved && askedIn(c).length > 0;
+  const delivered = waiting && sentIn(c).length > 0;
   const target = c.node ? tree.byKey.get(c.node) : undefined;
   const node = target ? displayName(target.props) : null;
   return (
-    <div className="comment-pop" style={{ left: view.x + p.x * view.zoom + 16, top: view.y + p.y * view.zoom - 12 }} onPointerDown={stop} onWheel={e => e.stopPropagation()}>
-      {c.node && <div className="hint">On {node ?? '#' + c.node}</div>}
+    <div ref={box} className="comment-pop" style={{ left, top }} onPointerDown={stop} onWheel={e => e.stopPropagation()}>
+      <div className="comment-head">
+        <span className="hint">
+          {c.node ? `On ${node ?? '#' + c.node}` : 'Comment'}
+          {!!c.also?.length && ` and ${c.also.length} more`}
+        </span>
+        <button className="icon-btn" title="Close (Esc)" onClick={close}>
+          <X />
+        </button>
+      </div>
       {c.messages.map((m, i) => (
         <div key={i} className="comment-msg">
           <span className="who">
-            {m.author === 'agent' ? m.name ?? 'Claude' : 'You'} · {new Date(m.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+            {m.author === 'agent' ? m.name ?? 'Claude' : m.note ? 'Your note' : 'You'} · {new Date(m.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
           </span>
           <span>{m.text}</span>
         </div>
       ))}
+      {waiting && <div className="comment-wait">Waiting for Claude. Say “do my comments” in the chat.{delivered && ' Claude Code also gets it with your next message.'}</div>}
       <textarea
-        autoFocus
-        placeholder={c.messages.length ? 'Reply…' : 'Leave a comment for yourself or Claude…'}
+        ref={field}
+        placeholder={c.messages.length ? 'Reply…' : 'What should change? For example: make this bigger'}
         value={text}
         onChange={e => setText(e.target.value)}
         onKeyDown={e => {
@@ -415,11 +449,11 @@ function CommentPopover({ c, tree, at }: { c: PenComment; tree: Tree; at: { x: n
             {c.resolved ? 'Reopen' : 'Resolve'}
           </button>
         )}
-        <button className="rp-btn" onClick={close}>
-          Close
+        <button className="rp-btn" title="Keep it here for yourself; Claude leaves it alone" disabled={!text.trim()} onClick={() => send(true)}>
+          Just a note
         </button>
-        <button className="rp-btn" style={{ background: 'var(--primary)', color: 'var(--primary-fg)' }} onClick={send}>
-          Send
+        <button className="rp-btn primary" disabled={!text.trim()} onClick={() => send()}>
+          Send to Claude
         </button>
       </div>
     </div>

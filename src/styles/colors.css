@@ -148,3 +148,78 @@
 .dc-box .dc-primary:hover:not(:disabled) {
   background: var(--action-hover);
 }
+
+/* 9-slice settings of a picture (ui/SliceControls.tsx). */
+.slice {
+  display: grid;
+  gap: 8px;
+}
+.slice-stage {
+  display: grid;
+  place-items: center;
+  min-height: 60px;
+}
+.slice-none {
+  color: var(--muted);
+}
+.slice-box {
+  position: relative;
+  border-radius: 2px;
+  background: repeating-conic-gradient(var(--control) 0 25%, transparent 0 50%) 0 0 / 16px 16px;
+}
+.slice-box img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  user-select: none;
+}
+/* A thin line with room around it to grab. */
+.slice-line {
+  position: absolute;
+  touch-action: none;
+}
+.slice-line::after {
+  content: '';
+  position: absolute;
+  background: var(--sel);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.55);
+}
+.slice-line.v {
+  top: -4px;
+  bottom: -4px;
+  width: 11px;
+  margin: 0 -5px;
+  cursor: ew-resize;
+}
+.slice-line.v::after {
+  left: 5px;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+}
+.slice-line.h {
+  left: -4px;
+  right: -4px;
+  height: 11px;
+  margin: -5px 0;
+  cursor: ns-resize;
+}
+.slice-line.h::after {
+  top: 5px;
+  left: 0;
+  right: 0;
+  height: 1px;
+}
+.slice-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.slice .lbl {
+  width: auto;
+  white-space: nowrap;
+}
+.slice-guess {
+  flex: none;
+  padding: 0 10px;
+}

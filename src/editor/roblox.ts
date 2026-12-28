@@ -7,6 +7,9 @@ import { nodeScreenRect } from './measure';
 import { deepResolve } from '../model/resolve';
 import { displayName } from '../model/doc';
 import { fillList, parseColor } from '../render/paint';
+import { sliceOf } from '../model/slice';
+import { getImage } from '../skia/images';
+import { makeUrlResolver } from './fileio';
 import type { RNode } from '../model/types';
 
 export type RobloxOptions = {
@@ -118,7 +121,14 @@ export async function exportRoblox(key: string, opts: RobloxOptions = {}): Promi
     } else if (cls === 'ImageLabel') {
       props.push('BackgroundTransparency = 1', 'Image = ""\u0001TODO: upload and set rbxassetid://');
       if (image) {
-        props.push('ScaleType = Enum.ScaleType.Crop');
+        const cut = sliceOf(image);
+        const size = cut && getImage(makeUrlResolver(useStore.getState().file?.path ?? null)(image.url));
+        if (cut && size?.w) {
+          // SliceCenter is the middle part, in pixels of the picture.
+          props.push('ScaleType = Enum.ScaleType.Slice', `SliceCenter = Rect.new(${r2(cut.left)}, ${r2(cut.top)}, ${r2(size.w - cut.right)}, ${r2(size.h - cut.bottom)})`);
+          if (cut.scale !== 1) props.push(`SliceScale = ${r4(cut.scale)}`);
+        } else props.push(`ScaleType = Enum.ScaleType.${image.mode === 'stretch' ? 'Stretch' : image.mode === 'contain' ? 'Fit' : 'Crop'}`);
+        if (cut && !size?.w) warnings.add(`the picture in "${displayName(p)}" has not loaded, so its 9-slice settings are left out`);
         warnings.add(`image in "${displayName(p)}" (${String(image.url).slice(0, 80)}) must be uploaded to Roblox; its Image is left empty`);
       } else warnings.add(`${n.type} "${displayName(p)}" is vector art: export it as PNG (Export → PNG) and upload it; its Image is left empty`);
       const c = parseColor(typeof solid === 'string' ? solid : (solid as any)?.color);

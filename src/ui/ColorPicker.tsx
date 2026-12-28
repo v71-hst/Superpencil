@@ -8,6 +8,8 @@ import { resolveVariable, isVarRef } from '../model/resolve';
 import { NumberField, Select, fmt } from './common';
 import { currentTree } from '../editor/tree';
 import { ShaderControls } from './AssetControls';
+import { SliceControls } from './SliceControls';
+import { suggestSlice } from '../editor/slicePicture';
 import { DocColors, NameBox, ReplaceBox, TaskHead, noteRecent, type ColorTask } from './DocColors';
 import { startPicking, stopPicking, pickFromScreen, screenPickerSupported } from '../editor/eyedropper';
 
@@ -245,6 +247,23 @@ export function PaintPopover({
     onChange({ type: 'gradient', ...base, gradientType: k, rotation: paint?.rotation ?? 180, size: k === 'linear' ? { height: 1 } : { width: 1, height: 1 }, colors });
   };
 
+  const latest = useRef({ paint, onChange, open: true });
+  latest.current = { paint, onChange, open: true };
+  useEffect(() => () => void (latest.current = { ...latest.current, open: false }), []);
+  const setImageMode = (mode: string) => {
+    const { slice, sliceScale, ...rest } = paint;
+    if (mode !== 'slice') return onChange({ ...rest, mode });
+    // The lines are found first, so choosing 9-slice is one change with something sensible in it.
+    suggestSlice(String(paint.url ?? ''))
+      .then(cut => {
+        const now = latest.current;
+        if (!now.open || now.paint?.type !== 'image' || now.paint.url !== paint.url) return;
+        const { transform, ...keep } = now.paint; // a crop and 9-slice do not go together
+        now.onChange({ ...keep, mode: 'stretch', slice: cut });
+      })
+      .catch(e => useStore.getState().notify(`9-slice: ${e instanceof Error ? e.message : e}`));
+  };
+
   const colors: any[] = paint?.colors ?? [];
   const cur = colors[Math.min(stop, colors.length - 1)];
   const setStopColor = (c: string) => onChange({ ...paint, colors: colors.map((s, i) => (i === stop ? { ...s, color: c } : s)) });
@@ -362,7 +381,17 @@ export function PaintPopover({
           <div className="field">
             <input defaultValue={paint.url ?? ''} onKeyDown={e => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} onBlur={e => onChange({ ...paint, url: e.target.value })} />
           </div>
-          <Select value={paint.mode ?? 'cover'} options={[{ value: 'cover', label: 'Fill (cover)' }, { value: 'contain', label: 'Fit (contain)' }, { value: 'stretch', label: 'Stretch' }]} onChange={v => onChange({ ...paint, mode: v })} />
+          <Select
+            value={Array.isArray(paint.slice) ? 'slice' : (paint.mode ?? 'cover')}
+            options={[
+              { value: 'cover', label: 'Fill (cover)' },
+              { value: 'contain', label: 'Fit (contain)' },
+              { value: 'stretch', label: 'Stretch' },
+              { value: 'slice', label: '9-slice (corners keep their size)' },
+            ]}
+            onChange={setImageMode}
+          />
+          {Array.isArray(paint.slice) && paint.url && <SliceControls paint={paint} onChange={onChange} />}
           <NumberField label="%" value={Math.round((paint.opacity ?? 1) * 100)} min={0} max={100} onChange={v => onChange({ ...paint, opacity: v / 100 })} title="Opacity" />
         </>
       )}

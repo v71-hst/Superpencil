@@ -1,0 +1,121 @@
+/* Rename many (ui/RenameMany.tsx) and Swap component (ui/SwapComponent.tsx). */
+.dlg-hint {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.dlg-hint b {
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+.dlg-go {
+  justify-self: end;
+  height: 36px;
+  padding: 0 18px;
+  border-radius: 12px;
+  background: var(--action);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+}
+.dlg-go:hover:not(:disabled) {
+  background: var(--action-hover);
+}
+.dlg-go:disabled {
+  opacity: 0.45;
+}
+.rename-many {
+  display: grid;
+  gap: 12px;
+}
+.rename-many .text-input {
+  height: 38px;
+  font-size: 15px;
+}
+.rename-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  gap: 8px;
+}
+.rename-row .lbl {
+  width: auto;
+  white-space: nowrap;
+}
+.rename-list {
+  max-height: min(300px, 40vh);
+  overflow: auto;
+  padding: 6px 12px;
+  border-radius: var(--r-group);
+  background: var(--group);
+}
+.rename-list > div[role='listitem'] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  padding: 5px 0;
+  font-size: 13px;
+}
+.rename-list span,
+.rename-list b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rename-list span {
+  color: var(--muted);
+}
+.rename-list b {
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+
+.swap {
+  display: grid;
+  gap: 12px;
+}
+.swap .search-box {
+  margin: 0;
+  height: 38px;
+  border-radius: 12px;
+}
+.swap-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 8px;
+  max-height: min(440px, 55vh);
+  overflow: auto;
+  padding: 2px;
+}
+.swap-item {
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  align-content: start;
+  padding: 8px;
+  border-radius: 14px;
+  background: var(--group);
+  color: var(--fg);
+}
+.swap-item:hover {
+  background: var(--row-hover);
+}
+.swap-pic {
+  width: 100%;
+  height: 74px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  color: var(--component-text);
+}
+.swap-name,
+.swap-from {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.swap-from {
+  font-size: 12px;
+  color: var(--muted);
+}

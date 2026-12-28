@@ -1,13 +1,14 @@
 // The design panel when nothing is selected: instead of an empty space it says where you are and lists what you can
 // do next, each with its shortcut, so a new user never has to guess where to start.
 import React from 'react';
-import { ChevronRight, Component, FileDown, Frame, Keyboard, Palette, PanelRight, PenLine, Search, SlidersHorizontal, Smartphone, Type } from 'lucide-react';
+import { ChevronRight, Compass, Component, FileDown, Frame, Keyboard, Palette, PanelRight, PenLine, Search, SlidersHorizontal, Smartphone, Type } from 'lucide-react';
 import { useStore } from '../editor/store';
 import { showPanel } from '../editor/chromeSpace';
 import { docIndex } from '../model/doc';
 import { ROBLOX_DEVICES, createRobloxScreen } from '../editor/robloxScreens';
 import { openQuickSwitcher } from './QuickSwitcher';
 import { importImage } from './Chrome';
+import { startTour } from './Tour';
 import { useMenu, type MenuItem } from './common';
 
 function Row({ icon, label, meta, more, onClick }: { icon: React.ReactNode; label: string; meta?: string; more?: boolean; onClick: (e: React.MouseEvent) => void }) {
@@ -84,6 +85,7 @@ export function StartPanel() {
 
         <div className="rp-list">
           <Row icon={<Search />} label="Go to anything" meta="Ctrl+P" onClick={openQuickSwitcher} />
+          <Row icon={<Compass />} label="Show me around" meta="1 minute" onClick={startTour} />
           <Row icon={<Keyboard />} label="Every shortcut" meta="Ctrl+/" onClick={() => useStore.setState({ modal: 'shortcuts' })} />
           <Row icon={<SlidersHorizontal />} label="Settings" onClick={() => useStore.setState({ modal: 'settings' })} />
         </div>

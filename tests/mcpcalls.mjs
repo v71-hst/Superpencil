@@ -38,13 +38,14 @@ const bridge = http.createServer((req, res) => {
     if (method === 'listFiles') result = [{ path: DESIGN, name: 'app.spen', open: true, dirty: false, window: 'Test', lock: null }];
     else if (method === 'claim') result = { path: DESIGN, name: 'app.spen' };
     else if (method === 'aiPenPending') result = [];
+    else if (method === 'commentsPending') result = [{ path: DESIGN, name: 'app.spen', comments: [{ id: 'cX', node_ids: ['b1', 'b2'], text: 'make it bigger' }] }];
     else if (method === 'save') result = { saved: true };
     else if (method === 'versions') result = [{ id: 'aa-1', t: 1e12, reason: 'saved', name: 'First' }, { id: 'bb-2', t: 1.1e12, reason: 'ai' }];
     else if (method === 'readAsset') result = { path: params.rel, content: 'asset text' };
     else if (method === 'writeAsset') result = { path: params.rel, url: './' + params.rel };
     else if (method === 'export') result = params.params.ids ? { folder: params.target ?? 'exports', written: ['Coin@2x.png'], failed: ['Gem@2x.png: It is hidden.'] } : { path: 'exports/Coin.png' };
     else if (method === 'call') result = editorReply[params.method] ?? { ok: true };
-    if (!['ping', 'heartbeat', 'listFiles', 'claim', 'aiPenPending'].includes(method)) seen.push({ method, params });
+    if (!['ping', 'heartbeat', 'listFiles', 'claim', 'aiPenPending', 'commentsPending'].includes(method)) seen.push({ method, params });
     res.setHeader('content-type', 'application/json');
     res.end(JSON.stringify({ result }));
   });
@@ -163,6 +164,19 @@ const noId = await tool('export_node', { format: 'png' });
 ok('export_node without an id says so', noId.isError && /id/.test(noId.content[0].text), noId.content[0].text);
 const waited = await tool('ai_pen_requests', { wait_seconds: 1 });
 ok('ai_pen_requests with wait_seconds waits and says none arrived', /No AI Pen requests arrived/.test(waited.content[0].text), waited.content[0].text);
+const sent = await tool('comments', { wait_seconds: 5 });
+ok('comments with wait_seconds hands over what was sent from the canvas', /make it bigger/.test(sent.content[0].text) && /cX/.test(sent.content[0].text), sent.content[0].text.slice(0, 80));
+await tool('select_file', { file: 'app.spen' }); // released above
+seen.length = 0;
+await tool('comments', { id: 'c1', text: 'Done', wait_seconds: 5 });
+ok('a reply is never held up by wait_seconds', seen.find(s => s.method === 'call')?.params.method === 'replyComment');
+const hook = await new Promise(res => {
+  const h = spawn(process.execPath, [server, '--ai-pen-hook'], { stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, HOME: home, USERPROFILE: home } });
+  let out = '';
+  h.stdout.on('data', d => (out += d));
+  h.on('close', () => res(out));
+});
+ok('the message hook passes on comments, with their layers', /1 comment from the canvas/.test(hook) && /"app\.spen", comment cX on layer b1, b2: "make it bigger"/.test(hook), hook.slice(0, 160).replace(/\n/g, ' / '));
 
 // Guide topics and skills need no file.
 const topics = ['drawing', 'reference', 'video', 'import', 'sections'];

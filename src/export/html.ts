@@ -12,6 +12,7 @@ import { makeUrlResolver } from '../editor/fileio';
 import { rootLayout, rootOf } from '../skia/layoutIndex';
 import { resolvedProps, type LayoutNode, type Mat } from '../layout/layout';
 import { iconPaths } from '../skia/icons';
+import { sliceOf } from '../model/slice';
 import { colorCss, effectList, fillList, fillsToBackground, imageTransform, isEnabled, linearEndpoints, normalizeStroke, primaryColor, type StrokeInfo, type UrlResolver } from '../render/paint';
 import { ellipseGeometry, pathGeometry, polygonGeometry } from '../render/geometry';
 import { weightNum } from '../render/fonts';
@@ -112,7 +113,7 @@ function shadowCss(effects: any[], kind: 'box' | 'text' | 'filter'): Style {
 }
 
 const isShaderFill = (f: any) => f && typeof f === 'object' && f.type === 'shader';
-const isCroppedImage = (f: any) => f && typeof f === 'object' && f.type === 'image' && f.enabled !== false && f.url && !!imageTransform(f);
+const isCroppedImage = (f: any) => f && typeof f === 'object' && f.type === 'image' && f.enabled !== false && f.url && (!!imageTransform(f) || !!sliceOf(f));
 
 /** Strokes for box-like nodes: CSS outline when possible, else a masked overlay element. */
 function boxStroke(stroke: StrokeInfo | null, resolveUrl: UrlResolver, radius: string | undefined, w: number, h: number): { style: Style; overlay: string } {
@@ -162,8 +163,22 @@ function boxFills(fills: any[], w: number, h: number, radius: string | undefined
   let layers = '';
   while (i >= 0 && i < fills.length) {
     const f = fills[i];
+    const s = sliceOf(f);
     const t = imageTransform(f)!;
-    const inner = div({ position: 'absolute', inset: 0, transformOrigin: '0 0', transform: cropCss(t, w, h), ...(fillsToBackground([{ ...f, transform: undefined, blendMode: undefined }], w * Math.max(1, Math.abs(t[0])), h * Math.max(1, Math.abs(t[3])), resolveUrl) as Style) });
+    // A 9-slice picture is what CSS calls a border image; its corners shrink by themselves in a box too small for them.
+    const inner = s
+      ? div({
+          position: 'absolute',
+          inset: 0,
+          boxSizing: 'border-box',
+          border: '1px solid transparent',
+          borderImageSource: `url("${resolveUrl(f.url)}")`,
+          borderImageSlice: `${s.top} ${s.right} ${s.bottom} ${s.left} fill`,
+          borderImageWidth: [s.top, s.right, s.bottom, s.left].map(v => `${v * s.scale}px`).join(' '),
+          borderImageRepeat: 'stretch',
+          opacity: typeof f.opacity === 'number' ? f.opacity : undefined,
+        })
+      : div({ position: 'absolute', inset: 0, transformOrigin: '0 0', transform: cropCss(t, w, h), ...(fillsToBackground([{ ...f, transform: undefined, blendMode: undefined }], w * Math.max(1, Math.abs(t[0])), h * Math.max(1, Math.abs(t[3])), resolveUrl) as Style) });
     layers += div({ position: 'absolute', inset: 0, overflow: 'hidden', borderRadius: radius, pointerEvents: 'none', mixBlendMode: f.blendMode && f.blendMode !== 'normal' ? f.blendMode : undefined }, inner);
     let j = i + 1;
     while (j < fills.length && !isCroppedImage(fills[j])) j++;

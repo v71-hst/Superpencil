@@ -2,6 +2,8 @@
 import type { PenDoc, PenNode, RNode } from './types';
 import { libraryNode } from './libraries';
 import { scaleSubtree } from './scale';
+import { applySwap, swappable } from './swap';
+import { current, isDraft } from 'immer';
 import { allIds, cloneWithNewIds, displayName, indexDoc, locate, newId, idsAtStart } from './doc';
 import { applyProps, keySource } from '../editor/store';
 import { isGeneratedKey } from './resolve';
@@ -19,6 +21,7 @@ export type Operation =
   | { op: 'duplicate'; id: string; parent?: string | null; index?: number; props?: Record<string, any> }
   | { op: 'replace'; id: string; node: PenNode }
   | { op: 'scale'; id: string; factor: number }
+  | { op: 'swap'; id: string; component: string }
   | { op: 'instantiate'; component: string; parent?: string | null; index?: number; props?: Record<string, any>; overrides?: Record<string, any> };
 
 export type OpResult = { op: string; id?: string; ids?: string[]; note?: string };
@@ -160,6 +163,23 @@ export function applyOperations(d: PenDoc, ops: Operation[]): { results: OpResul
         touched.push(o.id);
         break;
       }
+      case 'swap': {
+        if (typeof o.id !== 'string' || o.id.includes('/')) fail(i, 'swap needs the "id" of an instance (not one inside another instance)');
+        if (typeof o.component !== 'string') fail(i, 'swap needs "component" (id of the component to change to)');
+        const loc = locate(d, o.id);
+        if (!loc) fail(i, `node "${o.id}" not found`);
+        if (loc.node.type !== 'ref') fail(i, `"${o.id}" is not a component instance`);
+        const idx = indexDoc(isDraft(d) ? current(d) : d);
+        const comp = idx.byId.get(o.component) ?? libraryNode(o.component);
+        if (!comp?.reusable) fail(i, `component "${o.component}" not found (see list_components)`);
+        if (loc.node.ref !== o.component) {
+          if (!swappable(o.id, idx, [o.component]).length) fail(i, `"${o.component}" cannot go there: it would contain itself`);
+          const r = applySwap(d, o.id, o.component, idx);
+          results.push({ op: 'swap', id: o.id, ...(r.lost ? { note: `${r.lost} change(s) made inside it (here or in instances of the component it is part of) had no matching layer in the new component and were dropped` } : {}) });
+        } else results.push({ op: 'swap', id: o.id });
+        touched.push(o.id);
+        break;
+      }
       case 'replace': {
         if (typeof o.id !== 'string' || o.id.includes('/')) fail(i, 'replace needs the "id" of a document node');
         const loc = locate(d, o.id);
@@ -193,7 +213,7 @@ export function applyOperations(d: PenDoc, ops: Operation[]): { results: OpResul
         break;
       }
       default:
-        fail(i, `unknown op "${o?.op}". Valid: insert, update, delete, move, duplicate, replace, scale, instantiate`);
+        fail(i, `unknown op "${o?.op}". Valid: insert, update, delete, move, duplicate, replace, scale, swap, instantiate`);
     }
   });
   return { results, touched };

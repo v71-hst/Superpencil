@@ -4,6 +4,7 @@
 // geometry (fractions of the box), path data (mapped onto the box by its viewBox), opacity, rotation.
 // Values bound to a variable ("$name") are left alone: the variable belongs to the design system, not to this layer.
 import type { PenNode } from './types';
+import { sliceOf } from './slice';
 
 const num = (v: unknown): v is number => typeof v === 'number' && isFinite(v);
 const round = (v: number) => Math.round(v * 100) / 100;
@@ -38,6 +39,13 @@ function scaleOwn(n: PenNode, k: number) {
   if ('height' in n) n.height = scaledSize(n.height, k);
   for (const key of ['gap', 'padding', 'cornerRadius', 'strokeWidth', 'strokeDash', 'fontSize', 'letterSpacing']) if (key in n) n[key] = scaled(n[key], k);
   if ('effect' in n) n.effect = scaleEffect(n.effect, k);
+  // The corners of a 9-slice picture are drawn at a size of their own.
+  if ('fill' in n) n.fill = Array.isArray(n.fill) ? n.fill.map(f => scaleSlices(f, k)) : scaleSlices(n.fill, k);
+}
+
+function scaleSlices(f: any, k: number): any {
+  const s = sliceOf(f);
+  return s ? { ...f, sliceScale: Math.round(s.scale * k * 10000) / 10000 } : f;
 }
 
 /**

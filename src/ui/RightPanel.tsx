@@ -7,6 +7,7 @@ import { renderNodeImage } from '../skia/offscreen';
 import React, { useEffect, useState } from 'react';
 import {
   AlignCenterHorizontal,
+  ArrowRightLeft,
   AlignCenterVertical,
   AlignHorizontalDistributeCenter,
   AlignVerticalDistributeCenter,
@@ -308,6 +309,9 @@ function ComponentButtons({ n }: { n: RNode }) {
   if (n.instanceOf && real)
     return (
       <div className="row2 rp-top-btn">
+        <button className="rp-btn" style={{ gridColumn: '1 / -1' }} title="Change it into another component, in the same place" onClick={() => useStore.setState({ modal: 'swap' })}>
+          <ArrowRightLeft /> Swap component
+        </button>
         <button className="rp-btn" onClick={() => goToComponent(n.key)}>
           <Diamond /> Go to component
         </button>
@@ -811,7 +815,7 @@ function PaintSection({ n, p, set, theme, prop, title }: Ctx & { prop: 'fill' | 
     const v = typeof f === 'string' ? f : f.type === 'color' ? f.color : null;
     if (v !== null) return isVarRef(v) ? v.slice(1) : null;
     if (f.type === 'gradient') return (f.gradientType ?? 'linear').replace(/^./, (c: string) => c.toUpperCase());
-    if (f.type === 'image') return 'Image';
+    if (f.type === 'image') return Array.isArray(f.slice) ? '9-slice picture' : 'Image';
     if (f.type === 'mesh_gradient') return 'Mesh gradient';
     if (f.type === 'shader') return 'Shader';
     return f.type;
@@ -882,7 +886,7 @@ function PaintSection({ n, p, set, theme, prop, title }: Ctx & { prop: 'fill' | 
                   </span>
                 )}
               </div>
-              {prop === 'fill' && typeof f === 'object' && f.type === 'image' && f.url && (
+              {prop === 'fill' && typeof f === 'object' && f.type === 'image' && f.url && !Array.isArray(f.slice) && (
                 <button className={'icon-btn' + (f.transform ? ' on' : '')} title={f.transform ? 'Edit crop' : 'Crop'} onClick={() => useStore.setState({ crop: { key: n.key, index: i } })}>
                   <Crop />
                 </button>
