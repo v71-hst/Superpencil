@@ -950,6 +950,12 @@ button.tb-file:hover,
 /* A narrow editor pane, down to 420 px. Names go first, then the tools used least: the "…" menu lists every tool that
    is not on the bar (Tools in Chrome.tsx), and the tool in use always stays on it. Each step fits its whole width range
    with the AI lock showing and a zoom of 25600%; adding a button here means doing the sums again. */
+/* The Playground's button is the first to go: the shapes menu and the "…" menu have it too. */
+@media (max-width: 1180px) {
+  .tb-playground {
+    display: none;
+  }
+}
 @media (max-width: 1100px) {
   .tool .tool-name {
     display: none;

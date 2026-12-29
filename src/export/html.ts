@@ -15,6 +15,7 @@ import { iconPaths } from '../skia/icons';
 import { sliceOf } from '../model/slice';
 import { colorCss, effectList, fillList, fillsToBackground, imageTransform, isEnabled, linearEndpoints, normalizeStroke, primaryColor, type StrokeInfo, type UrlResolver } from '../render/paint';
 import { ellipseGeometry, pathGeometry, polygonGeometry } from '../render/geometry';
+import { layerOutline, type Outline } from '../model/shape';
 import { weightNum } from '../render/fonts';
 import { meshDataUrl } from '../render/mesh';
 
@@ -204,7 +205,8 @@ function maskClip(ctx: Ctx, m: LayoutNode): string | null {
   else if (m.node.type === 'path') {
     d = pathGeometry(typeof p.geometry === 'string' ? p.geometry : '', w, h, p.viewBox);
     evenodd = p.fillRule === 'evenodd';
-  } else {
+  } else if (layerOutline(m.node.type, p, w, h)) d = layerOutline(m.node.type, p, w, h)!.d;
+  else {
     const r = radiusArray(p.cornerRadius).map(v => Math.min(v, w / 2, h / 2));
     d = `M${r[0]} 0H${w - r[1]}A${r[1]} ${r[1]} 0 0 1 ${w} ${r[1]}V${h - r[2]}A${r[2]} ${r[2]} 0 0 1 ${w - r[2]} ${h}H${r[3]}A${r[3]} ${r[3]} 0 0 1 0 ${h - r[3]}V${r[0]}A${r[0]} ${r[0]} 0 0 1 ${r[0]} 0Z`;
   }
@@ -269,6 +271,8 @@ function nodeHtml(ctx: Ctx, ln: LayoutNode, root: boolean): string {
 function boxHtml(ctx: Ctx, ln: LayoutNode, p: any, root: boolean): string {
   const isFrame = ln.node.type === 'frame';
   const { w, h } = ln;
+  const outline = layerOutline(ln.node.type, p, w, h);
+  if (outline?.d) return shapedBoxHtml(ctx, ln, p, root, outline);
   const radius = cornerRadius(p.cornerRadius);
   const stroke = boxStroke(normalizeStroke(p, 'inner'), ctx.resolveUrl, radius, w, h);
   const fills = boxFills(fillList(p.fill), w, h, radius, ctx.resolveUrl);
@@ -276,6 +280,50 @@ function boxHtml(ctx: Ctx, ln: LayoutNode, p: any, root: boolean): string {
   if (p.clip === true) style.overflow = 'hidden';
   // Masks clip their later siblings only where children are placed freely (no auto layout), as on the canvas.
   return div(style, fills.layers + (isFrame ? children(ctx, ln, p.layout === 'none') : '') + stroke.overlay);
+}
+
+/**
+ * A box with a shape recipe: its shadows and fills as SVG behind what is in it, its outline as SVG in front. Both cover
+ * what sticks out of the box too (a tail, a tab), as on the canvas.
+ */
+function shapedBoxHtml(ctx: Ctx, ln: LayoutNode, p: any, root: boolean, o: Outline): string {
+  const { w, h } = ln;
+  const { top, right, bottom, left } = o.over;
+  const W = w + left + right, H = h + top + bottom;
+  const d = left || top ? svgpath(o.d).translate(left, top).round(3).toString() : o.d;
+  const uid = `${ctx.uid}-${ctx.next++}`;
+  const fx = effectList(p.effect);
+  const at: Style = { position: 'absolute', left: -left, top: -top, width: W, height: H, pointerEvents: 'none' };
+  const svgStyle = css({ position: 'absolute', left: 0, top: 0, overflow: 'visible', display: 'block' });
+  const svg = (inner: string) => `<svg xmlns="http://www.w3.org/2000/svg"${attr('width', W)}${attr('height', H)} style="${svgStyle}">${inner}</svg>`;
+  const far = `x="-1000" y="-1000"${attr('width', W + 2000)}${attr('height', H + 2000)}`;
+  /** One shadow: the shape (or, inside it, everything around the shape) blurred, and cut off at the outline. */
+  const shadow = (e: any, i: number): string => {
+    const inner = e.shadowType === 'inner', spread = Math.max(0, num(e.spread)), blur = num(e.blur) / 2;
+    const paint = `${attr('fill', colorCss(e.color ?? '#00000040'))}${spread ? `${attr('stroke', colorCss(e.color ?? '#00000040'))}${attr('stroke-width', spread * 2)} stroke-linejoin="round"` : ''}`;
+    const id = `${uid}h${i}`;
+    const filter = blur > 0 ? `<filter id="${id}b" filterUnits="userSpaceOnUse" ${far}><feGaussianBlur${attr('stdDeviation', blur)}/></filter>` : '';
+    const cut = inner
+      ? `<clipPath id="${id}c"><path${attr('d', d)}/></clipPath>`
+      : `<mask id="${id}c" maskUnits="userSpaceOnUse" ${far}><rect ${far} fill="white"/><path${attr('d', d)} fill="black"/></mask>`;
+    const shape = `<path${attr('d', inner ? `M-1000 -1000H${r3(W + 1000)}V${r3(H + 1000)}H-1000Z${d}` : d)}${paint}${inner ? ' fill-rule="evenodd"' : ''} transform="translate(${r3(num(e.offset?.x))} ${r3(num(e.offset?.y))})"${blur > 0 ? ` filter="url(#${id}b)"` : ''}/>`;
+    return `<defs>${filter}${cut}</defs><g ${inner ? 'clip-path' : 'mask'}="url(#${id}c)">${shape}</g>`;
+  };
+  const shadows = fx.filter(e => e.type === 'shadow').map((e, i) => ({ e, i })).reverse();
+  const part = (inner: boolean) => shadows.filter(x => (x.e.shadowType === 'inner') === inner).map(x => shadow(x.e, x.i)).join('');
+  const behind = part(false), within = part(true);
+  const frost = fx.find(e => e.type === 'background_blur' && num(e.radius) > 0);
+  const back =
+    (frost ? div({ ...at, ...shadowCss([frost], 'filter'), clipPath: `path('${d}')` }) : '') +
+    (behind ? div(at, svg(behind)) : '') +
+    div(at, svgLayers(ctx, d, 'nonzero', fillList(p.fill).filter(isEnabled), null, 'inner', W, H)) +
+    (within ? div(at, svg(within)) : '');
+  const stroke = normalizeStroke(p, 'inner');
+  const front = stroke ? div(at, svgLayers(ctx, d, 'nonzero', [], stroke, stroke.align, W, H)) : '';
+  const kids = ln.node.type === 'frame' ? children(ctx, ln, p.layout === 'none') : '';
+  const content = kids && p.clip === true ? div({ position: 'absolute', left: 0, top: 0, width: w, height: h, clipPath: `path('${o.d}')` }, kids) : kids;
+  // Blur softens the layer as a whole; its shadows are drawn above.
+  return div({ ...boxStyle(ln, p, root), ...shadowCss(fx.filter(e => e.type === 'blur'), 'filter') }, back + content + front);
 }
 
 function fontStack(ff: any) {
@@ -388,21 +436,27 @@ function paintRef(fill: any, id: string): string {
 function shapeHtml(ctx: Ctx, ln: LayoutNode, p: any, root: boolean): string {
   const type = ln.node.type;
   const { w, h } = ln;
-  const uid = `${ctx.uid}-${ctx.next++}`;
   const open = type === 'line' || type === 'path';
   let d = '';
   if (type === 'ellipse') d = ellipseGeometry(w, h, num(p.innerRadius), num(p.startAngle), p.sweepAngle === undefined ? 360 : num(p.sweepAngle, 360));
   else if (type === 'polygon') d = polygonGeometry(w, h, num(p.polygonCount, 3), num(p.cornerRadius));
   else if (type === 'path') d = pathGeometry(typeof p.geometry === 'string' ? p.geometry : '', w, h, p.viewBox);
   else if (type === 'line') d = `M0 0L${r3(w)} ${r3(h)}`;
-  const allFills = type === 'line' ? [] : fillList(p.fill).filter(isEnabled).filter(f => !isShaderFill(f));
+  const stroke = normalizeStroke(p, open ? 'center' : type === 'ellipse' ? 'center' : 'inner');
+  const fillRule = p.fillRule === 'evenodd' || (type === 'ellipse' && num(p.innerRadius) > 0) ? 'evenodd' : 'nonzero';
+  const out = svgLayers(ctx, d, fillRule, type === 'line' ? [] : fillList(p.fill).filter(isEnabled), stroke, open ? 'center' : (stroke?.align ?? 'center'), w, h);
+  return div({ ...boxStyle(ln, p, root), ...shadowCss(effectList(p.effect), 'filter') }, out);
+}
+
+/** A path with its fills and outline as an <svg> as large as the element it is put in (and what SVG cannot draw on top). */
+function svgLayers(ctx: Ctx, d: string, fillRule: 'evenodd' | 'nonzero', paints: any[], stroke: StrokeInfo | null, align: string, w: number, h: number): string {
+  const uid = `${ctx.uid}-${ctx.next++}`;
+  const allFills = paints.filter(f => !isShaderFill(f));
   const isAngular = (f: any) => f && typeof f === 'object' && f.type === 'gradient' && f.gradientType === 'angular';
   const fills = allFills.filter(f => !isAngular(f));
-  const stroke = normalizeStroke(p, open ? 'center' : type === 'ellipse' ? 'center' : 'inner');
   const strokeFills = (stroke?.fills ?? []).filter(f => !isShaderFill(f));
-  const fillRule = p.fillRule === 'evenodd' || (type === 'ellipse' && num(p.innerRadius) > 0) ? 'evenodd' : 'nonzero';
   const sw = stroke ? (typeof stroke.width === 'number' ? stroke.width : Math.max(stroke.width.top, stroke.width.left)) : 0;
-  const align = open ? 'center' : stroke?.align;
+  if (!stroke) align = 'center';
   let defs = '';
   fills.forEach((f, i) => (defs += svgPaint(ctx, `${uid}f${i}`, f, w, h)));
   strokeFills.forEach((f, i) => (defs += svgPaint(ctx, `${uid}s${i}`, f, w, h)));
@@ -426,7 +480,7 @@ function shapeHtml(ctx: Ctx, ln: LayoutNode, p: any, root: boolean): string {
   for (const f of allFills) {
     if (isAngular(f) && d) out += div({ position: 'absolute', inset: 0, pointerEvents: 'none', clipPath: `path(${fillRule === 'evenodd' ? 'evenodd, ' : ''}'${d}')`, ...(fillsToBackground([f], w, h, ctx.resolveUrl) as Style) });
   }
-  return div({ ...boxStyle(ln, p, root), ...shadowCss(effectList(p.effect), 'filter') }, out);
+  return out;
 }
 
 const missingGlyph = (size: number) => div({ width: size, height: size, border: '1px dashed #f43f5e', boxSizing: 'border-box' });
@@ -518,4 +572,12 @@ export function nodeToHtmlDocument(key: string): string {
   const { html, ctx, name } = exportNode(key);
   const links = [...ctx.fonts, ...ctx.iconFonts].map(href => `<link rel="stylesheet" href="${escAttr(href)}">`).join('\n');
   return `<!doctype html>\n<html>\n<head>\n<meta charset="utf-8">\n<title>${escText(name)}</title>\n${links}\n</head>\n<body style="margin:0">\n${html}\n</body>\n</html>\n`;
+}
+
+/** How far layer `key` reaches past its box on each side because of its shape recipe. */
+export function nodeOverhang(key: string): Outline['over'] {
+  const doc = useStore.getState().doc;
+  const r = rootOf(key);
+  const ln = r ? rootLayout(r)?.get(key) : null;
+  return (doc && ln && layerOutline(ln.node.type, resolvedProps(ln.node, doc), ln.w, ln.h)?.over) || { top: 0, right: 0, bottom: 0, left: 0 };
 }

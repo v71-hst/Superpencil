@@ -1,9 +1,10 @@
 // The Scale tool (K): resizing with it scales a layer and everything inside it together, the way an image scales:
-// sizes, positions, gaps, padding, corner radii, stroke widths and dashes, font sizes and letter spacing, shadow
+// sizes, positions, gaps, padding, corner radii, shape recipes, stroke widths and dashes, font sizes and letter spacing, shadow
 // offsets and blurs. What is relative already stays as it is: line height (a multiple of the font size), gradient
 // geometry (fractions of the box), path data (mapped onto the box by its viewBox), opacity, rotation.
 // Values bound to a variable ("$name") are left alone: the variable belongs to the design system, not to this layer.
 import type { PenNode } from './types';
+import { scaleShape } from './shape';
 import { sliceOf } from './slice';
 
 const num = (v: unknown): v is number => typeof v === 'number' && isFinite(v);
@@ -38,6 +39,7 @@ function scaleOwn(n: PenNode, k: number) {
   if ('width' in n) n.width = scaledSize(n.width, k);
   if ('height' in n) n.height = scaledSize(n.height, k);
   for (const key of ['gap', 'padding', 'cornerRadius', 'strokeWidth', 'strokeDash', 'fontSize', 'letterSpacing']) if (key in n) n[key] = scaled(n[key], k);
+  if (typeof n.shape === 'string' && !n.shape.startsWith('$')) n.shape = scaleShape(n.shape, k);
   if ('effect' in n) n.effect = scaleEffect(n.effect, k);
   // The corners of a 9-slice picture are drawn at a size of their own.
   if ('fill' in n) n.fill = Array.isArray(n.fill) ? n.fill.map(f => scaleSlices(f, k)) : scaleSlices(n.fill, k);

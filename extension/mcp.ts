@@ -706,7 +706,7 @@ tool(
 
 tool(
   'insert_svg',
-  'Insert SVG markup as editable vector layers (paths, groups) in a new frame scaled to width×height: shapes, transforms, <use>, fills, strokes, gradients and <style> classes (no text, images or filters). For logos, icons, illustrations. Needs the edit lock.',
+  'Insert SVG markup as editable vector layers (paths, groups) in a new frame scaled to width×height: shapes, transforms, <use>, fills, strokes, gradients and <style> classes (no text, images or filters). For logos, icons, illustrations; for panels, bars and bubbles use a frame with shape (get_guide topic "shapes"). Needs the edit lock.',
   {
     svg: z.string().describe('<svg> markup with a viewBox'),
     parent: z.string().optional(),

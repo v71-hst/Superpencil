@@ -12,6 +12,7 @@ import { paintFills } from '../render/paintFills';
 import { onAssetsChanged } from '../render/scripts';
 import { fillList } from '../render/paint';
 import { ellipseGeometry, pathGeometry, polygonGeometry } from '../render/geometry';
+import { layerOutline, recipeOf } from '../model/shape';
 import { perfLimits } from '../editor/perfLimits';
 import { kitIfLoaded } from './kit';
 import { bumpImageStamp, forgetImages, getImage, registerImageSource } from './images';
@@ -99,6 +100,10 @@ function radii(v: any): number[] {
  * the node's size (w, h) it only answers whether it can.
  */
 function shapeFor(n: RNode, p: any, needsOutline: boolean, w?: number, h?: number): ShapeSpec | null | undefined {
+  if (recipeOf(n.type, p)) {
+    if (!needsOutline) return null;
+    return { kind: 'path', d: w === undefined || h === undefined ? '' : (layerOutline(n.type, p, w, h)?.d ?? '') };
+  }
   if (n.type === 'frame' || n.type === 'rectangle') return { kind: 'rect', radius: radii(p.cornerRadius) };
   if (n.type === 'ellipse' && !num(p.innerRadius) && (p.sweepAngle === undefined || Math.abs(num(p.sweepAngle)) >= 360)) return { kind: 'ellipse' };
   // Paths, polygons, partial ellipses, lines: Skia clips the result to the outline itself, so only a shader that READS

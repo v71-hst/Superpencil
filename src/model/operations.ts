@@ -4,7 +4,8 @@ import { libraryNode } from './libraries';
 import { scaleSubtree } from './scale';
 import { applySwap, swappable } from './swap';
 import { current, isDraft } from 'immer';
-import { allIds, cloneWithNewIds, displayName, indexDoc, locate, newId, idsAtStart } from './doc';
+import { recipeOf, shapeOf } from './shape';
+import { allIds, cloneWithNewIds, displayName, followNewIds, indexDoc, locate, newId, idsAtStart } from './doc';
 import { applyProps, keySource } from '../editor/store';
 import { isGeneratedKey } from './resolve';
 
@@ -24,7 +25,7 @@ export type Operation =
   | { op: 'swap'; id: string; component: string }
   | { op: 'instantiate'; component: string; parent?: string | null; index?: number; props?: Record<string, any>; overrides?: Record<string, any> };
 
-export type OpResult = { op: string; id?: string; ids?: string[]; note?: string };
+export type OpResult = { op: string; id?: string; ids?: string[]; note?: string; /** Ids that were taken: what each of those layers is called instead. */ renamed?: Record<string, string> };
 
 class OpError extends Error {}
 
@@ -32,20 +33,27 @@ function fail(i: number, msg: string): never {
   throw new OpError(`operation ${i}: ${msg}`);
 }
 
-/** Gives every node in a tree a valid unique id (keeping caller-provided ids when they are free). */
-function assignIds(node: PenNode, ids: Set<string>, i: number) {
+/**
+ * Gives every node in a tree a valid unique id (keeping caller-provided ids when they are free). `was`: the ids asked
+ * for that were taken, with the ones given instead; `inside`: every id in the tree.
+ */
+function assignIds(node: PenNode, ids: Set<string>, i: number, was: Map<string, string>, inside: Set<string>) {
   if (!node || typeof node !== 'object') fail(i, 'node must be an object');
   if (!node.type || !NODE_TYPES.has(node.type)) fail(i, `unknown node type "${node.type}". Valid: ${[...NODE_TYPES].join(', ')}`);
   if (typeof node.id === 'string' && node.id && !node.id.includes('/') && !ids.has(node.id)) ids.add(node.id);
   else {
-    node.id = newId(ids);
-    ids.add(node.id);
+    const id = newId(ids);
+    // The second of two layers with one id in the same tree: the first has it, so what points at it is right already.
+    if (typeof node.id === 'string' && node.id && !inside.has(node.id) && !was.has(node.id)) was.set(node.id, id);
+    node.id = id;
+    ids.add(id);
   }
+  inside.add(node.id);
   if (node.type === 'ref' && typeof node.ref !== 'string') fail(i, 'ref nodes need a "ref" (component id)');
   if (node.children !== undefined) {
     if (!Array.isArray(node.children)) fail(i, '"children" must be an array');
     if (!CONTAINERS.has(node.type) && node.type !== 'ref') fail(i, `${node.type} nodes cannot have children`);
-    node.children.forEach(c => assignIds(c, ids, i));
+    node.children.forEach(c => assignIds(c, ids, i, was, inside));
   }
 }
 
@@ -84,13 +92,36 @@ export function applyOperations(d: PenDoc, ops: Operation[]): { results: OpResul
   const ids = idsAtStart(d);
   const results: OpResult[] = [];
   const touched: string[] = [];
-  ops.forEach((o: any, i) => {
+  // Layers put in by this batch whose id was taken: later operations of the batch mean them, not the layers that had
+  // those ids first.
+  const renamed = new Map<string, string>();
+  const added = new Set<string>();
+  const own = (id: any) => {
+    if (typeof id !== 'string') return id;
+    const [first, ...rest] = id.split('/');
+    return [renamed.get(first) ?? first, ...rest].join('/');
+  };
+  /** Ids for a new tree, and everything in it that names a layer pointed at the right one. Returns what to report. */
+  const adopt = (node: PenNode, i: number): Pick<OpResult, 'renamed' | 'note'> => {
+    const was = new Map<string, string>(), inside = new Set<string>();
+    assignIds(node, ids, i, was, inside);
+    inside.forEach(id => added.add(id));
+    const all = new Map([...renamed, ...was]);
+    // An id this tree kept is its own.
+    for (const id of inside) if (!was.has(id)) all.delete(id);
+    followNewIds(node, all, added);
+    was.forEach((now, before) => renamed.set(before, now));
+    return was.size ? { renamed: Object.fromEntries(was), note: 'some ids were already used in this design, so these layers got new ones: use the new ids from here on' } : {};
+  };
+  ops.forEach((given: any, i) => {
+    const o = renamed.size && given && typeof given === 'object' ? { ...given, id: own(given.id), parent: own(given.parent), component: own(given.component) } : given;
+    if (o !== given) for (const k of ['id', 'parent', 'component']) if (!(k in given)) delete o[k];
     switch (o?.op) {
       case 'insert': {
         const node: PenNode = JSON.parse(JSON.stringify(o.node ?? null));
-        assignIds(node, ids, i);
+        const said = adopt(node, i);
         insertAt(childList(d, o.parent, i), node, o.index);
-        results.push({ op: 'insert', id: node.id });
+        results.push({ op: 'insert', id: node.id, ...said, ...shapeNote(node, said.note) });
         touched.push(node.id);
         break;
       }
@@ -102,7 +133,7 @@ export function applyOperations(d: PenDoc, ops: Operation[]): { results: OpResul
         // Children given to a node inside an instance (filling a slot) are new nodes: they need ids.
         if (o.id.includes('/') && Array.isArray(props.children)) props.children.forEach((c: PenNode) => ensureIds(c, ids));
         applyProps(d, o.id, props);
-        results.push({ op: 'update', id: o.id });
+        results.push({ op: 'update', id: o.id, ...shapeNote({ type: 'rectangle', id: o.id, shape: props.shape }) });
         touched.push(o.id);
         break;
       }
@@ -187,9 +218,9 @@ export function applyOperations(d: PenDoc, ops: Operation[]): { results: OpResul
         const node: PenNode = JSON.parse(JSON.stringify(o.node ?? null));
         ids.delete(o.id);
         node.id = node.id ?? o.id;
-        assignIds(node, ids, i);
+        const said = adopt(node, i);
         loc.siblings[loc.index] = node;
-        results.push({ op: 'replace', id: node.id });
+        results.push({ op: 'replace', id: node.id, ...said, ...shapeNote(node, said.note) });
         touched.push(node.id);
         break;
       }
@@ -217,6 +248,21 @@ export function applyOperations(d: PenDoc, ops: Operation[]): { results: OpResul
     }
   });
   return { results, touched };
+}
+
+/** What could not be read in the shape recipes of a new tree, for the one who wrote them. */
+function shapeNote(root: PenNode, before?: string): Pick<OpResult, 'note'> {
+  const out: string[] = [];
+  const visit = (n: PenNode) => {
+    if (!n || typeof n !== 'object') return;
+    if (typeof n.shape === 'string' && n.shape && !n.shape.startsWith('$')) {
+      if (!recipeOf(n.type, { shape: n.shape })) out.push(`#${n.id}: only frames and rectangles have a shape`);
+      else for (const p of shapeOf(n.shape).problems) out.push(`shape of #${n.id}: ${p}`);
+    }
+    if (Array.isArray(n.children)) n.children.forEach(visit);
+  };
+  visit(root);
+  return out.length ? { note: [before, ...out.slice(0, 6)].filter(Boolean).join('; ') } : {};
 }
 
 /** Gives every node of a subtree that has no id (or one already taken) a fresh one. */
@@ -286,6 +332,7 @@ export function describe(n: RNode): string {
   if (shaderFill) parts.push(`shader-fill:${shaderFill.url}`);
   const shaderFx = (Array.isArray(p.effect) ? p.effect : [p.effect]).filter((e: any) => e?.type === 'shader').map((e: any) => e.url);
   if (shaderFx.length) parts.push(`shader-effect:${shaderFx.join(',')}`);
+  if (typeof p.shape === 'string' && p.shape) parts.push(`shape:${JSON.stringify(p.shape)}`);
   if (p.fill !== undefined && n.type !== 'icon') parts.push(`fill:${paintStr(p.fill)}`);
   if (p.stroke !== undefined) parts.push(`stroke:${paintStr(p.stroke?.fill ?? p.stroke)}`);
   return parts.join(' ');

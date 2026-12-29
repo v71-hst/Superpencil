@@ -31,6 +31,7 @@ import { CanvasExtras } from './CanvasExtras';
 import { CropOverlay } from './Crop';
 import { GradientOverlay } from './GradientEdit';
 import { PathEditOverlay } from './PathEdit';
+import { ShapeOverlay } from './ShapeHandles';
 import { serializePath, type Anchor } from '../editor/pathModel';
 import { pathBox } from '../render/geometry';
 
@@ -261,6 +262,7 @@ export function Canvas() {
     const globalZoom = (e: WheelEvent) => {
       if (!(e.ctrlKey || e.metaKey)) return;
       e.preventDefault();
+      if (useStore.getState().modal === 'playground') return; // it covers the canvas and zooms its own shape
       if (el.contains(e.target as Node) && !(e.target as HTMLElement).closest('.island, .topbar, .menu, .popover')) return; // canvas handler zooms
       const c = canvasRect();
       const x = Math.min(Math.max(e.clientX, c.left), c.right);
@@ -975,6 +977,7 @@ export function Canvas() {
       <CropOverlay />
       <GradientOverlay />
       <PathEditOverlay />
+      <ShapeOverlay />
       <AiPenLayer />
       {tool === 'pen' && penPoints.length > 0 && <PenPreview points={penPoints} hover={penHover} />}
     </div>

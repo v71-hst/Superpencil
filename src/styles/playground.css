@@ -1,0 +1,418 @@
+/* SVG Playground (ui/Playground.tsx) and the shape fields it shares with the design panel (ui/ShapeControls.tsx).
+   It lies over the whole editor, under menus (50) and popovers (60). */
+.pg {
+  --pg-shape: #e4e4ea;
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  background-color: var(--canvas);
+  background-image: radial-gradient(circle, var(--dot) 1px, transparent 1.2px);
+  background-size: 24px 24px;
+  color: var(--fg);
+  font-size: 13px;
+  animation: pen-fade var(--slow) ease;
+}
+html.light .pg {
+  --pg-shape: #3a3a42;
+}
+.pg .tool:disabled {
+  opacity: 0.35;
+}
+.pg-back {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 14px 0 10px;
+  border-radius: 18px;
+  color: var(--fg-strong);
+  font-weight: 600;
+  transition: background-color var(--fast) ease;
+}
+.pg-back:hover {
+  background: var(--control-hover);
+}
+.pg-back svg {
+  width: 16px;
+  height: 16px;
+}
+.pg-title {
+  gap: 10px;
+  padding: 0 16px;
+}
+.pg-name {
+  font-weight: 600;
+  color: var(--fg-strong);
+}
+.pg-of {
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pg-left,
+.pg-right {
+  position: absolute;
+  top: var(--bar-h);
+  bottom: var(--gap);
+  width: var(--panel-w);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.pg-left {
+  left: var(--gap);
+}
+.pg-right {
+  right: var(--gap);
+}
+.pg-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+}
+
+/* ---------- library ---------- */
+.pg-tabs {
+  padding: 12px 12px 8px;
+}
+.pg-tabs .seg button {
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.pg-tabs .seg button.on {
+  color: var(--fg-strong);
+}
+.pg-find {
+  padding: 0 12px 10px;
+  display: grid;
+  gap: 6px;
+}
+.pg-find .search-box {
+  margin: 0;
+  border-radius: 10px;
+}
+.pg-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 0 12px 12px;
+}
+.pg-card {
+  position: relative;
+  min-width: 0;
+  border-radius: 12px;
+  cursor: pointer;
+  display: grid;
+  gap: 5px;
+  padding-bottom: 6px;
+}
+.pg-pic {
+  display: grid;
+  place-items: center;
+  height: 72px;
+  border-radius: 12px;
+  background: var(--group);
+  transition: background-color var(--fast) ease;
+}
+.pg-card:hover .pg-pic {
+  background: var(--control-hover);
+}
+.pg-card.on .pg-pic {
+  box-shadow: inset 0 0 0 1.5px var(--sel);
+}
+.pg-label {
+  padding: 0 4px;
+  font-size: 12px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pg-card.on .pg-label {
+  color: var(--fg-strong);
+}
+.pg-thumb {
+  display: block;
+  fill: var(--pg-shape, var(--fg-2));
+}
+.pg-forget {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  opacity: 0;
+}
+.pg-card:hover .pg-forget,
+.pg-forget:focus-visible {
+  opacity: 1;
+}
+.pg-head {
+  padding: 4px 14px 8px;
+  font-weight: 600;
+  color: var(--fg-strong);
+}
+.pg-head span {
+  margin-left: 6px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.pg-none {
+  padding: 0 14px 16px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.pg-parts {
+  flex: none;
+  padding: 10px 0 12px;
+  box-shadow: inset 0 1px 0 var(--sep);
+}
+.pg-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 0 12px;
+}
+.pg-chip {
+  white-space: nowrap;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 10px;
+  background: var(--control);
+  color: var(--fg-2);
+  font-size: 12.5px;
+  cursor: grab;
+  transition: background-color var(--fast) ease;
+}
+.pg-chip:hover {
+  background: var(--control-hover);
+}
+
+/* ---------- the shape ---------- */
+.pg-mid {
+  position: absolute;
+  top: var(--bar-h);
+  bottom: var(--gap);
+  left: calc(var(--panel-w) + var(--gap) * 2);
+  right: calc(var(--panel-w) + var(--gap) * 2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+}
+.pg-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  border-radius: var(--radius-island);
+  touch-action: none;
+}
+.pg-stage.over {
+  box-shadow: inset 0 0 0 2px var(--sel);
+}
+.pg-svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+.pg-shape {
+  fill: var(--pg-shape);
+}
+/* The layer's own box: what a design lays out. Tails and tabs stick out of it. */
+.pg-box {
+  fill: none;
+  stroke: var(--sel);
+  stroke-opacity: 0.45;
+  stroke-dasharray: 3 4;
+  pointer-events: none;
+}
+.pg-grips rect {
+  fill: var(--muted);
+  stroke: transparent;
+  stroke-width: 14px;
+  pointer-events: all;
+}
+.pg-grips rect:hover {
+  fill: var(--sel);
+}
+.pg-size {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  transform: translateX(-50%);
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.pg-sizes {
+  position: static;
+  flex: none;
+  padding: 12px 4px 12px;
+}
+.pg-row {
+  display: flex;
+  justify-content: space-evenly;
+  align-items: end;
+  gap: 16px;
+  padding: 0 14px;
+}
+.pg-row figure {
+  margin: 0;
+  min-width: 0;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+.pg-row .pg-thumb {
+  max-width: 100%;
+}
+.pg-row figcaption {
+  font-size: 12px;
+  color: var(--fg-2);
+  white-space: nowrap;
+}
+.pg-row figcaption span {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.pg-copy {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+/* ---------- handles ---------- */
+.shape-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  z-index: 11;
+  pointer-events: none;
+}
+.shape-handle {
+  pointer-events: all;
+}
+.shape-span {
+  stroke: var(--sel);
+  stroke-width: 1.25;
+  pointer-events: none;
+}
+
+/* ---------- fields ---------- */
+.shape-ctl {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+/* These numbers have names instead of icons. */
+.shape-ctl .field .lbl {
+  width: auto;
+  margin-left: 8px;
+  font-size: 12px;
+  font-weight: 400;
+}
+.shape-ctl .row-flex > .select {
+  flex: 1;
+  width: auto;
+}
+.shape-sub {
+  display: flex;
+  justify-content: space-between;
+}
+.shape-link {
+  white-space: nowrap;
+  color: var(--sel-text);
+  font-size: 12px;
+}
+.shape-link:hover {
+  text-decoration: underline;
+}
+.shape-corner {
+  flex: none;
+  width: 14px;
+  text-align: center;
+  color: var(--muted);
+}
+.shape-feature {
+  display: grid;
+  gap: 6px;
+  margin: 0 -6px;
+  padding: 6px;
+  border-radius: 12px;
+  background: var(--row-sel-child);
+}
+.shape-feature.on {
+  box-shadow: inset 0 0 0 1px var(--sel);
+}
+.shape-kind {
+  flex: 1;
+  padding-left: 4px;
+  font-weight: 600;
+  color: var(--fg-strong);
+}
+.shape-seg {
+  flex: 1;
+}
+.shape-seg button {
+  font-size: 12px;
+}
+.shape-hole {
+  flex: 1;
+  font-family: var(--mono);
+  font-size: 11.5px;
+}
+.shape-recipe {
+  min-height: 0;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+.shape-problem {
+  color: var(--warn);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+/* ---------- a narrow pane: first the sizes go, then the numbers move under the shape, then the library ---------- */
+@media (max-width: 900px) {
+  .pg-sizes {
+    display: none;
+  }
+  .pg-mid {
+    bottom: calc(45% + var(--gap));
+    right: var(--gap);
+  }
+  .pg-right {
+    top: auto;
+    left: calc(var(--panel-w) + var(--gap) * 2);
+    width: auto;
+    height: 45%;
+  }
+  .pg-of {
+    display: none;
+  }
+}
+@media (max-width: 620px) {
+  .pg-mid,
+  .pg-right {
+    left: var(--gap);
+  }
+  .pg-mid {
+    top: calc(var(--bar-h) + 168px);
+    bottom: calc(38% + var(--gap));
+  }
+  .pg-right {
+    height: 38%;
+  }
+  .pg-left {
+    right: var(--gap);
+    bottom: auto;
+    width: auto;
+    height: 156px;
+  }
+  .pg-parts,
+  .pg-title,
+  .pg-back span {
+    display: none;
+  }
+}

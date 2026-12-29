@@ -201,7 +201,7 @@ const rbx = (await tool('export_roblox', { id: 'n1', action: 'file' })).content[
 ok('export_roblox file writes the Studio file', fs.existsSync(path.join(home, 'roblox', 'Shop.rbxmx')), rbx.slice(0, 200));
 
 // Guide topics and skills need no file.
-const topics = ['drawing', 'reference', 'video', 'import', 'sections', 'roblox'];
+const topics = ['shapes', 'drawing', 'reference', 'video', 'import', 'sections', 'roblox'];
 const texts = await Promise.all(topics.map(t => tool('get_guide', { topic: t })));
 ok('get_guide serves every topic', texts.every((r, i) => !r.isError && r.content[0].text.length > 300 && r.content[0].text.startsWith('#')), topics.join(', '));
 const index = await tool('design_skills', {});

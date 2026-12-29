@@ -12,6 +12,7 @@ import { setZoomSettings, zoomSettings } from '../editor/smoothZoom';
 import { makeAutoLayout, tidyUp } from '../editor/tidy';
 import { askAbout } from '../editor/comments';
 import { startTour } from './Tour';
+import { openPlayground } from '../editor/playground';
 import { togglePanel } from '../editor/chromeSpace';
 import { toggleDesignPanel } from '../editor/designPanel';
 import type { RNode } from '../model/types';
@@ -42,6 +43,7 @@ function commands(): Item[] {
     c('Variables & themes', () => useStore.setState({ modal: 'variables' })),
     c('Design lint', () => useStore.setState({ modal: 'lint' })),
     c('See it on every device', () => useStore.setState({ modal: 'devices' })),
+    c('SVG Playground', () => openPlayground(), 'Make a shape'),
     c('Export everything', () => useStore.setState({ modal: 'exportAll' })),
     c('Export to Roblox', () => useStore.setState({ modal: 'roblox' })),
     c('Version history', () => useStore.setState({ modal: 'history' })),

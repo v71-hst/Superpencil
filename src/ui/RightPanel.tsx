@@ -74,6 +74,8 @@ import { StartPanel } from './StartPanel';
 import { makeAutoLayout, selectionSpacing, spaceOut, tidyUp } from '../editor/tidy';
 import { AiPenSection, InstanceStateSection, PrototypeSection, StatesSection } from './RightPanelExtras';
 import { RobloxLayerSection } from './RobloxExport';
+import { ShapeSection } from './ShapeControls';
+import { recipeOf, shapeOf } from '../model/shape';
 import { exportLayers, useExportJob } from '../editor/exportRun';
 
 type Ctx = {
@@ -184,6 +186,7 @@ function LayerPanel({ nodes, tree, doc }: { nodes: RNode[]; tree: Tree; doc: Pen
         <PositionSection {...ctx} />
         {isFrame || n.type !== 'group' ? <LayoutSection {...ctx} /> : null}
         <AppearanceSection {...ctx} />
+        {!multi && <ShapeSection {...ctx} />}
         {!multi && <SlotSection {...ctx} />}
         {!multi && <RobloxScreenSection n={n} p={p} />}
         {n.type === 'script' && (
@@ -721,7 +724,9 @@ function AppearanceSection({ n, p, r, set }: Ctx) {
   const radius = r.cornerRadius;
   const perCorner = Array.isArray(radius);
   const [open, setOpen] = useState(perCorner);
-  const hasRadius = ['frame', 'rectangle', 'polygon', 'browser'].includes(n.type);
+  // A shape with corners of its own does not look at the layer's radius (its fields are in the Shape section).
+  const recipe = recipeOf(n.type, r);
+  const hasRadius = ['frame', 'rectangle', 'polygon', 'browser'].includes(n.type) && !(recipe && shapeOf(recipe).corners);
   return (
     <Section title="Look">
       <div className="row-flex">

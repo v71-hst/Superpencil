@@ -212,18 +212,41 @@ export function cloneWithNewIds(node: PenNode, existing: Set<string>): PenNode {
   // Ids are assigned per node (not per old id string), so missing or duplicate ids can't collapse into one.
   const map = new Map<string, string>();
   const copy: PenNode = JSON.parse(JSON.stringify(node));
-  const refs: PenNode[] = [];
+  const inside = new Set<string>();
   const assign = (n: PenNode) => {
     const id = newId(existing);
     existing.add(id);
+    inside.add(id);
     if (n.id && !map.has(n.id)) map.set(n.id, id);
     n.id = id;
-    if (n.type === 'ref') refs.push(n);
     n.children?.forEach(assign);
   };
   assign(copy);
-  for (const r of refs) if (map.has(r.ref)) r.ref = map.get(r.ref);
+  followNewIds(copy, map, inside);
   return copy;
+}
+
+/**
+ * Points what a subtree says about its own layers at the ids they were given (`map`: old to new): which component an
+ * instance shows, the overrides it carries, and the layers a component's states change. `inside`: the ids of the layers
+ * that came with it (new ones); an instance of any other component keeps its overrides as they are.
+ */
+export function followNewIds(root: PenNode, map: ReadonlyMap<string, string>, inside: ReadonlySet<string>) {
+  if (!map.size) return;
+  const path = (key: string) => key.split('/').map(id => map.get(id) ?? id).join('/');
+  const keys = (o: any) => (o && typeof o === 'object' ? Object.fromEntries(Object.entries(o).map(([k, v]) => [path(k), v])) : o);
+  const visit = (n: PenNode) => {
+    if (!n || typeof n !== 'object') return;
+    if (n.type === 'ref' && typeof n.ref === 'string') {
+      n.ref = map.get(n.ref) ?? n.ref;
+      if (inside.has(n.ref) && n.descendants) n.descendants = keys(n.descendants);
+    }
+    if (n.states && typeof n.states === 'object') {
+      for (const st of Object.values<any>(n.states)) if (st && typeof st === 'object' && st.descendants) st.descendants = keys(st.descendants);
+    }
+    if (Array.isArray(n.children)) n.children.forEach(visit);
+  };
+  visit(root);
 }
 
 export function displayName(n: PenNode): string {

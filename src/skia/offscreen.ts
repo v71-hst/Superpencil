@@ -9,13 +9,14 @@ import { currentTree } from '../editor/tree';
 import { loadKit } from './kit';
 import { fontStats, loadBundledFonts } from './fonts';
 import { getImage, imageStats, wantImage } from './images';
-import { recordPicture, skiaEligible, type ImageUse, type Mat, type PaintNode } from './painter';
+import { propsOf, recordPicture, skiaEligible, type ImageUse, type Mat, type PaintNode } from './painter';
 import { detachedLayout, layoutOf, layoutWorldRect, rootOf } from './layoutIndex';
 import { paintContext } from './testing';
 import { isLiveKey, liveReady } from './liveShaders';
 import { sceneGpu } from './scene';
 import { free } from './lifetime';
 import { scriptsBusy } from '../render/scripts';
+import { layerOutline } from '../model/shape';
 
 /** `complete`: false when the time was up before every picture and font in it had loaded. */
 export type NodeImage = { dataUrl: string; width: number; height: number; bytes: Uint8Array; complete: boolean };
@@ -67,8 +68,10 @@ export async function renderNodeImage(key: string, opts: { scale?: number; maxSi
   // Its own box, or (a group: no box of its own) the union of what is in it, in world units.
   const own = ln().w > 0 && ln().h > 0;
   const wr = own ? null : layoutWorldRect(key);
-  const w = own ? ln().w : (wr?.w ?? 0);
-  const h = own ? ln().h : (wr?.h ?? 0);
+  // The tail of a speech bubble or a folder's tab lies outside the box, and belongs in its picture.
+  const out = own ? layerOutline(ln().node.type, propsOf(ctx, ln().node), ln().w, ln().h)?.over : null;
+  const w = own ? ln().w + (out ? out.left + out.right : 0) : (wr?.w ?? 0);
+  const h = own ? ln().h + (out ? out.top + out.bottom : 0) : (wr?.h ?? 0);
   if (!(w > 0 && h > 0)) throw new Error(`layer "${key}" has no size`);
   const ratio = Math.max(0.05, Math.min(opts.scale ?? 1, (opts.maxSize ?? 4096) / Math.max(w, h)));
   // Record, ask for what is missing at the size it is drawn, and record again until nothing is.
@@ -100,6 +103,7 @@ export async function renderNodeImage(key: string, opts: { scale?: number; maxSi
     c.clear(opts.background || jpg ? ck.parseColorString(opts.background ?? '#ffffff') : ck.TRANSPARENT);
     c.scale(ratio, ratio);
     if (own) {
+      if (out) c.translate(out.left, out.top);
       const [a, b, cc, d, e, f] = invert(ln().world);
       c.concat([a, cc, e, b, d, f, 0, 0, 1]);
     } else c.translate(-wr!.x, -wr!.y);

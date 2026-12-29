@@ -54,6 +54,12 @@ closer to the real extension with `PEN_PROD=1 node start.mjs <folder>` (a produc
 | `export-unit.mjs` | Export everything: what is offered, names, collisions, sizes, path safety. No browser | none | 47 PASS |
 | `exportall.mjs <url> [shot prefix]` | The export dialog, real pictures, Cancel, narrow and light layouts | any design (dev server) | all PASS |
 | `roblox-unit.mjs [--script <file> [mix]]` | Export to Roblox: what a design becomes (anchors, lists, text sizes, gradients, pictures, buttons, screens and panels), the script, the Studio file, odd designs. `--script` writes the script of the test design for trying in Studio. No browser | none | all PASS |
+| `shape-unit.mjs` | Shape recipes: reading, writing, outlines, all 38 presets at odd sizes. No browser | none | all PASS |
+| `shapeedit-unit.mjs` | What handles, chips and fields do to a recipe. No browser | none | 31 PASS |
+| `shape-draw.mjs [png]` | Shapes drawn by Skia in node (fill, outline, shadows, clipping, masks) and in the Roblox export; with a file name it also draws every preset. No browser | none | 24 PASS |
+| `playground-unit.mjs` | SVG Playground in and out of a design, saved shapes, Turn into points, the HTML of a shape. No browser | none | 29 PASS |
+| `playground-dom.mjs` | SVG Playground used by hand in a simulated page (jsdom): library, handles, fields, undo, the canvas handles, the design panel. It cannot see what things look like. No browser | none | 48 PASS |
+| `ids-unit.mjs` | Inserted layers whose ids are taken: new ids, the rest of the batch follows, the chat is told. No browser | none | 14 PASS |
 | `textfill-draw.mjs` | Text with a gradient fill, drawn by Skia in node: the letters carry it and nothing is painted behind them. No browser | none | 4 PASS |
 | `roblox-draw.mjs` | The pictures the Roblox export needs, drawn by Skia in node: size, white copies, nothing cut off. No browser | none | 5 PASS |
 | `history-unit.mjs` | Version history: which versions are kept, what differs, the files on disk, the extension side with a stand-in for VS Code. No browser | none | 94 PASS |

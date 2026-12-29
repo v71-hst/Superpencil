@@ -1,7 +1,7 @@
 // SVG export: the layer as HTML (export/html.ts) inside an SVG <foreignObject>, with its pictures and the latin
 // subsets of its Google fonts inlined (an SVG image can't load anything). Replaces the export that cloned the
 // page-element renderer's elements (render/rasterize.ts, removed with that renderer on 2026-11-20).
-import { nodeToHtmlDocument } from './html';
+import { nodeOverhang, nodeToHtmlDocument } from './html';
 
 const dataUrlCache = new Map<string, Promise<string>>();
 
@@ -79,11 +79,13 @@ export async function nodeToSvg(key: string): Promise<{ dataUrl: string; width: 
   const parsed = page.body.firstElementChild as HTMLElement | null;
   if (!parsed) throw new Error(`layer "${key}" exported nothing`);
   const root = document.importNode(parsed, true) as HTMLElement;
-  const w = Math.max(1, Math.ceil(parseFloat(root.style.width) || 1));
-  const h = Math.max(1, Math.ceil(parseFloat(root.style.height) || 1));
+  // A shape recipe may reach past the box (a tail, a tab): the picture is as large as both.
+  const over = nodeOverhang(key);
+  const w = Math.max(1, Math.ceil((parseFloat(root.style.width) || 1) + over.left + over.right));
+  const h = Math.max(1, Math.ceil((parseFloat(root.style.height) || 1) + over.top + over.bottom));
   root.style.position = 'absolute';
-  root.style.left = '0';
-  root.style.top = '0';
+  root.style.left = `${over.left}px`;
+  root.style.top = `${over.top}px`;
   await inlineImages(root);
   const fonts = [...page.querySelectorAll<HTMLLinkElement>('link[rel=stylesheet]')].map(l => l.getAttribute('href') ?? '').filter(h => h.includes('fonts.googleapis.com'));
   const wrapper = document.createElement('div');

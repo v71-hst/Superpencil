@@ -89,7 +89,7 @@ All in px on a 1920 × 1080 frame.
 - **Capitals** are normal in games for titles, tabs, names and buttons. Never for descriptions.
 - **Colour:** most menus are one tinted dark (or one strong colour in a cartoon game), white text and one accent. The colour comes from item art and from rarity.
 - **Selection:** the loudest change on the screen, in one of three ways: the row fills with light and its text turns dark, a bright 3 to 6 px outline, or the tile grows. Two together are fine for a controller.
-- **Corners:** square, cut, slanted, torn or drawn in about four of five menus. Plain rounded boxes belong to games that are round all over, like Animal Crossing and Fall Guys.
+- **Corners:** square, cut, slanted, torn or drawn in about four of five menus. Plain rounded boxes belong to games that are round all over, like Animal Crossing and Fall Guys. Make them with a `shape` on the frame (`corners: cut 18, sharp`, `skew: 34`, `bottom: slant(34)`; `get_guide` topic `shapes`), so they keep their cut at any size.
 - **Material** is one or two real things: the wooden frame in Dredge, the shop sign with bulbs in Balatro, the brush strokes in Metaphor. The rest of the panel is flat, so text stays readable.
 
 ## Input and screens

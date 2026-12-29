@@ -9,6 +9,7 @@ import type { PenDoc, RNode } from '../model/types';
 import { displayName } from '../model/doc';
 import { matApply, parseSizing, resolvedProps, type LayoutNode, type MeasureText } from '../layout/layout';
 import { effectList, fillList, isEnabled, normalizeStroke, parseColor, type RGBA } from '../render/paint';
+import { layerOutline, onlyCorners, recipeOf, shapeOf } from '../model/shape';
 import { sliceOf } from '../model/slice';
 import { isDrawing, layerName } from '../editor/exportAll';
 import { looksPressable, screenAt } from '../editor/devicePreview';
@@ -289,6 +290,9 @@ export function buildPlan(input: PlanInput): Plan {
         if (f.type === 'shadow' && f.shadowType !== 'inner') own = Math.max(own, num(f.blur) + Math.max(0, num(f.spread)) + Math.max(Math.abs(num(f.offset?.x)), Math.abs(num(f.offset?.y))));
         if (f.type === 'blur') own = Math.max(own, num(f.radius) * 1.5);
       }
+      // A shape recipe's tail or tab, and the shadow and outline around that.
+      const over = layerOutline(c.node.type, p, c.w, c.h)?.over;
+      if (over) own += Math.max(over.top, over.right, over.bottom, over.left);
       const box = extent(ln);
       const past = Math.max(box.x - (dx + e.x), box.y - (dy + e.y), dx + e.x + e.w - box.x - box.w, dy + e.y + e.h - box.y - box.h, 0);
       if (e.w > 0 || e.h > 0) most = Math.max(most, own + (c === ln ? 0 : past));
@@ -368,11 +372,61 @@ export function buildPlan(input: PlanInput): Plan {
     if (effectList(p.effect).some(e => e.type === 'shader')) return 'it has a shader';
     const flow = n.type === 'frame' && p.layout !== 'none';
     if (!flow && ln.children.some(c => props(c.node).mask === true)) return 'it has a mask';
-    if ((p.flipX === true || p.flipY === true) && (ln.children.length || n.type === 'text' || Array.isArray(p.cornerRadius) || fillList(p.fill).some(f => isEnabled(f) && typeof f === 'object' && f?.type !== 'color'))) return 'it is mirrored';
+    if ((p.flipX === true || p.flipY === true) && (ln.children.length || n.type === 'text' || Array.isArray(p.cornerRadius) || recipeOf(n.type, p) || fillList(p.fill).some(f => isEnabled(f) && typeof f === 'object' && f?.type !== 'color'))) return 'it is mirrored';
     // Several drawn shapes that make one picture (a logo, an illustration): one upload instead of many. With one shape in
     // it, the box stays a box. Never the exported frame itself.
     if (ln !== flat && (n.type === 'group' || (n.type === 'frame' && !flow)) && isDrawing(n as any) && shapesIn(n) > 1) return 'a drawing made of shapes';
     return null;
+  }
+
+  const LOOK = ['fill', 'stroke', 'strokes', 'strokeWidth', 'strokeAlignment', 'strokeDash', 'effect', 'shape', 'cornerRadius'];
+
+  /**
+   * A box with a shape recipe (a notch, cut corners, a tail): Roblox only has round corners, so its fill, outline and
+   * shadows are one picture behind what is in it. With shaped corners and nothing on its edges that picture is a small
+   * one, shown as a 9-slice: the corners stay as they are and one upload serves every size.
+   */
+  function shapedBackground(ln: LayoutNode, b: Box, opacity: number): { props: Record<string, Value>; mods: Rbx[]; image: boolean; pic: Picture | null } {
+    const n = ln.node, p = props(n);
+    const pad = bleed({ ...ln, children: [] });
+    const s = shapeOf(p.shape as string);
+    const fx = effectList(p.effect);
+    const own: Record<string, any> = {};
+    for (const k of LOOK) if (n.props[k] !== undefined) own[k] = n.props[k];
+    let w = b.w, h = b.h, slice = 0;
+    const st = normalizeStroke(p, 'inner');
+    const plain = (fills: any[]) => {
+      const look = flatten(fills, b.w, b.h);
+      return !!look && !look.gradient;
+    };
+    if (!scaled && onlyCorners(s) && plain(fillList(p.fill).filter(isEnabled)) && (!st || plain(st.fills))) {
+      const radius = Array.isArray(p.cornerRadius) ? Math.max(...p.cornerRadius.map((v: any) => num(v))) : num(p.cornerRadius);
+      const corner = Math.max(0, ...(s.corners ?? []).map(c => Math.max(c.a ?? radius, c.b ?? radius) * (c.style === 'squircle' ? 1.3 : 1)), s.corners ? 0 : radius);
+      const line = st ? (typeof st.width === 'number' ? st.width : Math.max(st.width.top, st.width.right, st.width.bottom, st.width.left)) : 0;
+      const inside = Math.max(line, ...fx.filter(f => f.type === 'shadow').map(f => num(f.blur) + Math.abs(num(f.spread)) + Math.max(Math.abs(num(f.offset?.x)), Math.abs(num(f.offset?.y)))));
+      const keep = Math.ceil(corner + inside + 1);
+      if (keep * 2 + 4 <= Math.min(b.w, b.h)) {
+        slice = pad + keep;
+        w = Math.min(w, keep * 2 + 8);
+        h = Math.min(h, keep * 2 + 8);
+      }
+    }
+    const child: RNode = { ...n, key: `roblox:${n.key}:art`, type: 'rectangle', props: { ...own, id: 'art', type: 'rectangle', x: pad, y: pad, width: w, height: h } as any, children: [], isComponent: false, inInstance: false };
+    const frame: RNode = { key: `roblox:${n.key}`, type: 'frame', props: { id: 'roblox', type: 'frame', x: 0, y: 0, width: w + pad * 2, height: h + pad * 2, layout: 'none' } as any, src: n.src, theme: n.theme, children: [child], isComponent: false, inInstance: false };
+    const pic = addPicture(n, 'layer', ['shape', LOOK.map(k => p[k] ?? null)], w, h, pad, slice ? 'shaped corners' : 'a shape', frame, settings.pictures, `${nameOf(n)} shape`);
+    const look: Record<string, Value> = imageProps(pic, undefined, opacity);
+    if (slice) {
+      const k = pic.px.w / pic.w, W = w + pad * 2, H = h + pad * 2;
+      Object.assign(look, { ScaleType: 'Slice', SliceCenter: ['rect', int(slice * k), int(slice * k), int((W - slice) * k), int((H - slice) * k)] });
+      if (Math.abs(k - 1) > 0.001) look.SliceScale = r5(1 / k);
+    } else look.ScaleType = 'Stretch';
+    if (fx.some(f => f.type === 'shader') || fillList(p.fill).some(f => f?.type === 'shader')) note(n, 'has a shader; its picture stands still');
+    if (p.clip === true && ln.children.length) note(n, 'cuts off what is in it along its shape; Roblox can only do that along the box');
+    if (!pad) return { props: look, mods: [], image: true, pic };
+    const W = b.w + pad * 2, H = b.h + pad * 2;
+    const art = make(`${n.key}#art`, 'ImageLabel', 'Shape', { ...look, AnchorPoint: ['vector2', 0.5, 0.5], Position: ['udim2', 0.5, 0, 0.5, 0], Size: scaled ? ['udim2', r5(W / b.w), 0, r5(H / b.h), 0] : ['udim2', 1, int(pad * 2), 1, int(pad * 2)], ZIndex: 0 });
+    art.picture = pic.id;
+    return { props: { BackgroundTransparency: 1, BorderSizePixel: 0 }, mods: [art], image: false, pic: null };
   }
 
   /** The background of a box: properties and a gradient, or the picture that stands in for them. */
@@ -384,6 +438,7 @@ export function buildPlan(input: PlanInput): Plan {
       if (a * opacity <= 0.004) return { props: { BackgroundTransparency: 1, BorderSizePixel: 0 }, mods: [] };
       return { props: { BackgroundColor3: ['color', look.gradient ? 'ffffff' : hex(look.color)], BackgroundTransparency: see(a * opacity), BorderSizePixel: 0 }, mods: look.gradient ? [gradient(`${n.key}#gradient`, look.gradient)] : [] };
     };
+    if (!set.image && layerOutline(n.type, p, ln.w, ln.h)) return shapedBackground(ln, b, opacity);
     if (set.image) return { ...{ props: { ...imageProps(null, set.image, opacity), ScaleType: 'Stretch' } as Record<string, Value>, mods: [] }, image: true, pic: null };
     const look = flatten(fills, b.w, b.h);
     if (look) return { ...paint(look), image: false, pic: null };
@@ -629,7 +684,8 @@ export function buildPlan(input: PlanInput): Plan {
     const scroll = kind === 'scroll' || (!set.as && kind !== 'button' && n.type === 'frame' && p.clip === true && !!flow && overflows(flow === 'row' ? 'x' : 'y'));
     if (scroll && set.as !== 'scroll') note(n, 'has more in it than it shows, so it is a scrolling area (set it to Frame to only cut it off)');
 
-    const rounded = Array.isArray(p.cornerRadius) ? p.cornerRadius.some((v: any) => num(v) > 0) : num(p.cornerRadius) > 0;
+    const shaped = !!layerOutline(n.type, p, ln.w, ln.h);
+    const rounded = !shaped && (Array.isArray(p.cornerRadius) ? p.cornerRadius.some((v: any) => num(v) > 0) : num(p.cornerRadius) > 0);
     const inCorner = () => {
       const rs = Array.isArray(p.cornerRadius) ? p.cornerRadius.map((v: any) => num(v)) : [0, 0, 0, 0].fill(num(p.cornerRadius));
       const at0 = [[0, 0], [ln.w, 0], [ln.w, ln.h], [0, ln.h]];
@@ -661,7 +717,7 @@ export function buildPlan(input: PlanInput): Plan {
       }
       obj.picture = bg.pic?.id;
     }
-    const { mods, lines } = n.type === 'group' ? { mods: [], lines: [] } : modifiers(n, p, e, faded);
+    const { mods, lines } = n.type === 'group' || shaped ? { mods: [], lines: [] } : modifiers(n, p, e, faded);
     if (effectList(p.effect).some(f => f.type === 'background_blur')) note(n, 'blurs what is behind it; Roblox has nothing like that for UI');
     if (p.blendMode && p.blendMode !== 'normal') note(n, 'has a blend mode, which Roblox does not have');
     const own: Record<string, Value> = { ...bg.props };
@@ -671,7 +727,7 @@ export function buildPlan(input: PlanInput): Plan {
 
     // Things that are not part of the list (absolute layers, one-sided outlines) would be put in it, and a scrolling
     // area cannot have round corners: then the contents get a box of their own.
-    const styled = mods.length > 0 || lines.length > 0 || bg.image;
+    const styled = mods.length > 0 || lines.length > 0 || bg.image || shaped;
     const inner = (live && (loose.length > 0 || lines.length > 0 || bg.mods.some(m => m.class === 'ImageLabel'))) || (scroll && (styled || cls !== 'Frame'));
     const hugs = { x: false, y: false };
     if (live && !inner && !scroll) {

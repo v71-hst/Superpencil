@@ -9,6 +9,7 @@ import { resolveProps } from '../model/props';
 import { slicePieces, sliceOf } from '../model/slice';
 import { effectList, fillList, imageTransform, isEnabled, linearEndpoints, normalizeStroke, parseColor, primaryColor, type StrokeInfo } from '../render/paint';
 import { ellipseGeometry, pathGeometry, polygonGeometry } from '../render/geometry';
+import { layerOutline } from '../model/shape';
 import { weightNum } from '../render/fonts';
 import { scriptState } from '../editor/scriptHost';
 import { Scope, free, own } from './lifetime';
@@ -733,7 +734,11 @@ function drawChildren(r: Rec, pn: PaintNode, masks: boolean) {
       if (type === 'ellipse' || type === 'polygon' || type === 'path') {
         const { path } = shapePath(ck, r.scope, type, p, ch.w, ch.h);
         if (path) c.clipPath(path, ck.ClipOp.Intersect, true);
-      } else c.clipRRect(rrect(0, 0, ch.w, ch.h, radii(p.cornerRadius).map(v => Math.min(v, ch.w / 2, ch.h / 2))), ck.ClipOp.Intersect, true);
+      } else {
+        const path = recipePath(ck, r.scope, type, p, ch.w, ch.h);
+        if (path) c.clipPath(path, ck.ClipOp.Intersect, true);
+        else c.clipRRect(rrect(0, 0, ch.w, ch.h, radii(p.cornerRadius).map(v => Math.min(v, ch.w / 2, ch.h / 2))), ck.ClipOp.Intersect, true);
+      }
       c.concat(skMat(invert(local)));
       continue;
     }
@@ -764,11 +769,31 @@ function filterFor(ck: CanvasKit, scope: Scope, fx: any[], boxLike: boolean) {
   return f;
 }
 
+/** The outline of a box with a shape recipe (model/shape.ts), or null for a plain one. */
+function recipePath(ck: CanvasKit, scope: Scope, type: string, p: any, w: number, h: number): Path | null {
+  const o = layerOutline(type, p, w, h);
+  const path = o?.d ? ck.Path.MakeFromSVGString(o.d) : null;
+  return path ? scope.own(path, 'path') : null;
+}
+
+/** A shape made larger (or, below 0, smaller) all round by `by`: what a shadow's spread does to it. */
+function grown(ck: CanvasKit, scope: Scope, path: Path, by: number): Path {
+  if (Math.abs(by) < 0.01) return path;
+  const band = path.makeStroked({ width: Math.abs(by) * 2, join: ck.StrokeJoin.Round });
+  if (!band) return path;
+  scope.own(band, 'path');
+  const out = ck.Path.MakeFromOp(path, band, by > 0 ? ck.PathOp.Union : ck.PathOp.Difference);
+  return out ? scope.own(out, 'path') : path;
+}
+
 function drawBox(r: Rec, pn: PaintNode, p: any, fx: any[]) {
   const { c, ck, scope } = r;
   const { w, h } = pn;
   const rad = radii(p.cornerRadius);
   const box = rrect(0, 0, w, h, rad);
+  const shape = recipePath(ck, scope, pn.node.type, p, w, h);
+  const over = shape ? layerOutline(pn.node.type, p, w, h)!.over : null;
+  const clip = (op: any) => (shape ? c.clipPath(shape, op, true) : c.clipRRect(box, op, true));
   const shadows = fx.filter(e => e.type === 'shadow');
   // Outer box-shadows (first listed on top), clipped out of the box like CSS.
   for (const e of [...shadows].reverse()) {
@@ -779,15 +804,18 @@ function drawBox(r: Rec, pn: PaintNode, p: any, fx: any[]) {
     pt.setColor(color(ck, e.color ?? '#00000040'));
     if (num(e.blur) > 0) pt.setMaskFilter(scope.own(ck.MaskFilter.MakeBlur(ck.BlurStyle.Normal, sigma(num(e.blur)), false), 'maskFilter'));
     c.save();
-    c.clipRRect(box, ck.ClipOp.Difference, true);
-    c.drawRRect(rrect(num(e.offset?.x) - sp, num(e.offset?.y) - sp, w + sp * 2, h + sp * 2, rad, sp), pt);
+    clip(ck.ClipOp.Difference);
+    if (shape) {
+      c.translate(num(e.offset?.x), num(e.offset?.y));
+      c.drawPath(grown(ck, scope, shape, sp), pt);
+    } else c.drawRRect(rrect(num(e.offset?.x) - sp, num(e.offset?.y) - sp, w + sp * 2, h + sp * 2, rad, sp), pt);
     c.restore();
   }
   const backdrop = fx.find(e => e.type === 'background_blur' && num(e.radius) > 0);
   if (backdrop) {
     const s = sigma(num(backdrop.radius));
     c.save();
-    c.clipRRect(box, ck.ClipOp.Intersect, true);
+    clip(ck.ClipOp.Intersect);
     c.saveLayer(undefined, undefined, scope.own(ck.ImageFilter.MakeBlur(s, s, ck.TileMode.Clamp, null), 'filter'));
     c.restore();
     c.restore();
@@ -795,12 +823,14 @@ function drawBox(r: Rec, pn: PaintNode, p: any, fx: any[]) {
   const fills = fillList(p.fill);
   if (fills.length) {
     c.save();
-    c.clipRRect(box, ck.ClipOp.Intersect, true);
+    clip(ck.ClipOp.Intersect);
     // background-blend-mode blends a box's layers with each other only: isolate them.
     const isolate = fills.some((f: any) => f && typeof f === 'object' && f.blendMode && f.blendMode !== 'normal');
     if (isolate) c.saveLayer();
     const made = fills.map(f => (isShaderFill(f) ? shaderFillImage(r.ctx.resolveUrl, pn.node, p, f, w, h, shaderEnv(r, pn)) : f));
-    for (const f of made) if (!f?.errorMarker) drawFill(r, pn.world, f, 0, 0, w, h, false);
+    // A tail or a tab that sticks out of the box gets the same fill, spread over the box with it.
+    const [fx0, fy0, fw, fh] = over ? [-over.left, -over.top, w + over.left + over.right, h + over.top + over.bottom] : [0, 0, w, h];
+    for (const f of made) if (!f?.errorMarker) drawFill(r, pn.world, f, fx0, fy0, fw, fh, false);
     if (isolate) c.restore();
     c.restore();
     drawErrorMarkers(r, pn, made, w, h);
@@ -809,7 +839,7 @@ function drawBox(r: Rec, pn: PaintNode, p: any, fx: any[]) {
   const inner = shadows.filter(e => e.shadowType === 'inner');
   if (inner.length) {
     c.save();
-    c.clipRRect(box, ck.ClipOp.Intersect, true);
+    clip(ck.ClipOp.Intersect);
     for (const e of [...inner].reverse()) {
       const sp = num(e.spread);
       const pt = scope.own(new ck.Paint(), 'paint');
@@ -817,6 +847,22 @@ function drawBox(r: Rec, pn: PaintNode, p: any, fx: any[]) {
       pt.setColor(color(ck, e.color ?? '#00000040'));
       if (num(e.blur) > 0) pt.setMaskFilter(scope.own(ck.MaskFilter.MakeBlur(ck.BlurStyle.Normal, sigma(num(e.blur)), false), 'maskFilter'));
       const pad = num(e.blur) * 2 + Math.abs(num(e.offset?.x)) + Math.abs(num(e.offset?.y)) + Math.abs(sp) + 10;
+      if (shape) {
+        // Everything around the (moved, shrunk) shape casts it.
+        const [far, ex, ey] = [pad + Math.max(over!.left, over!.top, over!.right, over!.bottom), num(e.offset?.x), num(e.offset?.y)];
+        const rect = new ck.PathBuilder();
+        rect.addRect(ck.XYWHRect(-far - ex, -far - ey, w + far * 2, h + far * 2));
+        const all = scope.own(rect.detach(), 'path');
+        rect.delete();
+        const around = ck.Path.MakeFromOp(all, grown(ck, scope, shape, -sp), ck.PathOp.Difference);
+        if (around) {
+          c.save();
+          c.translate(ex, ey);
+          c.drawPath(scope.own(around, 'path'), pt);
+          c.restore();
+        }
+        continue;
+      }
       const pb = new ck.PathBuilder();
       pb.addRect(ck.XYWHRect(-pad, -pad, w + pad * 2, h + pad * 2));
       pb.addRRect(rrect(num(e.offset?.x) + sp, num(e.offset?.y) + sp, Math.max(0, w - sp * 2), Math.max(0, h - sp * 2), rad, -sp));
@@ -830,12 +876,14 @@ function drawBox(r: Rec, pn: PaintNode, p: any, fx: any[]) {
   if (pn.node.type === 'frame') {
     if (p.clip === true) {
       c.save();
-      c.clipRRect(box, ck.ClipOp.Intersect, true);
+      clip(ck.ClipOp.Intersect);
     }
     drawChildren(r, pn, p.layout === 'none');
     if (p.clip === true) c.restore();
   }
-  boxStroke(r, pn.world, normalizeStroke(p, 'inner'), w, h, rad);
+  const stroke = normalizeStroke(p, 'inner');
+  if (shape && stroke) strokePath(r, shape, stroke, stroke.align, w, h);
+  else boxStroke(r, pn.world, stroke, w, h, rad);
 }
 
 function boxStroke(r: Rec, world: Mat, s: StrokeInfo | null, w: number, h: number, rad: number[]) {
@@ -1080,8 +1128,13 @@ function drawShape(r: Rec, pn: PaintNode, p: any) {
   }
   const s = normalizeStroke(p, open ? 'center' : type === 'ellipse' ? 'center' : 'inner');
   if (!s) return;
-  const sw = typeof s.width === 'number' ? s.width : Math.max(s.width.top, s.width.left);
-  const align = open ? 'center' : s.align;
+  strokePath(r, path, s, open ? 'center' : s.align, w, h);
+}
+
+/** An outline along a path: on it, or (clipped by it) only inside or outside. */
+function strokePath(r: Rec, path: Path, s: StrokeInfo, align: string, w: number, h: number) {
+  const { c, ck, scope } = r;
+  const sw = typeof s.width === 'number' ? s.width : Math.max(s.width.top, s.width.left, s.width.right, s.width.bottom);
   for (const f of s.fills) {
     const pt = scope.own(new ck.Paint(), 'paint');
     pt.setAntiAlias(true);

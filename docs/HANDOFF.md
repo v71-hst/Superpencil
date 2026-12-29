@@ -8,7 +8,7 @@ sessions) and `tests/README.md`.
 
 A VS Code extension that edits `.spen` / `.pen` design files (pen.dev's JSON format) in a visual editor, plus an MCP
 server so Claude Code and Codex chats can read and edit designs. The owner designs Roblox game UI with it and shares it
-with a friend. Repository: `v71-hst/Superpencil`. Version **2.1.2** (2.1.1's new Roblox export, plus the `unslop` and `game-ui` skills and a fix for gradient text) is the current one; the owner makes the GitHub release by hand.
+with a friend. Repository: `v71-hst/Superpencil`. Version **2.1.2** (SVG Playground, the `unslop` and `game-ui` skills, layer-id and gradient-text fixes) is the current one; the owner makes the GitHub release by hand.
 
 - Editor: React + zustand in `src/`, canvas drawn by Skia (CanvasKit, WebAssembly) in `src/skia/`. There is no other
   renderer.
@@ -40,6 +40,25 @@ cd tests && npm install && cd ..
 
 Keep the Windows block in place. Do not change `browser.mjs` to launch on Windows again unless the owner asks, and if
 you work on the cause, do it without starting browsers on their PC.
+
+## What 2.1.2 added: SVG Playground (used in jsdom, never seen in a real browser yet)
+
+A frame or rectangle can have `shape`, a recipe in words (`corners: round 18`, `top: notch(center, 84, deep 34, smooth 14)`).
+The box gives the size, the recipe the corners and edges in pixels. pen.dev and older versions keep the key and draw a box.
+
+- `src/model/shape.ts` (pure): reads, writes, scales and draws recipes. `shapeOutline` gives the path, how far it sticks out
+  of the box (`over`: tails and tabs lie outside it, contents never move) and where each feature is (`placed`). Reading
+  never throws: what it cannot use is in `problems`. `shapePresets.ts` has the 38 library shapes, in canonical text; the MCP
+  guide topic `shapes` is generated from them. `shapeEdit.ts` is what handles, chips and fields do to a recipe.
+- Drawing: `painter.ts` (`recipePath`), `shaderFills.ts`, `offscreen.ts`; exports: `export/html.ts`, `export/svg.ts`,
+  `roblox/plan.ts` (`shapedBackground`: one picture behind the contents, a 9-slice when only corners are shaped).
+- Editor: `ui/Playground.tsx` (whole window, `store.modal === 'playground'`), `ui/ShapeControls.tsx` (fields, shared with the
+  design panel), `ui/ShapeHandles.tsx` (handles, shared with the canvas), `editor/playground.ts` (in, out, saved shapes in
+  localStorage `pen.savedShapes`, Turn into points).
+- Layer ids: `applyOperations` gives new ids to inserted layers whose id is taken, follows them for the rest of the batch and
+  returns `renamed`.
+- To look at first in a browser: the handles on the canvas beside the resize handles, dragging a chip onto an edge, the
+  top bar at 1180 to 1300 px, the Playground at 620 and 420 px, Ctrl+Z in VS Code while it is open.
 
 ## What 2.1.1 added: Export to Roblox (the dialog has not been run in a browser yet)
 
@@ -150,7 +169,7 @@ What to run and what was expected last time (full list with arguments in `tests/
 | Suite | Last result | Notes |
 |---|---|---|
 | `uishot.mjs $U <out prefix>` | screenshots | look at both themes, menus, a narrow pane: first look at 2.0.0 and 2.1.0 |
-| `tidy-unit`, `colors-unit`, `devices-unit`, `export-unit`, `history-unit`, `rename-unit`, `slice-unit`, `swap-unit`, `comments-unit`, `slice-draw`, `roblox-unit`, `roblox-draw`, `textfill-draw` | all pass | no browser; `slice-draw` and `textfill-draw` run the real painter with Skia in node |
+| `tidy-unit`, `colors-unit`, `devices-unit`, `export-unit`, `history-unit`, `rename-unit`, `slice-unit`, `swap-unit`, `comments-unit`, `slice-draw`, `roblox-unit`, `roblox-draw`, `textfill-draw`, `shape-unit`, `shapeedit-unit`, `shape-draw`, `playground-unit`, `playground-dom`, `ids-unit` | all pass | no browser; `slice-draw` and `textfill-draw` run the real painter with Skia in node |
 | `tidy.mjs $U`, `colors.mjs $U <shot dir>`, `devices.mjs $U <shot dir>`, `exportall.mjs $U <shot prefix>`, `history.mjs $U`, `extras.mjs $U <shot dir>` | **never run** | new in 2.1.0; a failure can be the test's own mistake: check both |
 | `features.mjs $U` | 20 | its Roblox check was rewritten for 2.1.1 and has not run |
 | `v1.mjs $U <shot dir>` | 55 (49 without the private Figma samples) | the samples are not in the repo |
@@ -163,7 +182,7 @@ What to run and what was expected last time (full list with arguments in `tests/
 | `stress.mjs $U 150 7` | 0 issues | random pan / zoom / select / drag / MCP |
 | `video.mjs $U` | 15 (14 without ffmpeg) | `read_video` |
 | `claudeconfig.mjs` | 9 | no browser; MCP registration without the `claude` command |
-| `skills.mjs`, `mcpcalls.mjs` | 13, 37 | no browser; `npm run build:mcp` first |
+| `skills.mjs`, `mcpcalls.mjs` | 13, 47 | no browser; `npm run build:mcp` first |
 
 The five commits made in a cloud session on 2026-12-06 (camera during drag-pan, performance mode, hide / show, MCP 45 ->
 32 tools) were tested there; the 1.3.0 features above were last tested on the PC before them. Software WebGL makes frame

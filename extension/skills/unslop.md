@@ -59,7 +59,7 @@ Cutting and layout come first because everything after depends on them. Words co
 
 **6. Colour.** One ramp of dark-to-light tinted toward the world, three text roles from it, one accent. The accent marks what is selected and the one main action, nothing else. Rarity, team, health and currency keep their own colours, and only on the thing they describe. Take out gradients between two hues, coloured glows, neon outlines and colour fog behind panels.
 
-**7. Shape and material.** One way of making a surface: flat plate, cut corner, torn paper, wooden frame, thick outline. One corner shape for each kind of thing. Inner radius = outer radius minus the padding between them. Put the material in the panel's edge or the title bar, not over the whole surface.
+**7. Shape and material.** One way of making a surface: flat plate, cut corner, torn paper, wooden frame, thick outline. One corner shape for each kind of thing. Inner radius = outer radius minus the padding between them. Put the material in the panel's edge or the title bar, not over the whole surface. Cut, slanted, stepped and notched boxes are one property (`shape` on the frame, `get_guide` topic `shapes`), so there is no reason to fall back on `cornerRadius: 16`.
 
 **8. Icons and pictures.** Real item art, large, in place of an icon in a tinted square. Emoji out. One icon set, one size, one line weight, in the colour of the text beside it. Missing art: a plain frame named `Picture needed: <what>`, never decoration to fill the hole.
 

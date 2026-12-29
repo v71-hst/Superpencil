@@ -8,5 +8,8 @@
   "dependencies": {
     "pngjs": "^7.0.0",
     "puppeteer-core": "^23.11.1"
+  },
+  "devDependencies": {
+    "jsdom": "^31.3.0"
   }
 }

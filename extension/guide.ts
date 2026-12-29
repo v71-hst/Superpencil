@@ -1,4 +1,6 @@
 // Reference text returned by the get_guide tool (GUIDE without a topic; GUIDE_TOPICS for get_guide topic).
+import { SHAPE_GROUPS, SHAPE_PRESETS } from '../src/model/shapePresets';
+
 export const GUIDE = `# .pen format and editing guide (Superpencil MCP)
 
 ## Workflow
@@ -7,17 +9,22 @@ export const GUIDE = `# .pen format and editing guide (Superpencil MCP)
 3. apply_operations to edit (atomic batch = one undo step for the user).
 4. screenshot the frame you changed and lint_design, then fix anything that looks wrong.
 5. file (action "save") when done if the user wants it saved; file (action "release") if another chat needs it.
-More detail on demand: get_guide with topic drawing, reference, video, import, sections or roblox.
+More detail on demand: get_guide with topic shapes, drawing, reference, video, import, sections or roblox.
 
 ## Document
 { "version": "2.21", "children": [ ...top-level nodes ], "variables": {...}, "themes": {...} }
 Every node has "type" and a unique "id" (no "/"). Omit ids on insert and they are generated.
+An id that is taken already gets a new one: the result lists them as renamed { "<yours>": "<new>" }, and later operations of the
+same batch that name yours mean the new layer.
 Top-level nodes are positioned on the canvas with x/y. Usually each screen is a top-level frame.
 
 ## Node types
 frame      container. layout: "none" (children use x/y) | "vertical" | "horizontal" (default horizontal).
            gap, padding (n | [v,h] | [t,r,b,l]), justifyContent: start|center|end|space_between|space_around,
            alignItems: start|center|end, clip: true to hide overflow, cornerRadius (n | [tl,tr,br,bl]).
+           shape (also on rectangle): the outline when it is not a plain box, e.g. "corners: cut 18" or "corners: round 18\ntop: notch(center,
+           84, deep 34, smooth 14)". Cut, squircle, concave and stepped corners, notches, tabs, speech-bubble tails, arrow points,
+           slants, waves, holes. It keeps its size at any width and holds children: use it, never a path, for such boxes (topic "shapes").
 group      plain container without its own box.
 rectangle, ellipse (innerRadius 0..1, startAngle, sweepAngle), polygon (polygonCount), line
 path       geometry: SVG path data; viewBox [x,y,w,h] maps it onto width×height.
@@ -105,6 +112,7 @@ Turn artwork you reuse into a component (reusable: true on the frame) instead of
 AI Pen drawings (ai_pen_draw, watched by the user) go in passes: get_guide topic "drawing". Remaking a reference 1:1:
 topic "reference". Videos: topic "video". Imports (Figma, HTML, background removal, tracing): topic "import".
 Prefer icon nodes for standard UI icons and frames/shapes/gradients for decoration; use SVG for custom artwork.
+A box with an unusual outline (cut corners, notch, tab, tail, ribbon, ticket) is a frame with shape, not SVG: topic "shapes".
 
 ## Scripts (generated content)
 A script node runs a JavaScript file and draws the nodes it returns inside its box:
@@ -164,6 +172,40 @@ screenshot at full size and as a thumbnail) before you call anything finished.
 
 // The detail the tool descriptions leave out, read only when needed (get_guide topic).
 export const GUIDE_TOPICS: Record<string, string> = {
+  shapes: `# Shapes (the shape property; SVG Playground in the editor)
+A frame or rectangle can have shape: a few words that say what its outline is. The box gives the size, the words give corners and
+edges in pixels, so nothing stretches: change width or height, or use fill_container, and the notch stays as it is. The frame still
+holds children, lays them out, clips to the shape (clip: true), and its fill, stroke, shadow and mask follow it. Set it like any
+property: { "op": "update", "id": "...", "props": { "shape": "corners: cut 18, sharp" } }. null makes it a plain box again.
+The user can change the same thing by hand: handles on the canvas, the Shape section, or SVG Playground.
+
+One thing per line (or separated by ;):
+corners: <style> <size>            all four. Styles: round, squircle, concave, cut, step, sharp, pill (full round, no size)
+corners: cut 18, sharp             top left and bottom right, then the other two. Four entries: clockwise from the top left
+corners: cut 40x16                 different along the side and down it
+top-right: concave 30              one corner on its own (top-left, top-right, bottom-right, bottom-left)
+<edge>: <feature>(<place>, <width>, <options>)     edge: top, right, bottom, left, sides (left and right) or all
+skew: 34                           pushes the top to the right (below 0: left), inside the box
+hole: circle(x, y, size) | slot(x, y, width, height, round 6) | dots(x, size, gap 8)      a dotted tear line runs top to bottom
+No corners line: the layer's cornerRadius counts.
+Places: start, center, end, 40 (pixels from the left or top), end-40, 30%.
+
+notch(center, 84, deep 34, smooth 14)      soft dip, for a round button in a bar
+bump(center, 84, high 26, smooth 16)       the same, outwards
+bite(center, 28)                           half a circle cut out
+tab(start, 108, high 34, round 10, foot 12)     stands on the edge; at start or end it is flush with the side. in: cut into the box
+tail(26%, 26, deep 18, lean -12)           pointer of a bubble; lean moves its tip; round 3 softens it
+Whole edge, one per edge: point(26) or point(20, in), slant(34), wave(60, deep 16), zigzag(20, deep 9), scallop(12, gap 8)
+Any feature takes in or out.
+
+What sticks out (tabs, tails, bumps, points) lies OUTSIDE the box: children and padding are not affected, so leave room for it
+beside the box. In Roblox a shaped box becomes one picture behind its contents; with corners only it is a small 9-slice that
+serves every size. A few shaped things per screen say more than one on every box.
+Mistakes in a recipe are reported by apply_operations and lint_design; the rest of the recipe still counts.
+
+## The library (copy a line, change the numbers; width × height is only what it was drawn at)
+${SHAPE_GROUPS.map(g => `${g.name}\n${SHAPE_PRESETS.filter(p => p.group === g.id).map(p => `  ${p.name} (${p.w}×${p.h}): ${p.shape.replace(/\n/g, '; ')}`).join('\n')}`).join('\n')}`,
+
   roblox: `# A design in Roblox Studio (export_roblox)
 Do not measure a design from get_tree or screenshots: export_roblox works out every object and value exactly.
 Building it yourself (the usual way): action "sheet" lists every object with its properties, in Studio's own words.
@@ -231,7 +273,11 @@ Then build the SVG from the numbers (a viewBox the size of the image keeps coord
 ai_pen_draw (match_aspect: true) or insert_svg, and run compare_to_reference (path or reference_id; tolerance, default
 48, is the per-channel difference still counted as a match). It renders the drawing at the reference's pixel size and
 returns the score, the worst areas in reference and frame coordinates, and reference | render | difference, plus
-close-ups. Fix the areas it lists and compare again. Do not write your own measuring scripts: these tools are the
+close-ups. Fix the areas it lists and compare again.
+Small parts get lost in a score and in a full-size screenshot: screenshot every icon and small mark you drew on its own, enlarged
+(id of that layer, max_size 512), next to a zoom of the same spot in the reference, and fix it until it is the same thing. A
+standard icon (gear, arrow, controller) is an icon node or taken from a library, not typed from memory.
+Panels, bars and buttons with cut corners, notches or slants are frames with a shape (topic "shapes"), not paths. Do not write your own measuring scripts: these tools are the
 workflow.`,
 
   video: `# Reading a video (read_video)

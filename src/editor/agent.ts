@@ -6,6 +6,7 @@ import { currentTree } from './tree';
 import { clientToWorld, insertSvg, importHtml, insertImported, removeBackgroundOf, vectorizeNode, worldRectOf, zoomToKeys } from './ops';
 import { nodeScreenRect, nodeSize } from './measure';
 import { flushEdits } from './host';
+import { layerOutline, shapeOf } from '../model/shape';
 import { applyOperations, describe, nodeJson, outline, searchNodes, type Operation } from '../model/operations';
 import { defaultTheme, isVarRef } from '../model/resolve';
 import { displayName } from '../model/doc';
@@ -150,6 +151,11 @@ export async function checkLayout(rootKey?: string): Promise<string[]> {
       const missing = iconMissing(String(p.library ?? p.iconFontFamily ?? 'lucide'), String(p.icon ?? p.iconFontName ?? ''));
       if ((n.type === 'icon' || n.type === 'icon_font') && missing) issues.push(`error: ${label(n)} icon "${p.icon ?? p.iconFontName}" not found in library "${p.library ?? p.iconFontFamily ?? 'lucide'}"`);
       if ((r.width < 0.5 || r.height < 0.5) && n.type !== 'group' && n.type !== 'line' && n.type !== 'path') issues.push(`warning: ${label(n)} has zero size`);
+      if (typeof p.shape === 'string') {
+        const own = propsOf({ doc: s.doc! }, n), size = nodeSize(n.key);
+        const o = size && layerOutline(n.type, own, size.w, size.h);
+        if (o) for (const text of [...shapeOf(own.shape).problems, ...o.problems]) issues.push(`warning: ${label(n)} shape: ${text}`);
+      }
       if (p.clip === true && n.children.length) {
         for (const c of n.children) {
           if (c.props.enabled === false) continue;

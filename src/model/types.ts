@@ -4,6 +4,8 @@ export type PenNode = {
   id: string;
   name?: string;
   children?: PenNode[];
+  /** Frames and rectangles: the outline in a few words (model/shape.ts), instead of a plain box. */
+  shape?: string;
   [key: string]: any;
 };
 

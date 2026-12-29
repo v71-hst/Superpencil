@@ -1,7 +1,7 @@
 // Editor chrome: the top bar (sidebar toggle, file name, tools, AI lock, zoom menu, Present), the Sections viewer
 // bar, the layer search of the left panel, and toasts.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { FolderDown, Gamepad2, History, MonitorSmartphone } from 'lucide-react';
+import { FolderDown, Gamepad2, History, MonitorSmartphone, Shapes } from 'lucide-react';
 import { ROBLOX_DEVICES, createRobloxScreen, robloxSettings, setRobloxSettings } from '../editor/robloxScreens';
 import {
   ChevronDown,
@@ -61,6 +61,8 @@ import { sectionsOf, viewerSections } from '../editor/sections';
 import { createAssetFile } from './AssetControls';
 import { setReviewMode } from '../editor/review';
 import { startTour } from './Tour';
+import { openPlayground } from '../editor/playground';
+import { recipeOf } from '../model/shape';
 
 const SHAPES = [
   { tool: 'rect', label: 'Rectangle', kbd: 'R', Icon: Square },
@@ -97,12 +99,25 @@ export function TopBar() {
       <div className="tb-pill fixed">
         <ZoomMenu />
       </div>
+      <div className="tb-pill fixed tb-playground">
+        <button className="tool" title="SVG Playground: make shapes with notches, tabs, tails and waves that keep their size" onClick={() => openPlayground(shapedSelection())}>
+          <Shapes strokeWidth={1.75} />
+          <span className="tool-name">Playground</span>
+        </button>
+      </div>
       <button className="tb-present" title="Present from the selected frame" onClick={present}>
         <Play strokeWidth={2} />
         <span>Present</span>
       </button>
     </div>
   );
+}
+
+/** The selected layer when it has a shape: the Playground opens on that one. */
+function shapedSelection(): string | undefined {
+  const { selection } = useStore.getState();
+  const n = selection.length === 1 ? currentTree()?.byKey.get(selection[0]) : null;
+  return n && recipeOf(n.type, n.props) ? n.key : undefined;
 }
 
 /** The Superpencil mark (media/icon.spen), in the text colour. */
@@ -177,6 +192,7 @@ function Tools() {
     { sep: true },
     { label: 'Go to anything…', icon: <Search />, kbd: 'Ctrl+P', onClick: openQuickSwitcher },
     { label: 'Find & replace', icon: <Search />, kbd: 'Ctrl+F', onClick: () => useStore.setState({ modal: 'find' }) },
+    { label: 'SVG Playground', icon: <Shapes />, onClick: () => openPlayground() },
     { label: 'See it on every device', icon: <MonitorSmartphone />, onClick: () => useStore.setState({ modal: 'devices' }) },
     { label: 'Export everything', icon: <FolderDown />, onClick: () => useStore.setState({ modal: 'exportAll' }) },
     { label: 'Export to Roblox', icon: <Gamepad2 />, onClick: () => useStore.setState({ modal: 'roblox' }) },
@@ -221,6 +237,7 @@ function Tools() {
             checked: shapeTool === s.tool,
             onClick: () => useStore.setState({ shapeTool: s.tool, tool: s.tool }),
           })),
+          { label: 'SVG Playground…', icon: <Shapes />, onClick: () => openPlayground() },
           {
             label: 'Roblox screen',
             icon: <Smartphone />,

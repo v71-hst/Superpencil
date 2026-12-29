@@ -17,6 +17,8 @@ watch.
   it uses the chat you already have.
 - **Built-in design skills.** 30 guides (layout, typography, colour, accessibility, writing, polish, review and
   more, including one against the generic "AI look") that the chat reads before it designs.
+- **SVG Playground.** Notched bars, tickets, speech bubbles, ribbons, cut-corner panels: 38 shapes made of a few numbers
+  that keep their corners and cut-outs at any size.
 - **Bring your work in.** Figma files, layers copied from Figma, web pages, HTML and SVG all import as editable layers.
 - **Plain files.** `.spen` is JSON next to your code. It holds exactly what pen.dev's `.pen` holds, so both open
   directly and convert either way without losing anything.
@@ -202,6 +204,19 @@ just say "polish this" or "review this screen".
   layer's content or backdrop as textures. Settings get sliders and colour pickers automatically.
 - Editing a `.js`, `.glsl` or image file next to your design updates the canvas by itself.
 
+**SVG Playground**
+- Open it from the top bar, the shapes menu or the **…** menu; right-click a frame for *Give it a shape…*.
+- Pick one of 38 shapes, then drag its handles or type numbers: round, squircle, concave, cut or stepped corners, and
+  notches, bumps, bites, tabs, tails, points, slants, waves, zigzags, scallops, holes and a skew. Click a feature to add it,
+  or drag it onto an edge.
+- A shape is not a drawing: it stays a frame that holds children, lays them out and can fill its parent, and its corners and
+  notches keep their size when it is resized. A strip under the shape shows it narrower, wider and taller.
+- **Use in design** puts it on the canvas. There the same handles are on the selected layer, and its numbers in the *Shape*
+  section of the design panel. Save your own shapes, copy one as SVG, path or CSS, or right-click *Turn into points* to edit
+  it with the pen tool.
+- Each shape is a short text in the file, such as `corners: round 18` and `top: notch(center, 84, deep 34, smooth 14)`, which
+  your AI chat reads and writes too. pen.dev keeps it but draws a plain box.
+
 **Vectors and images**
 - **Pen tool** (P): click for corners, click and drag for curves. Double-click a path (or select it and press Enter)
   to edit its points: move anchors and handles, click the outline to add a point, double-click a point to switch
@@ -283,12 +298,18 @@ just say "polish this" or "review this screen".
 ## What's new
 
 ### 2.1.2
+- **SVG Playground**: make UI shapes out of a few numbers instead of drawing them. 38 to start from (notched bars, tickets,
+  bubbles, tabs, ribbons, shields, sci-fi and slanted panels), handles to drag, any edge or corner changed on its own. They
+  are real frames that hold content and never stretch, and they export to HTML, SVG and Roblox (corner-only shapes as one
+  small 9-slice picture for every size). Your AI chat makes them with one line.
 - **Unslop a screen**: say "unslop this" in a chat. It lists what looks AI-made, takes a direction from your game, and
   rebuilds the screen on a copy beside the original: what to cut, layout, spacing, words, type, colour, shape, pictures,
   states. Adapted for games from [unslop](https://github.com/heydamir/unslop) by Damir Sokolovsky (CC BY 4.0).
 - **New `game-ui` guide**: margins, gaps, row and slot sizes, text sizes and shop layouts, measured from about 115 screens of
   more than 70 released games, with the Xbox and TV reading rules. 30 design skills in all.
 - **Fixed**: text with a gradient fill was drawn as a solid bar.
+- **Fixed**: when an AI chat added layers with ids that were already used, its next changes could land on the old layers. It
+  now gets told the new ids, and what points at them follows. Duplicating a component keeps its states and overrides.
 
 ### 2.1.1
 - **Export to Roblox, made new** ("…" menu; still experimental). It builds a frame as real Roblox UI and then measures the

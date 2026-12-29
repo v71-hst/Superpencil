@@ -11,6 +11,7 @@ import { Canvas } from './ui/Canvas';
 import { LeftPanel } from './ui/LeftPanel';
 import { RightPanel } from './ui/RightPanel';
 import { DevicePreview } from './ui/DevicePreview';
+import { Playground } from './ui/Playground';
 import { Tour } from './ui/Tour';
 import { FpsMeter, SectionBar, Toast, TopBar } from './ui/Chrome';
 import { Modals, openFigmaImport } from './ui/Modals';
@@ -150,6 +151,9 @@ export function App() {
           </ErrorBoundary>
           <ErrorBoundary name="devices" resetKey={doc}>
             <DevicePreview />
+          </ErrorBoundary>
+          <ErrorBoundary name="playground" resetKey={doc}>
+            <Playground />
           </ErrorBoundary>
         </ErrorBoundary>
       ) : inVsCode && loadError ? (

@@ -1,7 +1,7 @@
 // The design panel when nothing is selected: instead of an empty space it says where you are and lists what you can
 // do next, each with its shortcut, so a new user never has to guess where to start.
 import React from 'react';
-import { ChevronRight, Compass, Component, FileDown, Frame, Keyboard, Palette, PanelRight, PenLine, Search, SlidersHorizontal, Smartphone, Type } from 'lucide-react';
+import { ChevronRight, Compass, Component, FileDown, Frame, Keyboard, Palette, PanelRight, PenLine, Search, Shapes, SlidersHorizontal, Smartphone, Type } from 'lucide-react';
 import { useStore } from '../editor/store';
 import { showPanel } from '../editor/chromeSpace';
 import { setDesignPanel } from '../editor/designPanel';
@@ -10,6 +10,7 @@ import { ROBLOX_DEVICES, createRobloxScreen } from '../editor/robloxScreens';
 import { openQuickSwitcher } from './QuickSwitcher';
 import { importImage } from './Chrome';
 import { startTour } from './Tour';
+import { openPlayground } from '../editor/playground';
 import { useMenu, type MenuItem } from './common';
 
 function Row({ icon, label, meta, more, onClick }: { icon: React.ReactNode; label: string; meta?: string; more?: boolean; onClick: (e: React.MouseEvent) => void }) {
@@ -73,6 +74,7 @@ export function StartPanel() {
           <Row icon={<Frame />} label="Draw a screen" meta="F" onClick={() => setTool('frame')} />
           <Row icon={<Type />} label="Write text" meta="T" onClick={() => setTool('text')} />
           <Row icon={<PenLine />} label="Ask your AI to draw it" meta="Shift+P" onClick={() => setTool('aipen')} />
+          <Row icon={<Shapes />} label="Make a shape" meta="SVG Playground" onClick={() => openPlayground()} />
           <Row icon={<Smartphone />} label="Roblox screen" meta="Phone, PC…" more onClick={devices} />
           <Row icon={<FileDown />} label="Import" meta="Picture, Figma, web" more onClick={imports} />
         </div>

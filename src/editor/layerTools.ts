@@ -9,7 +9,7 @@ import { renderNodeImage } from '../skia/offscreen';
 
 /** What "style" means: how a layer looks, not where it is, how big, or what it says. */
 const STYLE_KEYS = [
-  'fill', 'stroke', 'strokeWidth', 'strokeAlignment', 'strokeDash', 'cornerRadius', 'effect', 'opacity', 'blendMode',
+  'fill', 'stroke', 'strokeWidth', 'strokeAlignment', 'strokeDash', 'cornerRadius', 'shape', 'effect', 'opacity', 'blendMode',
   // text
   'fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'lineHeight', 'letterSpacing', 'textAlign', 'textAlignVertical', 'textDecoration', 'textTransform',
 ];

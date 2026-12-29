@@ -7,6 +7,8 @@ import { makeAutoLayout, tidyUp } from '../editor/tidy';
 import { askAbout } from '../editor/comments';
 import { openRenameMany } from '../editor/rename';
 import { selectedInstances } from '../editor/swap';
+import { canBecomePath, canHaveShape, openPlayground, shapeToPath } from '../editor/playground';
+import { recipeOf } from '../model/shape';
 import {
   ArrowDownToLine,
   ArrowUpToLine,
@@ -24,6 +26,8 @@ import {
   MessageSquare,
   Pencil,
   Scissors,
+  Shapes,
+  Spline,
   CopyPlus,
   Trash2,
   Type,
@@ -74,7 +78,7 @@ export function openContextMenu(x: number, y: number, where: 'canvas' | 'layers'
   set({ x, y, where });
 }
 
-async function copyText(text: string, what: string) {
+export async function copyText(text: string, what: string) {
   try {
     await writeClipboard(text);
     useStore.getState().notify(`Copied ${what}`);
@@ -179,6 +183,8 @@ function items(o: NonNullable<Open>): MenuItem[] {
       out.push({ label: 'Detach instance', icon: <Unlink />, onClick: () => detachInstance(one.key) });
     } else {
       out.push({ label: isComponent ? 'Remove component' : 'Create component', icon: <Component />, kbd: 'Ctrl+Alt+K', onClick: toggleComponent });
+      if (canHaveShape(one)) out.push({ label: recipeOf(one.type, one.props) ? 'Edit in SVG Playground' : 'Give it a shape…', icon: <Shapes />, onClick: () => openPlayground(one.key) });
+      if (canBecomePath(one.key)) out.push({ label: 'Turn into points', icon: <Spline />, onClick: () => shapeToPath(one.key) });
     }
   }
   if (!one && instances.length) out.push({ sep: true }, { label: `Swap ${instances.length === 1 ? 'the component' : `${instances.length} components`}…`, icon: <ArrowRightLeft />, onClick: () => useStore.setState({ modal: 'swap' }) });

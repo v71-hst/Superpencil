@@ -28,7 +28,8 @@ export function Modals() {
     return () => window.removeEventListener('keydown', onKey);
   }, [modal]);
   // 'devices' opens the panel along the bottom (DevicePreview.tsx), which leaves the canvas free.
-  if (!modal || modal === 'devices') return null;
+  // 'playground' draws its own screen (Playground.tsx); Escape above closes it too.
+  if (!modal || modal === 'devices' || modal === 'playground') return null;
   const close = () => useStore.setState({ modal: null });
   const titles: Record<string, string> = { shortcuts: 'Keyboard Shortcuts', variables: 'Variables & Themes', settings: 'Settings', about: 'About', find: 'Find & Replace', lint: 'Design Lint', importHtml: 'Import a web page or HTML', importFigma: 'Import from Figma', history: 'Version history', exportAll: 'Export everything', rename: 'Rename layers', swap: 'Swap component', roblox: 'Export to Roblox' };
   const widths: Partial<Record<string, number>> = { settings: 560, about: 560, find: 560, lint: 560, importHtml: 560, importFigma: 560, history: 820, exportAll: 760, rename: 520, swap: 660, roblox: 760 };
