@@ -22,7 +22,7 @@ Roblox UI runs on everything from a small phone held sideways to a 4K monitor to
 
 ## Sizes to start from
 
-- Reference frame 1920 × 1080; safe margin 24–32 from each edge beyond the reserved areas. Phone check frame 812 × 375.
+- Reference frame 1920 × 1080; safe margin 40–64 from each edge beyond the reserved areas (shipped HUDs sit at about 56; `game-ui` has the measured sizes for HUDs, shops and inventories). Phone check frame 812 × 375.
 - HUD text 24–32 on the reference frame (it will scale down); panel titles 36–48; body 24–28. Minimum on-phone result about 14.
 - Buttons 64–96 high on the reference frame; hotbar slots 80–96 square with 8–12 gaps.
 - Shop and inventory grids: 4–6 columns on desktop, 3–4 on phone; cells square, 12–16 gaps, item picture, name, price row.

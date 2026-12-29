@@ -15,7 +15,7 @@ watch.
 - **Your AI chat is a second designer.** It edits in batches you can undo, takes screenshots to check its own work,
   answers comments pinned on the canvas and draws vector art stroke by stroke with **AI Pen**. No sign-in or API keys:
   it uses the chat you already have.
-- **Built-in design skills.** 28 guides (layout, typography, colour, accessibility, writing, polish, review and
+- **Built-in design skills.** 30 guides (layout, typography, colour, accessibility, writing, polish, review and
   more, including one against the generic "AI look") that the chat reads before it designs.
 - **Bring your work in.** Figma files, layers copied from Figma, web pages, HTML and SVG all import as editable layers.
 - **Plain files.** `.spen` is JSON next to your code. It holds exactly what pen.dev's `.pen` holds, so both open
@@ -90,8 +90,8 @@ How working together goes:
 
 ### Design skills
 
-The MCP server carries 28 design skills, written for this editor. A chat loads the ones that fit before it
-designs, restyles or reviews, and runs each skill's checklist before it calls the work finished. Twelve are about craft
+The MCP server carries 30 design skills, written for this editor. A chat loads the ones that fit before it
+designs, restyles or reviews, and runs each skill's checklist before it calls the work finished. Thirteen are about craft
 and apply to every design:
 
 | Skill | What it covers |
@@ -106,10 +106,11 @@ and apply to every design:
 | `transitions` | Motion: durations, easing, which transition for which navigation |
 | `transitions-dev` | Motion specs for developers, with CSS and Roblox TweenService examples |
 | `accessibility` | WCAG 2.2 AA: contrast, target sizes, focus, colour-blind-safe choices |
+| `unslop` | Fixing a screen that already looks AI-made, step by step, on a copy: audit, direction, nine passes. Adapted from [unslop](https://github.com/heydamir/unslop) by Damir Sokolovsky (CC BY 4.0) |
 | `polish` | The finishing pass, in order |
 | `interface-review` | A structured critique with ranked findings |
 
-Seven are for a kind of work, and seven for a technique:
+Ten are for a kind of work, and seven for a technique:
 
 | Skill | What it covers |
 |---|---|
@@ -117,6 +118,7 @@ Seven are for a kind of work, and seven for a technique:
 | `mobile` | Phone apps and phone-sized game menus |
 | `app-screens` | Web and desktop apps, dashboards, admin tools |
 | `decks` | Slides, pitch decks, talks |
+| `game-ui` | HUDs, shops, inventories and menus for any engine, with sizes and spacing measured from more than 70 released games |
 | `roblox-ui` | Roblox HUDs, shops, inventories, menus, built the way Studio builds them |
 | `data-tables` | Tables, leaderboards, comparison grids |
 | `charts` | Bars, lines, donuts, rings, stat tiles, game stat bars |
@@ -279,6 +281,14 @@ just say "polish this" or "review this screen".
 ---
 
 ## What's new
+
+### 2.1.2
+- **Unslop a screen**: say "unslop this" in a chat. It lists what looks AI-made, takes a direction from your game, and
+  rebuilds the screen on a copy beside the original: what to cut, layout, spacing, words, type, colour, shape, pictures,
+  states. Adapted for games from [unslop](https://github.com/heydamir/unslop) by Damir Sokolovsky (CC BY 4.0).
+- **New `game-ui` guide**: margins, gaps, row and slot sizes, text sizes and shop layouts, measured from about 115 screens of
+  more than 70 released games, with the Xbox and TV reading rules. 30 design skills in all.
+- **Fixed**: text with a gradient fill was drawn as a solid bar.
 
 ### 2.1.1
 - **Export to Roblox, made new** ("…" menu; still experimental). It builds a frame as real Roblox UI and then measures the

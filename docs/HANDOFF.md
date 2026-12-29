@@ -1,4 +1,4 @@
-# Hand-over: Superpencil 2.1.1, December 2026
+# Hand-over: Superpencil 2.1.2, December 2026
 
 For a Claude Code session in the cloud (claude.ai/code or the Claude app) picking this project up from a session on
 the owner's Windows PC. Read this first, then `docs/SKIA_REWORK.md` (its status log is the running hand-over between
@@ -8,12 +8,12 @@ sessions) and `tests/README.md`.
 
 A VS Code extension that edits `.spen` / `.pen` design files (pen.dev's JSON format) in a visual editor, plus an MCP
 server so Claude Code and Codex chats can read and edit designs. The owner designs Roblox game UI with it and shares it
-with a friend. Repository: `v71-hst/Superpencil`. Version **2.1.1** (2.1.0's ten features plus a new Roblox export) is the current one; the owner makes the GitHub release by hand.
+with a friend. Repository: `v71-hst/Superpencil`. Version **2.1.2** (2.1.1's new Roblox export, plus the `unslop` and `game-ui` skills and a fix for gradient text) is the current one; the owner makes the GitHub release by hand.
 
 - Editor: React + zustand in `src/`, canvas drawn by Skia (CanvasKit, WebAssembly) in `src/skia/`. There is no other
   renderer.
 - Extension host: `extension/extension.ts` (custom editor, per-window HTTP bridge in `bridge.ts`), MCP server in
-  `extension/mcp.ts` (32 tools; how-to text in `extension/guide.ts`), design skills in `extension/skills/*.md` (28).
+  `extension/mcp.ts` (32 tools; how-to text in `extension/guide.ts`), design skills in `extension/skills/*.md` (30).
 - Browser build for development and tests: `node start.mjs <folder>` serves the editor at
   `http://127.0.0.1:5178/?file=<name>.spen` (`PEN_NO_OPEN=1` keeps it from opening a browser; `PEN_PROD=1` serves the
   production bundle).
@@ -150,7 +150,7 @@ What to run and what was expected last time (full list with arguments in `tests/
 | Suite | Last result | Notes |
 |---|---|---|
 | `uishot.mjs $U <out prefix>` | screenshots | look at both themes, menus, a narrow pane: first look at 2.0.0 and 2.1.0 |
-| `tidy-unit`, `colors-unit`, `devices-unit`, `export-unit`, `history-unit`, `rename-unit`, `slice-unit`, `swap-unit`, `comments-unit`, `slice-draw`, `roblox-unit`, `roblox-draw` | all pass | no browser; `slice-draw` runs the real painter with Skia in node |
+| `tidy-unit`, `colors-unit`, `devices-unit`, `export-unit`, `history-unit`, `rename-unit`, `slice-unit`, `swap-unit`, `comments-unit`, `slice-draw`, `roblox-unit`, `roblox-draw`, `textfill-draw` | all pass | no browser; `slice-draw` and `textfill-draw` run the real painter with Skia in node |
 | `tidy.mjs $U`, `colors.mjs $U <shot dir>`, `devices.mjs $U <shot dir>`, `exportall.mjs $U <shot prefix>`, `history.mjs $U`, `extras.mjs $U <shot dir>` | **never run** | new in 2.1.0; a failure can be the test's own mistake: check both |
 | `features.mjs $U` | 20 | its Roblox check was rewritten for 2.1.1 and has not run |
 | `v1.mjs $U <shot dir>` | 55 (49 without the private Figma samples) | the samples are not in the repo |
@@ -163,7 +163,7 @@ What to run and what was expected last time (full list with arguments in `tests/
 | `stress.mjs $U 150 7` | 0 issues | random pan / zoom / select / drag / MCP |
 | `video.mjs $U` | 15 (14 without ffmpeg) | `read_video` |
 | `claudeconfig.mjs` | 9 | no browser; MCP registration without the `claude` command |
-| `skills.mjs`, `mcpcalls.mjs` | 12, 37 | no browser; `npm run build:mcp` first |
+| `skills.mjs`, `mcpcalls.mjs` | 13, 37 | no browser; `npm run build:mcp` first |
 
 The five commits made in a cloud session on 2026-12-06 (camera during drag-pan, performance mode, hide / show, MCP 45 ->
 32 tools) were tested there; the 1.3.0 features above were last tested on the PC before them. Software WebGL makes frame

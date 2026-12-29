@@ -9,6 +9,7 @@ import colors from './colors.md';
 import dataTables from './data-tables.md';
 import decks from './decks.md';
 import flowMap from './flow-map.md';
+import gameUi from './game-ui.md';
 import generative from './generative.md';
 import importCleanup from './import-cleanup.md';
 import interfaceSkill from './interface.md';
@@ -27,6 +28,7 @@ import transitionsDev from './transitions-dev.md';
 import typography from './typography.md';
 import ui from './ui.md';
 import unAi from './un-ai.md';
+import unslop from './unslop.md';
 import vectorArt from './vector-art.md';
 import writing from './writing.md';
 
@@ -56,6 +58,7 @@ export const SKILLS: DesignSkill[] = [
   skill('transitions', transitions),
   skill('transitions-dev', transitionsDev),
   skill('accessibility', accessibility),
+  skill('unslop', unslop),
   skill('polish', polish),
   skill('interface-review', interfaceReview),
   // What is being made.
@@ -63,6 +66,7 @@ export const SKILLS: DesignSkill[] = [
   skill('mobile', mobile),
   skill('app-screens', appScreens),
   skill('decks', decks),
+  skill('game-ui', gameUi),
   skill('roblox-ui', robloxUi),
   skill('data-tables', dataTables),
   skill('charts', charts),
@@ -79,7 +83,9 @@ export const SKILLS: DesignSkill[] = [
 ];
 
 const ALIASES: Record<string, string> = {
-  unai: 'un-ai', 'un-ai': 'un-ai', 'less-ai': 'un-ai', deslop: 'un-ai',
+  unai: 'un-ai', 'un-ai': 'un-ai', 'less-ai': 'un-ai',
+  slop: 'unslop', deslop: 'unslop', 'de-slop': 'unslop', 'un-slop': 'unslop', 'ai-slop': 'unslop', 'anti-slop': 'unslop',
+  unslopify: 'unslop', unslopping: 'unslop',
   a11y: 'accessibility', color: 'colors', colour: 'colors', colours: 'colors',
   type: 'typography', fonts: 'typography', copy: 'writing', 'ux-writing': 'writing', text: 'writing',
   review: 'interface-review', critique: 'interface-review', audit: 'interface-review',
@@ -89,7 +95,8 @@ const ALIASES: Record<string, string> = {
   'mobile-app': 'mobile', phone: 'mobile', ios: 'mobile', android: 'mobile',
   'web-app': 'app-screens', app: 'app-screens', dashboard: 'app-screens', admin: 'app-screens', saas: 'app-screens',
   slides: 'decks', deck: 'decks', presentation: 'decks', pitch: 'decks',
-  roblox: 'roblox-ui', hud: 'roblox-ui', 'game-ui': 'roblox-ui',
+  roblox: 'roblox-ui',
+  game: 'game-ui', games: 'game-ui', hud: 'game-ui', 'game-hud': 'game-ui', shop: 'game-ui', inventory: 'game-ui', loadout: 'game-ui',
   table: 'data-tables', tables: 'data-tables', leaderboard: 'data-tables',
   chart: 'charts', graphs: 'charts', dataviz: 'charts', 'data-viz': 'charts',
   whiteboard: 'board', research: 'board', plan: 'board', planning: 'board', moodboard: 'board', compare: 'board',
@@ -119,7 +126,7 @@ ${SKILLS.map(s => `- ${s.name} (${s.title}): use when ${s.when}`).join('\n')}
 Which to load:
 - A new screen, page or flow from nothing: un-ai, interface, layout, typography, colors, ui, writing, plus the one
   that names what you are making: landing (marketing and product pages), mobile (phone apps), app-screens (web and
-  desktop apps, dashboards), decks (slides), roblox-ui (Roblox HUDs, shops, menus).
+  desktop apps, dashboards), decks (slides), game-ui (HUDs, shops, inventories, menus), plus roblox-ui for Roblox.
 - Adding to or changing an existing design: layout, ui, plus typography / colors / writing for what you touch.
   Match the file's own variables and components first.
 - A table, leaderboard or comparison grid: data-tables. Any chart, ring or stat tile: charts.
@@ -130,10 +137,11 @@ Which to load:
 - Research, comparing options, planning, mood boards, briefs: board (lay information out; do not design an app
   about the topic). Site maps, user flows, wiring a prototype: flow-map.
 - Turning a design into HTML, CSS, React or Tailwind, or keeping code and design in step: to-code.
-- "Make it look better / less generic / less AI": un-ai, then polish.
+- "Unslop this", "make it look less AI / less generic", or a screen an AI just made: unslop (plus game-ui for a game).
+  It changes a copy, in order. "Make it look better" for a screen that is already designed: polish.
 - Finishing, or "polish this": polish, accessibility.
 - "Review / critique / audit this": interface-review (it calls on the others).
 - Anything that moves, or a prototype: transitions; handing motion to code (CSS, Roblox): transitions-dev.
-- Game UI (HUDs, menus, shops): each skill has game notes; un-ai's "Game UI" section first; roblox-ui for Roblox.
+- Game UI (HUDs, menus, shops): game-ui first (sizes and layouts measured from shipped games); roblox-ui for Roblox.
 
 The user's own brand, references and instructions always win over a skill's defaults.`;

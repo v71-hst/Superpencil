@@ -1,6 +1,6 @@
 # Un-AI
 
-> Use when: designing anything from a blank frame, and whenever a design looks generic, templated or "AI-made" — or the user says so. Read this before the first screen of any new design, and again before showing it.
+> Use when: designing anything from a blank frame, and whenever a design looks generic, templated or "AI-made" — or the user says so. Read this before the first screen of any new design, and again before showing it. To fix a screen that already exists, step by step, load unslop; for a game, game-ui as well.
 
 ## The idea
 

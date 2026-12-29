@@ -8,8 +8,8 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const server = process.argv[2] ?? path.join(here, '..', 'dist', 'mcp.cjs');
 const NAMES = [
-  'un-ai', 'interface', 'layout', 'typography', 'colors', 'ui', 'writing', 'transitions', 'transitions-dev', 'accessibility', 'polish', 'interface-review',
-  'landing', 'mobile', 'app-screens', 'decks', 'roblox-ui', 'data-tables', 'charts', 'board', 'flow-map',
+  'un-ai', 'interface', 'layout', 'typography', 'colors', 'ui', 'writing', 'transitions', 'transitions-dev', 'accessibility', 'unslop', 'polish', 'interface-review',
+  'landing', 'mobile', 'app-screens', 'decks', 'game-ui', 'roblox-ui', 'data-tables', 'charts', 'board', 'flow-map',
   'kit', 'tokens', 'responsive', 'vector-art', 'generative', 'import-cleanup', 'to-code',
 ];
 
@@ -75,6 +75,9 @@ ok('several at once, by alias, with unknown names reported', several.startsWith(
 
 const byAlias = (await tool('design_skills', { names: ['roblox', 'components', 'dark-mode', 'slides'] })).content[0].text;
 ok('the new skills answer to their aliases', /^# Better Roblox UI$/m.test(byAlias) && /^# Better component kits$/m.test(byAlias) && /^# Better design tokens$/m.test(byAlias) && /^# Better decks$/m.test(byAlias));
+
+const slop = (await tool('design_skills', { names: ['unslopify', 'hud'] })).content[0].text;
+ok('unslop and game-ui answer to their aliases, and the credit to the original stays', /^# Unslop$/m.test(slop) && /^# Better game UI$/m.test(slop) && /github\.com\/heydamir\/unslop/.test(slop) && /CC BY 4\.0/.test(slop));
 
 const bad = await tool('design_skills', { names: ['nope'] });
 ok('only unknown names is an error that lists the skills', bad.isError === true && /un-ai, interface, layout/.test(bad.content[0].text));

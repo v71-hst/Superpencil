@@ -934,11 +934,15 @@ export function textParagraph(ck: CanvasKit, p: any, maxWidth: number | null, fo
     applyRoundingHack: false,
   });
   const builder = ck.ParagraphBuilder.MakeFromFontCollection(style, fontCollection(ck));
-  if (foreground) builder.pushPaintStyle({ ...textStyle, color: undefined } as any, foreground, foreground);
+  // The third paint fills the box behind the letters, so it has to be empty.
+  const behind = foreground && new ck.Paint();
+  behind?.setColor(ck.TRANSPARENT);
+  if (foreground) builder.pushPaintStyle({ ...textStyle, color: undefined } as any, foreground, behind!);
   const content = typeof p.content === 'string' ? p.content : p.content === undefined ? '' : String(p.content);
   builder.addText(content || '​');
   const para = builder.build();
   builder.delete();
+  behind?.delete();
   layoutParagraph(para, maxWidth);
   return para;
 }
