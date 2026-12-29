@@ -2,6 +2,7 @@
 // with fills, gradients, strokes, opacity and transforms carried over and everything scaled to the target size.
 import svgpath from 'svgpath';
 import { svgPathBbox } from 'svg-path-bbox';
+import { dashOf } from '../render/paint';
 import type { PenNode } from './types';
 
 type Matrix = [number, number, number, number, number, number];
@@ -77,7 +78,7 @@ function toHexColor(c: string, opacity = 1): string | null {
 // ---------- styles ----------
 
 type Style = Record<string, string>;
-const INHERITED = ['fill', 'stroke', 'stroke-width', 'fill-opacity', 'stroke-opacity', 'fill-rule', 'stroke-linecap', 'stroke-linejoin', 'visibility', 'color', 'font-family', 'font-size', 'font-weight'];
+const INHERITED = ['fill', 'stroke', 'stroke-width', 'fill-opacity', 'stroke-opacity', 'fill-rule', 'stroke-linecap', 'stroke-linejoin', 'stroke-dasharray', 'visibility', 'color', 'font-family', 'font-size', 'font-weight'];
 const PRESENTATION = [...INHERITED, 'opacity', 'display', 'stop-color', 'stop-opacity'];
 
 function parseCssRules(doc: Document): { sel: string; decl: Style }[] {
@@ -343,6 +344,8 @@ export function svgToNodes(markup: string, opts: SvgImportOptions = {}): SvgImpo
       const scale = Math.sqrt(Math.abs(matrix[0] * matrix[3] - matrix[1] * matrix[2]));
       node.strokeWidth = Math.round((parseFloat(style['stroke-width'] ?? '1') || 1) * scale * 100) / 100;
       node.strokeAlignment = 'center';
+      const dash = dashOf((style['stroke-dasharray'] ?? '').replace(/px/g, ''));
+      if (dash) node.strokeDash = dash.map(v => Math.round(v * scale * 100) / 100);
       if (style['stroke-linecap']) node.strokeLinecap = style['stroke-linecap'];
       if (style['stroke-linejoin'] && ['miter', 'round', 'bevel'].includes(style['stroke-linejoin'])) node.strokeLinejoin = style['stroke-linejoin'];
     }

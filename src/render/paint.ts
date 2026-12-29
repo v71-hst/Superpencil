@@ -218,7 +218,24 @@ export type StrokeInfo = {
   align: 'inner' | 'center' | 'outer';
   cap?: string;
   join?: string;
+  /** Lengths along the line, drawn and left out in turn: an even number of them. Missing for a solid line. */
+  dash?: number[];
 };
+
+/** `strokeDash` as pairs of drawn and left out lengths ([6, 4]; an odd list runs twice, as in SVG), or undefined when the line is solid. */
+export function dashOf(v: any): number[] | undefined {
+  const list = (Array.isArray(v) ? v : typeof v === 'string' ? v.trim().split(/[\s,]+/) : v === undefined || v === null ? [] : [v]).map(Number);
+  if (!list.length || list.some(x => !isFinite(x) || x < 0)) return undefined;
+  const pairs = list.length % 2 ? [...list, ...list] : list;
+  // Nothing left out is a solid line; nothing at all would never end.
+  return pairs.some((x, i) => i % 2 === 1 && x > 0) ? pairs : undefined;
+}
+
+/**
+ * Where the line of a shape lies. A dash with round ends on a line that is cut off at the shape's edge would be half a
+ * dash, so those lie on the edge.
+ */
+export const strokeSide = (s: StrokeInfo, align: StrokeInfo['align']): StrokeInfo['align'] => (s.dash && s.cap === 'round' ? 'center' : align);
 
 export function normalizeStroke(p: any, defaultAlign: StrokeInfo['align']): StrokeInfo | null {
   let s = p.stroke;
@@ -241,7 +258,8 @@ export function normalizeStroke(p: any, defaultAlign: StrokeInfo['align']): Stro
     if (w <= 0) return null;
   }
   const a = align === 'inside' ? 'inner' : align === 'outside' ? 'outer' : align;
-  return { fills, width: w, align: a === 'inner' || a === 'outer' || a === 'center' ? a : defaultAlign, cap: p.strokeLinecap, join: p.strokeLinejoin };
+  const dash = dashOf(p.strokeDash);
+  return { fills, width: w, align: a === 'inner' || a === 'outer' || a === 'center' ? a : defaultAlign, cap: p.strokeLinecap, join: p.strokeLinejoin, ...(dash ? { dash } : {}) };
 }
 
 // ---------- effects ----------

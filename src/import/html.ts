@@ -166,7 +166,10 @@ export async function htmlToNodes(html: string, opts: HtmlImportOptions = {}): P
         out.stroke = bc[sides.findIndex(v => v > 0)]!;
         out.strokeWidth = sides.every(v => v === sides[0]) ? sides[0] : { top: sides[0], right: sides[1], bottom: sides[2], left: sides[3] };
         out.strokeAlignment = 'inner';
-        if (bs.some(s => s === 'dashed' || s === 'dotted')) out.strokeDash = bs.includes('dotted') ? [1, 3] : [6, 4];
+        // As browsers space them: round dots one apart, dashes of two or three times the width.
+        const w = Math.max(...sides);
+        if (bs.includes('dotted')) Object.assign(out, { strokeDash: [0, w * 2], strokeLinecap: 'round' });
+        else if (bs.includes('dashed')) out.strokeDash = w >= 3 ? [w * 2, w] : [w * 3, w * 2];
       }
       const radius = [st.borderTopLeftRadius, st.borderTopRightRadius, st.borderBottomRightRadius, st.borderBottomLeftRadius].map(v => {
         const first = v.split(' ')[0];
@@ -187,6 +190,12 @@ export async function htmlToNodes(html: string, opts: HtmlImportOptions = {}): P
       if (px(st.letterSpacing)) out.letterSpacing = round(px(st.letterSpacing));
       const align = st.textAlign === 'start' ? 'left' : st.textAlign === 'end' ? 'right' : st.textAlign;
       if (align === 'center' || align === 'right' || align === 'justify') out.textAlign = align;
+      const line = px((st as any).webkitTextStrokeWidth), lineColor = cssColor((st as any).webkitTextStrokeColor);
+      if (line > 0 && lineColor) {
+        // Painted before the letters, half of it is under them.
+        const under = /^stroke/.test(st.paintOrder ?? '');
+        Object.assign(out, { stroke: lineColor, strokeWidth: round(under ? line / 2 : line), strokeAlignment: under ? 'outer' : 'center' });
+      }
       const deco = st.textDecorationLine || st.textDecoration;
       if (/underline/.test(deco)) out.underline = true;
       if (/line-through/.test(deco)) out.strikethrough = true;

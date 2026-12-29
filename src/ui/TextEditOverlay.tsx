@@ -7,7 +7,7 @@ import { useStore } from '../editor/store';
 import type { Tree } from '../editor/tree';
 import { nodeRect, skiaOwns } from '../editor/measure';
 import { resolveProps } from '../model/props';
-import { fillList, isEnabled, primaryColor } from '../render/paint';
+import { fillList, isEnabled, normalizeStroke, primaryColor } from '../render/paint';
 import { ensureFont, weightNum } from '../render/fonts';
 
 const num = (v: any, d = 0) => (typeof v === 'number' && isFinite(v) ? v : d);
@@ -50,6 +50,12 @@ export function TextEditOverlay({ tree, onCommit }: { tree: Tree; onCommit: (key
     color: primaryColor(fillList(p.fill ?? '#000000').filter(isEnabled)) ?? '#000000',
     zIndex: 1,
   };
+  const outline = normalizeStroke(p, 'outer');
+  const line = outline && primaryColor(outline.fills);
+  if (outline && line && typeof outline.width === 'number') {
+    const around = outline.align === 'outer';
+    Object.assign(style, { WebkitTextStroke: `${outline.width * (around ? 2 : 1)}px ${line}`, paintOrder: around ? 'stroke fill' : undefined, strokeLinejoin: outline.join ?? 'round' });
+  }
   const content = typeof p.content === 'string' ? p.content : p.content === undefined ? '' : String(p.content);
   return (
     <div className="text-edit-overlay" style={style}>

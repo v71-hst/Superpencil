@@ -13,8 +13,8 @@ import { rootLayout, rootOf } from '../skia/layoutIndex';
 import { resolvedProps, type LayoutNode, type Mat } from '../layout/layout';
 import { iconPaths } from '../skia/icons';
 import { sliceOf } from '../model/slice';
-import { colorCss, effectList, fillList, fillsToBackground, imageTransform, isEnabled, linearEndpoints, normalizeStroke, primaryColor, type StrokeInfo, type UrlResolver } from '../render/paint';
-import { ellipseGeometry, pathGeometry, polygonGeometry } from '../render/geometry';
+import { colorCss, effectList, fillList, fillsToBackground, imageTransform, isEnabled, linearEndpoints, normalizeStroke, primaryColor, strokeSide, type StrokeInfo, type UrlResolver } from '../render/paint';
+import { dashedBox, ellipseGeometry, pathGeometry, polygonGeometry } from '../render/geometry';
 import { layerOutline, type Outline } from '../model/shape';
 import { weightNum } from '../render/fonts';
 import { meshDataUrl } from '../render/mesh';
@@ -274,7 +274,11 @@ function boxHtml(ctx: Ctx, ln: LayoutNode, p: any, root: boolean): string {
   const outline = layerOutline(ln.node.type, p, w, h);
   if (outline?.d) return shapedBoxHtml(ctx, ln, p, root, outline);
   const radius = cornerRadius(p.cornerRadius);
-  const stroke = boxStroke(normalizeStroke(p, 'inner'), ctx.resolveUrl, radius, w, h);
+  const line = normalizeStroke(p, 'inner');
+  // CSS spaces its dashes as it likes: dashed outlines are SVG, with the design's own lengths.
+  const stroke = line?.dash
+    ? { style: {}, overlay: div({ position: 'absolute', left: 0, top: 0, width: w, height: h, pointerEvents: 'none' }, dashedBox(w, h, radiusArray(p.cornerRadius), line.width, line.align).map(l => svgLayers(ctx, l.d, 'nonzero', [], { ...line, width: l.width }, 'center', w, h)).join('')) }
+    : boxStroke(line, ctx.resolveUrl, radius, w, h);
   const fills = boxFills(fillList(p.fill), w, h, radius, ctx.resolveUrl);
   const style: Style = { ...boxStyle(ln, p, root), ...fills.style, ...shadowCss(effectList(p.effect), 'box'), ...stroke.style, borderRadius: radius };
   if (p.clip === true) style.overflow = 'hidden';
@@ -344,6 +348,19 @@ function useFont(ctx: Ctx, family: any, weight: any, italic: boolean) {
 
 const WRAP_SLACK = 1;
 
+/**
+ * The CSS of a text's outline. CSS draws it on the letters' edge, over or under them: around them is twice the width
+ * under them; inside them it cannot, so that is on their edge at the same width. One plain colour.
+ */
+function textStroke(p: any): { style: Style; around: boolean } | null {
+  const s = normalizeStroke(p, 'outer');
+  const f = s && [...s.fills].reverse().find(x => typeof x === 'string' || x.type === 'color' || x.type === 'gradient');
+  const color = f && primaryColor([f]);
+  if (!s || !color) return null;
+  const width = (typeof s.width === 'number' ? s.width : Math.max(s.width.top, s.width.right, s.width.bottom, s.width.left)) * (s.align === 'outer' ? 2 : 1);
+  return { style: { WebkitTextStroke: `${r3(width)}px ${color}`, strokeLinejoin: s.join ?? 'round', ...(s.align === 'outer' ? { paintOrder: 'stroke fill' } : {}) }, around: s.align === 'outer' };
+}
+
 function textHtml(ctx: Ctx, ln: LayoutNode, p: any, root: boolean): string {
   const growth = p.textGrowth ?? 'auto';
   const autoW = growth === 'auto';
@@ -378,10 +395,19 @@ function textHtml(ctx: Ctx, ln: LayoutNode, p: any, root: boolean): string {
     if (k && typeof style.left === 'number' && !root) style.left -= WRAP_SLACK * k;
   }
   const content = escText(typeof p.content === 'string' ? p.content : p.content === undefined ? '' : String(p.content)) || '​';
+  const outline = textStroke(p);
   if (gradient) {
     const inner: Style = { ...(fillsToBackground(fills, ln.w || 100, ln.h || fontSize, ctx.resolveUrl) as Style), WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent' };
-    return div(style, `<span style="${escAttr(css(inner))}">${content}</span>`);
+    const span = (s: Style, more = '') => `<span${more} style="${escAttr(css(s))}">${content}</span>`;
+    if (!outline) return div(style, span(inner));
+    // The letters are holes the gradient shows through, and an outline would fill them: it is a copy of the text, under
+    // them or over them. The copy underneath casts the shadows.
+    const copy: Style = { gridArea: '1 / 1', color: 'transparent', userSelect: 'none', pointerEvents: 'none', ...outline.style };
+    const top: Style = { gridArea: '1 / 1', ...inner };
+    const both = outline.around ? span(copy, ' aria-hidden="true"') + span({ ...top, textShadow: 'none' }) : span(top) + span({ ...copy, textShadow: 'none' }, ' aria-hidden="true"');
+    return div(style, div({ display: 'grid' }, both));
   }
+  if (outline) Object.assign(style, outline.style);
   style.color = primaryColor(fills) ?? 'transparent';
   return div(style, content);
 }
@@ -450,6 +476,7 @@ function shapeHtml(ctx: Ctx, ln: LayoutNode, p: any, root: boolean): string {
 
 /** A path with its fills and outline as an <svg> as large as the element it is put in (and what SVG cannot draw on top). */
 function svgLayers(ctx: Ctx, d: string, fillRule: 'evenodd' | 'nonzero', paints: any[], stroke: StrokeInfo | null, align: string, w: number, h: number): string {
+  if (stroke) align = strokeSide(stroke, align as StrokeInfo['align']);
   const uid = `${ctx.uid}-${ctx.next++}`;
   const allFills = paints.filter(f => !isShaderFill(f));
   const isAngular = (f: any) => f && typeof f === 'object' && f.type === 'gradient' && f.gradientType === 'angular';
@@ -470,7 +497,7 @@ function svgLayers(ctx: Ctx, d: string, fillRule: 'evenodd' | 'nonzero', paints:
   for (const [i, f] of strokeFills.entries()) {
     body +=
       `<path${attr('d', d)} fill="none"${attr('stroke', paintRef(f, `${uid}s${i}`))}${attr('stroke-width', align === 'center' ? sw : sw * 2)}` +
-      `${attr('stroke-linecap', stroke?.cap ?? 'butt')}${attr('stroke-linejoin', stroke?.join ?? 'miter')}` +
+      `${attr('stroke-dasharray', stroke?.dash?.map(r3).join(' '))}${attr('stroke-linecap', stroke?.cap ?? 'butt')}${attr('stroke-linejoin', stroke?.join ?? 'miter')}` +
       `${align === 'inner' ? attr('clip-path', `url(#${uid}c)`) : ''}${align === 'outer' ? attr('mask', `url(#${uid}m)`) : ''}/>`;
   }
   // An <svg> with zero width or height paints nothing, even with overflow visible: straight paths get 1px minimums.

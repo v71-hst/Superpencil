@@ -7,8 +7,8 @@ import type { Canvas, CanvasKit, Paint, Paragraph, Path, SkPicture, Shader } fro
 import type { PenDoc, RNode } from '../model/types';
 import { resolveProps } from '../model/props';
 import { slicePieces, sliceOf } from '../model/slice';
-import { effectList, fillList, imageTransform, isEnabled, linearEndpoints, normalizeStroke, parseColor, primaryColor, type StrokeInfo } from '../render/paint';
-import { ellipseGeometry, pathGeometry, polygonGeometry } from '../render/geometry';
+import { effectList, fillList, imageTransform, isEnabled, linearEndpoints, normalizeStroke, parseColor, primaryColor, strokeSide, type StrokeInfo } from '../render/paint';
+import { dashedBox, ellipseGeometry, pathGeometry, polygonGeometry } from '../render/geometry';
 import { layerOutline } from '../model/shape';
 import { weightNum } from '../render/fonts';
 import { scriptState } from '../editor/scriptHost';
@@ -889,6 +889,13 @@ function drawBox(r: Rec, pn: PaintNode, p: any, fx: any[]) {
 function boxStroke(r: Rec, world: Mat, s: StrokeInfo | null, w: number, h: number, rad: number[]) {
   if (!s) return;
   const { c, ck, scope } = r;
+  if (s.dash) {
+    for (const line of dashedBox(w, h, rad, s.width, s.align)) {
+      const path = ck.Path.MakeFromSVGString(line.d);
+      if (path) strokePath(r, scope.own(path, 'path'), { ...s, width: line.width }, 'center', w, h);
+    }
+    return;
+  }
   const solid = s.fills.length === 1 && (typeof s.fills[0] === 'string' || s.fills[0].type === 'color');
   if (typeof s.width === 'number' && solid) {
     // CSS outline with outline-offset: a band from offset to offset + width, following the corner radii.
@@ -1076,10 +1083,88 @@ function drawText(r: Rec, pn: PaintNode, p: any, _fx: any[]) {
     else fg.setColor(color(ck, primaryColor(fills) ?? 'transparent'));
   }
   const width = growth === 'auto' ? null : pn.w;
+  const top = (para: Paragraph) => {
+    const ph = para.getHeight();
+    return p.textAlignVertical === 'middle' ? (pn.h - ph) / 2 : p.textAlignVertical === 'bottom' ? pn.h - ph : 0;
+  };
+  const stroke = normalizeStroke(p, 'outer');
+  if (stroke) return drawOutlinedText(r, pn, p, stroke, fills, fg, width, top);
   const para = fg ? scope.own(textParagraph(ck, p, width, fg), 'paragraph') : sharedParagraph(ck, p, width);
-  const ph = para.getHeight();
-  const dy = p.textAlignVertical === 'middle' ? (pn.h - ph) / 2 : p.textAlignVertical === 'bottom' ? pn.h - ph : 0;
-  c.drawParagraph(para, 0, dy);
+  c.drawParagraph(para, 0, top(para));
+}
+
+/** Whether a fill hides what is under it all over. */
+function covers(f: any): boolean {
+  if (typeof f === 'string') return (parseColor(f)?.a ?? 0) > 0.995;
+  if (num(f.opacity, 1) < 0.995 || (f.blendMode && f.blendMode !== 'normal')) return false;
+  if (f.type === 'color') return covers(f.color);
+  return f.type === 'gradient' && !!f.colors?.length && f.colors.every((s: any) => covers(s.color));
+}
+
+/**
+ * Text with an outline. Around the letters (the default): drawn twice as wide under them, so the letters keep their
+ * weight and meet without a gap. On their edge or inside them: over them. The shadows are cast by letters and outline
+ * together.
+ */
+function drawOutlinedText(r: Rec, pn: PaintNode, p: any, s: StrokeInfo, fills: any[], fg: Paint | undefined, width: number | null, top: (para: Paragraph) => number) {
+  const { c, ck, scope } = r;
+  // The paragraph's own shadows are of the letters alone.
+  const bare = { ...p, effect: undefined, underline: false, strikethrough: false };
+  const make = (props: any, paint?: Paint) => scope.own(textParagraph(ck, props, width, paint), 'paragraph');
+  const letters = make({ ...p, effect: undefined }, fg);
+  const y = top(letters);
+  const sw = lineWidth(s) * (s.align === 'center' ? 1 : 2);
+  const lines: { para: Paragraph; alpha: number }[] = [];
+  for (const f of s.fills) {
+    const pt = strokePaint(r, s, f, sw, s.join ?? 'round', pn.w, pn.h);
+    if (!pt) continue;
+    // Letters' outlines overlap their neighbours': a see-through one is drawn solid and faded as a whole.
+    const [red, green, blue, alpha] = pt.getColor();
+    if (alpha < 1) pt.setColorComponents(red, green, blue, 1);
+    lines.push({ para: make(bare, pt), alpha });
+  }
+  const outline = () => {
+    for (const l of lines) {
+      if (l.alpha < 1) c.saveLayer(scope.own(paintWith(ck, pt => pt.setAlphaf(l.alpha)), 'paint'));
+      c.drawParagraph(l.para, 0, y);
+      if (l.alpha < 1) c.restore();
+    }
+  };
+  let mask: Paragraph | null = null;
+  const letterShape = () => (mask ??= make({ ...bare, fill: '#000000' }));
+  const blend = (mode: any) => scope.own(paintWith(ck, pt => pt.setBlendMode(mode)), 'paint');
+  const draw = () => {
+    if (s.align === 'outer') {
+      if (fills.length && fills.some(covers)) outline();
+      else {
+        // Letters one can see through show what is behind the text, not their outline.
+        c.saveLayer();
+        outline();
+        c.saveLayer(blend(ck.BlendMode.DstOut));
+        c.drawParagraph(letterShape(), 0, y);
+        c.restore();
+        c.restore();
+      }
+      c.drawParagraph(letters, 0, y);
+      return;
+    }
+    c.drawParagraph(letters, 0, y);
+    if (s.align === 'center') return outline();
+    c.saveLayer();
+    c.drawParagraph(letterShape(), 0, y);
+    c.saveLayer(blend(ck.BlendMode.SrcIn));
+    outline();
+    c.restore();
+    c.restore();
+  };
+  for (const e of effectList(p.effect).filter((e: any) => e.type === 'shadow' && e.shadowType !== 'inner').reverse()) {
+    const b = sigma(num(e.blur));
+    const cast = scope.own(ck.ImageFilter.MakeDropShadowOnly(num(e.offset?.x), num(e.offset?.y), b, b, color(ck, e.color ?? '#00000040'), null), 'filter');
+    c.saveLayer(scope.own(paintWith(ck, pt => pt.setImageFilter(cast)), 'paint'));
+    draw();
+    c.restore();
+  }
+  draw();
 }
 
 // ---------- shapes ----------
@@ -1131,22 +1216,36 @@ function drawShape(r: Rec, pn: PaintNode, p: any) {
   strokePath(r, path, s, open ? 'center' : s.align, w, h);
 }
 
+const lineWidth = (s: StrokeInfo) => (typeof s.width === 'number' ? s.width : Math.max(s.width.top, s.width.left, s.width.right, s.width.bottom));
+
+/** The paint of an outline `width` wide with one of its fills, or null for a fill lines cannot have (a picture). */
+function strokePaint(r: Rec, s: StrokeInfo, f: any, width: number, join: string, w: number, h: number): Paint | null {
+  const { ck, scope } = r;
+  const solid = typeof f === 'string' || f.type === 'color';
+  if (!solid && f.type !== 'gradient') return null;
+  const pt = scope.own(new ck.Paint(), 'paint');
+  pt.setAntiAlias(true);
+  pt.setStyle(ck.PaintStyle.Stroke);
+  pt.setStrokeWidth(width);
+  pt.setStrokeCap((ck.StrokeCap as any)[CAP[s.cap ?? 'butt'] ?? 'Butt']);
+  pt.setStrokeJoin((ck.StrokeJoin as any)[JOIN[join] ?? 'Miter']);
+  const dash = s.dash && ck.PathEffect.MakeDash(s.dash, 0);
+  if (dash) pt.setPathEffect(scope.own(dash, 'pathEffect'));
+  if (solid) pt.setColor(color(ck, typeof f === 'string' ? f : f.color));
+  else {
+    const sh = gradientShader(ck, f, 0, 0, w, h, true);
+    if (sh) pt.setShader(scope.own(sh, 'shader'));
+  }
+  return pt;
+}
+
 /** An outline along a path: on it, or (clipped by it) only inside or outside. */
-function strokePath(r: Rec, path: Path, s: StrokeInfo, align: string, w: number, h: number) {
-  const { c, ck, scope } = r;
-  const sw = typeof s.width === 'number' ? s.width : Math.max(s.width.top, s.width.left, s.width.right, s.width.bottom);
+function strokePath(r: Rec, path: Path, s: StrokeInfo, side: StrokeInfo['align'], w: number, h: number) {
+  const { c, ck } = r;
+  const sw = lineWidth(s), align = strokeSide(s, side);
   for (const f of s.fills) {
-    const pt = scope.own(new ck.Paint(), 'paint');
-    pt.setAntiAlias(true);
-    pt.setStyle(ck.PaintStyle.Stroke);
-    pt.setStrokeWidth(align === 'center' ? sw : sw * 2);
-    pt.setStrokeCap((ck.StrokeCap as any)[CAP[s.cap ?? 'butt'] ?? 'Butt']);
-    pt.setStrokeJoin((ck.StrokeJoin as any)[JOIN[s.join ?? 'miter'] ?? 'Miter']);
-    if (typeof f === 'string' || f.type === 'color') pt.setColor(color(ck, typeof f === 'string' ? f : f.color));
-    else if (f.type === 'gradient') {
-      const sh = gradientShader(ck, f, 0, 0, w, h, true);
-      if (sh) pt.setShader(scope.own(sh, 'shader'));
-    } else continue;
+    const pt = strokePaint(r, s, f, align === 'center' ? sw : sw * 2, s.join ?? 'miter', w, h);
+    if (!pt) continue;
     c.save();
     if (align === 'inner') c.clipPath(path, ck.ClipOp.Intersect, true);
     if (align === 'outer') c.clipPath(path, ck.ClipOp.Difference, true);

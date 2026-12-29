@@ -1,4 +1,4 @@
-# Hand-over: Superpencil 2.1.2, December 2026
+# Hand-over: Superpencil 2.1.3, December 2026
 
 For a Claude Code session in the cloud (claude.ai/code or the Claude app) picking this project up from a session on
 the owner's Windows PC. Read this first, then `docs/SKIA_REWORK.md` (its status log is the running hand-over between
@@ -8,7 +8,7 @@ sessions) and `tests/README.md`.
 
 A VS Code extension that edits `.spen` / `.pen` design files (pen.dev's JSON format) in a visual editor, plus an MCP
 server so Claude Code and Codex chats can read and edit designs. The owner designs Roblox game UI with it and shares it
-with a friend. Repository: `v71-hst/Superpencil`. Version **2.1.2** (SVG Playground, the `unslop` and `game-ui` skills, layer-id and gradient-text fixes) is the current one; the owner makes the GitHub release by hand.
+with a friend. Repository: `v71-hst/Superpencil`. Version **2.1.3** (outlines on text, dashed lines) is the current one; the owner makes the GitHub release by hand.
 
 - Editor: React + zustand in `src/`, canvas drawn by Skia (CanvasKit, WebAssembly) in `src/skia/`. There is no other
   renderer.
@@ -40,6 +40,25 @@ cd tests && npm install && cd ..
 
 Keep the Windows block in place. Do not change `browser.mjs` to launch on Windows again unless the owner asks, and if
 you work on the cause, do it without starting browsers on their PC.
+
+## What 2.1.3 added: outlines on text, dashed lines
+
+Both were in the file format and silently not drawn.
+
+- `render/paint.ts`: `dashOf` reads `strokeDash` (a list, one number or "6, 4"; odd lists run twice; no gaps = solid) and
+  `normalizeStroke` returns it as `dash`. `strokeSide`: dashes with round ends lie on the edge of a shape, whatever
+  `strokeAlignment` says, because clipping would halve them. Boxes do not need that: `dashedBox` (`render/geometry.ts`)
+  gives the middle of the line, one path round the box or one line per side. Canvas and HTML export use the same paths.
+- `painter.ts` `drawOutlinedText`: on text the default is `outer` and round joins (that is what Roblox does). Outer = twice
+  the width under the letters; see-through letters are cut out of it; inner = over them, kept inside with a mask. Shadows
+  are filters over letters and outline, not the paragraph's own.
+- `export/html.ts` `textStroke`: `-webkit-text-stroke` with `paint-order`. CSS has no outline inside letters (it is put on
+  their edge) and only one colour for it. Gradient letters get a second copy of the text for the outline.
+- `roblox/plan.ts`: `textOutline` (UIStroke, Contextual, only around letters; half the width for one on the edge, left out
+  for one inside, both with a note); `drawnBox`: a dashed box takes the way of a shaped one (one picture behind its
+  contents) unless the layer is set to Frame; dashed lines and circles are pictures.
+- Panel: `DashControls` in `ui/RightPanel.tsx`; text has its own section title (Outline) and is left alone when boxes are
+  selected with it. Tests: `stroke-draw.mjs`, `strokepanel-dom.mjs`.
 
 ## What 2.1.2 added: SVG Playground (used in jsdom, never seen in a real browser yet)
 

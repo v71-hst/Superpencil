@@ -62,7 +62,7 @@ import type { PenDoc, RNode } from '../model/types';
 import { deepResolve, isVarRef, resolveVariable } from '../model/resolve';
 import { allIds, displayName, indexDoc, locate, newId } from '../model/doc';
 import { scaleSubtree } from '../model/scale';
-import { fillList, parseColor, toHex } from '../render/paint';
+import { dashOf, fillList, parseColor, toHex } from '../render/paint';
 import { parseSizing } from '../model/props';
 import { align, detachInstance, elFor, goToComponent, parentLayoutOf, removeBackgroundOf, toggleComponent, vectorizeNode, worldRectOf } from '../editor/ops';
 import { CheckRow, NumberField, Seg, Select, fmt, layerIconFor, useMenu } from './common';
@@ -126,7 +126,9 @@ function LayerPanel({ nodes, tree, doc }: { nodes: RNode[]; tree: Tree; doc: Pen
   const ctx = ctxOf(n);
   const set = ctx.set;
   const hasGraphicsT = (x: RNode) => !['group', 'icon', 'icon_font', 'note', 'prompt', 'context', 'script', 'missing_ref', 'line'].includes(x.type);
-  const strokeT = (x: RNode) => (hasGraphicsT(x) && x.type !== 'text') || x.type === 'line';
+  const boxStrokeT = (x: RNode) => (hasGraphicsT(x) && x.type !== 'text') || x.type === 'line';
+  // Text has an outline of its own; selected together with boxes, the section is about the boxes.
+  const strokeT = nodes.some(boxStrokeT) ? boxStrokeT : (x: RNode) => x.type === 'text';
   const iconT = (x: RNode) => x.type === 'icon' || x.type === 'icon_font';
   const textT = (x: RNode) => x.type === 'text';
   const first = (pred: (x: RNode) => boolean) => nodes.find(pred);
@@ -195,7 +197,7 @@ function LayerPanel({ nodes, tree, doc }: { nodes: RNode[]; tree: Tree; doc: Pen
           </Section>
         )}
         {fillN && <PaintSection {...ctxOf(fillN, hasGraphicsT)} prop="fill" title={mixed ? 'Fill (shapes & text)' : 'Fill'} />}
-        {strokeN && <PaintSection {...ctxOf(strokeN, strokeT)} prop="stroke" title="Stroke" />}
+        {strokeN && <PaintSection {...ctxOf(strokeN, strokeT)} prop="stroke" title={strokeN.type === 'text' ? 'Outline' : 'Stroke'} />}
         {textN && <TypographySection {...ctxOf(textN, textT)} />}
         {iconN && <IconSection {...ctxOf(iconN, iconT)} />}
         {iconN && <PaintSection {...ctxOf(iconN, iconT)} prop="fill" title={mixed ? 'Icon color' : 'Color'} />}
@@ -800,6 +802,47 @@ function strokeParts(p: any) {
   return { fills: fillList(s), width: p.strokeWidth, align: p.strokeAlignment, legacy: false };
 }
 
+const WIDE = { gridColumn: '1 / -1' };
+/** Solid, dashed or dotted, and the lengths: a field for the dash and one for the gap, or one for a longer pattern. */
+function DashControls({ p, set, width }: { p: any; set: Ctx['set']; width: number }) {
+  const dash = dashOf(p.strokeDash);
+  const dotted = !!dash && dash.length === 2 && dash[0] === 0 && p.strokeLinecap === 'round';
+  const kind = !dash ? 'solid' : dotted ? 'dotted' : 'dashed';
+  const w = Math.max(1, width);
+  const pick = (k: string) => {
+    if (k === kind) return;
+    const cap = k === 'dotted' ? 'round' : dotted ? undefined : p.strokeLinecap;
+    set({ strokeDash: k === 'solid' ? undefined : k === 'dotted' ? [0, w * 2] : [w >= 3 ? w * 2 : w * 3, w >= 3 ? w : w * 2], strokeLinecap: cap });
+  };
+  // "6, 4, 1, 4" in either field sets the whole pattern.
+  const pattern = (text: string) => {
+    const list = text.trim().split(/[\s,]+/).map(Number);
+    if (list.length < 2 || !dashOf(list)) return false;
+    set({ strokeDash: list });
+    return true;
+  };
+  const at = (i: number, v: number, scrub?: boolean) => {
+    const next = dash!.map((x, j) => (j === i ? v : x));
+    // Without a gap it would be solid, and the fields gone while typing.
+    if (dashOf(next)) set({ strokeDash: next }, scrub ? 'scrub-dash' : undefined);
+  };
+  return (
+    <div className="row2">
+      <div className="sub-label" style={dash ? undefined : WIDE}>Style</div>
+      {dash && <div className="sub-label">{dotted ? 'Spacing' : dash.length > 2 ? 'Pattern' : 'Dash, gap'}</div>}
+      <Select value={kind} style={dash ? undefined : WIDE} options={[{ value: 'solid', label: 'Solid' }, { value: 'dashed', label: 'Dashed' }, { value: 'dotted', label: 'Dotted' }]} onChange={pick} />
+      {!dash ? null : dash.length > 2 ? (
+        <NumberField value={undefined} display={dash.map(fmt).join(', ')} title="Dash, gap, dash, gap …" onText={pattern} onChange={() => {}} />
+      ) : (
+        <div className="row-flex">
+          {!dotted && <NumberField value={dash[0]} min={0} title="Dash length (or a pattern: 6, 4, 1, 4)" onText={pattern} onChange={(v, s) => at(0, v, s)} />}
+          <NumberField value={dash[1]} min={0.5} title={dotted ? 'From one dot to the next' : 'Gap length'} onText={pattern} onChange={(v, s) => at(1, v, s)} />
+        </div>
+      )}
+    </div>
+  );
+}
+
 function PaintSection({ n, p, set, theme, prop, title }: Ctx & { prop: 'fill' | 'stroke'; title: string }) {
   const doc = useStore(s => s.doc)!;
   const [editing, setEditing] = useState<{ i: number; anchor: DOMRect } | null>(null);
@@ -814,7 +857,7 @@ function PaintSection({ n, p, set, theme, prop, title }: Ctx & { prop: 'fill' | 
   const add = () => {
     const def = prop === 'fill' ? (n.type === 'text' ? '#000000' : '#D9D9D9') : '#000000';
     const next = [...list, def];
-    if (prop === 'stroke' && !list.length && p.strokeWidth === undefined) set({ stroke: def, strokeWidth: 1 });
+    if (prop === 'stroke' && !list.length && p.strokeWidth === undefined) set({ stroke: def, strokeWidth: n.type === 'text' ? 2 : 1 });
     else write(next);
   };
   const enabled = (f: any) => !(typeof f === 'object' && f.enabled === false);
@@ -829,6 +872,10 @@ function PaintSection({ n, p, set, theme, prop, title }: Ctx & { prop: 'fill' | 
   };
   const strokeWidth = sp?.width;
   const perSide = strokeWidth && typeof strokeWidth === 'object';
+  // Sharp corners on letters grow spikes, so their outline is round unless it says otherwise.
+  const usualJoin = n.type === 'text' ? 'round' : 'miter';
+  // Letters have no loose ends, unless they are dashed.
+  const ends = n.type !== 'text' || !!dashOf(p.strokeDash);
   return (
     <Section title={title} onAdd={add} empty={!list.length}>
       {list
@@ -949,7 +996,7 @@ function PaintSection({ n, p, set, theme, prop, title }: Ctx & { prop: 'fill' | 
             <div className="sub-label">Position</div>
             <div className="sub-label">Weight</div>
             <Select
-              value={(sp!.align === 'inside' ? 'inner' : sp!.align === 'outside' ? 'outer' : sp!.align) ?? (n.type === 'ellipse' || n.type === 'path' || n.type === 'line' ? 'center' : 'inner')}
+              value={(sp!.align === 'inside' ? 'inner' : sp!.align === 'outside' ? 'outer' : sp!.align) ?? (n.type === 'text' ? 'outer' : n.type === 'ellipse' || n.type === 'path' || n.type === 'line' ? 'center' : 'inner')}
               options={[
                 { value: 'inner', label: 'Inside' },
                 { value: 'center', label: 'Center' },
@@ -966,11 +1013,12 @@ function PaintSection({ n, p, set, theme, prop, title }: Ctx & { prop: 'fill' | 
               onChange={(v, s) => set({ strokeWidth: v }, s ? 'scrub-sw' : undefined)}
             />
           </div>
+          <DashControls p={p} set={set} width={perSide ? Math.max(0, ...Object.values(strokeWidth as Record<string, number>)) : typeof strokeWidth === 'number' ? strokeWidth : 1} />
           <div className="row2">
-            <div className="sub-label">Join</div>
-            <div className="sub-label">Cap</div>
-            <Select value={p.strokeLinejoin ?? 'miter'} options={[{ value: 'miter', label: 'Miter' }, { value: 'round', label: 'Round' }, { value: 'bevel', label: 'Bevel' }]} onChange={v => set({ strokeLinejoin: v === 'miter' ? undefined : v })} />
-            <Select value={p.strokeLinecap ?? 'butt'} options={[{ value: 'butt', label: 'Butt' }, { value: 'round', label: 'Round' }, { value: 'square', label: 'Square' }]} onChange={v => set({ strokeLinecap: v === 'butt' ? undefined : v })} />
+            <div className="sub-label" style={ends ? undefined : WIDE}>Join</div>
+            {ends && <div className="sub-label">Cap</div>}
+            <Select style={ends ? undefined : WIDE} value={p.strokeLinejoin ?? usualJoin} options={[{ value: 'miter', label: 'Miter' }, { value: 'round', label: 'Round' }, { value: 'bevel', label: 'Bevel' }]} onChange={v => set({ strokeLinejoin: v === usualJoin ? undefined : v })} />
+            {ends && <Select value={p.strokeLinecap ?? 'butt'} options={[{ value: 'butt', label: 'Butt' }, { value: 'round', label: 'Round' }, { value: 'square', label: 'Square' }]} onChange={v => set({ strokeLinecap: v === 'butt' ? undefined : v })} />}
           </div>
         </>
       )}

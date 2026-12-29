@@ -5,7 +5,7 @@ import { currentTree } from './tree';
 import { checkLayout } from './agent';
 import { deepResolve, resolveVariable } from '../model/resolve';
 import { displayName } from '../model/doc';
-import { fillList, parseColor, toHex } from '../render/paint';
+import { fillList, normalizeStroke, parseColor, toHex } from '../render/paint';
 import type { RNode } from '../model/types';
 
 export type LintIssue = {
@@ -94,7 +94,10 @@ export async function lintDesign(rootKey?: string): Promise<LintIssue[]> {
       if (typeof size === 'number' && size < 10) issues.push({ severity: 'warning', rule: 'tiny-text', message: `${label(n)} is ${size}px; text under 10px is hard to read (on mobile aim for 12px+)`, key: n.key });
       const fg = solid(r('fill'));
       if (fg && under && fg.a > 0.5) {
-        const ratio = contrast(fg, under);
+        // With an outline around the letters, that is what they are read against.
+        const line = normalizeStroke({ stroke: r('stroke'), strokeWidth: r('strokeWidth'), strokeAlignment: r('strokeAlignment') }, 'outer');
+        const edge = line && line.align === 'outer' ? solid(line.fills) : null;
+        const ratio = Math.max(contrast(fg, under), edge && edge.a > 0.9 ? contrast(fg, edge) : 0);
         const large = typeof size === 'number' && (size >= 24 || (size >= 18.5 && Number(r('fontWeight')) >= 700));
         const need = large ? 3 : 4.5;
         if (ratio < need) issues.push({ severity: ratio < need - 1.5 ? 'warning' : 'info', rule: 'contrast', message: `${label(n)} has contrast ${ratio.toFixed(2)}:1 against its background (WCAG AA needs ${need}:1)`, key: n.key });

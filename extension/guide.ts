@@ -51,7 +51,11 @@ fill / stroke: "#RRGGBB" | "#RRGGBBAA" | "$variable" | array of paints (last pai
   ([2,0,0,2,-0.5,-0.5] zooms into the middle 2x; [2,0,0,1,-1,0] shows the right half). Omit it for no crop.
   9-slice (panels and buttons whose corners must not stretch, Roblox ScaleType.Slice): add mode: "stretch",
   slice: [left, top, right, bottom] in pixels of the picture, and sliceScale (default 1) for how big the corners are drawn.
-strokeWidth (n or {top,right,bottom,left}), strokeAlignment: inner|center|outer.
+strokeWidth (n or {top,right,bottom,left}), strokeAlignment: inner|center|outer, strokeLinejoin: miter|round|bevel,
+  strokeLinecap: butt|round|square. strokeDash: [dash, gap, ...] makes any stroke dashed ([6,4]); dots are
+  strokeDash: [0, spacing] with strokeLinecap: "round".
+  On text, stroke is an outline of the letters: around them unless strokeAlignment says otherwise, so they keep their
+  weight (white text, stroke "#1A1A1A", strokeWidth 3 = a game title). It adds nothing to the text's box: leave room.
 effect: { type: "shadow", shadowType: "outer"|"inner", offset: {x,y}, blur, spread, color } | { type: "blur", radius } |
         { type: "background_blur", radius } — or an array of these.
 opacity 0..1, rotation (deg CCW), flipX/flipY, enabled: false hides a node.

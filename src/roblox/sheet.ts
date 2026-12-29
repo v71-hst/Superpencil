@@ -56,7 +56,7 @@ export function planSheet(plan: Plan): string {
   }[plan.settings.resize];
   return [
     `${plan.name}, goes in ${defaultPath(plan)} (ScreenGui: ResetOnSpawn false, ZIndexBehavior Sibling${plan.screen ? ', ScreenInsets None' : ''}). ${how}`,
-    'Not repeated below: BorderSizePixel 0; BackgroundTransparency 0, ZIndex 1, HorizontalAlignment Left, VerticalAlignment Top where nothing is said; SortOrder LayoutOrder in every list; ApplyStrokeMode Border on outlines. @x,y,w,h is where it is in the design, in pixels from the frame\'s corner. TextSize is already converted (Roblox\'s TextSize is the height of a line, not the font size).',
+    'Not repeated below: BorderSizePixel 0; BackgroundTransparency 0, ZIndex 1, HorizontalAlignment Left, VerticalAlignment Top where nothing is said; SortOrder LayoutOrder in every list; ApplyStrokeMode Border on outlines of boxes (those of text say Contextual). @x,y,w,h is where it is in the design, in pixels from the frame\'s corner. TextSize is already converted (Roblox\'s TextSize is the height of a line, not the font size).',
     ...Object.entries(ASSET_FONTS).filter(([id, name]) => out.some(l => l.includes(`FontFace ${name} `)) && id).map(([id, name]) => `FontFace ${name} is Font.new("${id}", weight).`),
     ...out,
   ].join('\n');

@@ -297,6 +297,15 @@ just say "polish this" or "review this screen".
 
 ## What's new
 
+### 2.1.3
+- **Outlines on text**: the design panel has an *Outline* section for text. It goes around the letters, on their edge or
+  inside them, in a colour or a gradient, and shadows fall from letters and outline together. In Roblox it becomes a
+  `UIStroke` on the text.
+- **Dashed and dotted lines**: *Style* in the Stroke section, with the length of the dash and the gap (or a pattern such as
+  6, 4, 1, 4), on boxes, single sides, shapes, circles, lines and drawn paths. Dashes in imported SVG, HTML and Figma files
+  show now. Roblox has no dashed lines, so a dashed box is exported as a picture behind its contents.
+- **Fixed**: both were kept in the file but never drawn.
+
 ### 2.1.2
 - **SVG Playground**: make UI shapes out of a few numbers instead of drawing them. 38 to start from (notched bars, tickets,
   bubbles, tabs, ribbons, shields, sci-fi and slanted panels), handles to drag, any edge or corner changed on its own. They

@@ -233,7 +233,7 @@ export function buildPlan(input: PlanInput): Plan {
         if (scaled) s.StrokeSizingMode = 'ScaledSize';
         if (!radii.some(v => v > 0)) s.LineJoinMode = 'Miter';
         mods.push(make(`${n.key}#stroke`, 'UIStroke', 'UIStroke', s, look.gradient ? [gradient(`${n.key}#stroke-gradient`, look.gradient)] : []));
-        if (p.strokeDash) note(n, 'has a dashed outline; Roblox only has solid ones');
+        if (st.dash) note(n, 'has a dashed outline; Roblox only has solid ones, so as a Frame its outline is solid (set it to Automatic for a picture of it)');
       } else {
         const w = st.width;
         const line = (sideName: string, t: number, anchor: [number, number], horizontal: boolean) => {
@@ -251,6 +251,34 @@ export function buildPlan(input: PlanInput): Plan {
     }
     mods.push(...shadows(n, p, b, opacity, false));
     return { mods, lines };
+  }
+
+  /** The outline of a text: Roblox draws it around the letters, never on them. */
+  function textOutline(n: RNode, p: any, b: Box, opacity: number, size: number, grow: number): Rbx | null {
+    const st = normalizeStroke(p, 'outer');
+    if (!st) return null;
+    if (st.align === 'inner') {
+      note(n, 'has an outline inside its letters; Roblox only draws them around letters, so it is left out');
+      return null;
+    }
+    const look = flatten(st.fills, b.w, b.h);
+    if (!look) {
+      note(n, 'has an outline Roblox cannot draw (several gradients or a picture): it is left out');
+      return null;
+    }
+    if (st.align === 'center') note(n, "has an outline on the edge of its letters; Roblox draws the half around them, so the letters look a little heavier");
+    if (st.dash) note(n, 'has a dashed outline; Roblox only has solid ones on text');
+    const width = (typeof st.width === 'number' ? st.width : Math.max(st.width.top, st.width.right, st.width.bottom, st.width.left)) / (st.align === 'center' ? 2 : 1);
+    const s: Record<string, Value> = {
+      Color: ['color', look.gradient ? 'ffffff' : hex(look.color)],
+      // As a fraction it is one of the text's size.
+      Thickness: scaled ? r5(width / size) : r2(width / grow),
+      Transparency: see((look.gradient ? 1 : look.color.a) * opacity),
+      ApplyStrokeMode: 'Contextual',
+    };
+    if (scaled) s.StrokeSizingMode = 'ScaledSize';
+    if (st.join === 'miter' || st.join === 'bevel') s.LineJoinMode = st.join === 'miter' ? 'Miter' : 'Bevel';
+    return make(`${n.key}#stroke`, 'UIStroke', 'UIStroke', s, look.gradient ? [gradient(`${n.key}#stroke-gradient`, look.gradient)] : []);
   }
 
   function shadows(n: RNode, p: any, b: Box, opacity: number, text: boolean): Rbx[] {
@@ -284,7 +312,7 @@ export function buildPlan(input: PlanInput): Plan {
       const p = props(c.node);
       const e = extent(c);
       let own = 0;
-      const st = normalizeStroke(p, c.node.type === 'path' || c.node.type === 'line' || c.node.type === 'ellipse' ? 'center' : 'inner');
+      const st = normalizeStroke(p, c.node.type === 'text' ? 'outer' : c.node.type === 'path' || c.node.type === 'line' || c.node.type === 'ellipse' ? 'center' : 'inner');
       if (st && st.align !== 'inner') own = (typeof st.width === 'number' ? st.width : Math.max(st.width.top, st.width.right, st.width.bottom, st.width.left)) * (st.align === 'outer' ? 1 : 0.5);
       for (const f of effectList(p.effect)) {
         if (f.type === 'shadow' && f.shadowType !== 'inner') own = Math.max(own, num(f.blur) + Math.max(0, num(f.spread)) + Math.max(Math.abs(num(f.offset?.x)), Math.abs(num(f.offset?.y))));
@@ -366,7 +394,8 @@ export function buildPlan(input: PlanInput): Plan {
     if (isIcon(n)) return 'an icon';
     if (DRAWN.has(n.type) && !isRect(ln)) return 'a drawing';
     if (n.type === 'text' && !flatten(fillList(p.fill ?? '#000000').filter(isEnabled), ln.w, ln.h)) return 'text filled with a picture';
-    if (n.type === 'line') return ln.w > 0.5 && ln.h > 0.5 ? 'a slanted line' : null;
+    if (n.type === 'line') return ln.w > 0.5 && ln.h > 0.5 ? 'a slanted line' : normalizeStroke(p, 'center')?.dash ? 'a dashed line' : null;
+    if (n.type === 'ellipse' && normalizeStroke(p, 'center')?.dash) return 'a dashed outline';
     if (n.type === 'ellipse' && (Math.abs(ln.w - ln.h) > 0.5 || num(p.innerRadius) > 0 || (p.sweepAngle !== undefined && Math.abs(num(p.sweepAngle, 360)) < 360))) return 'not a plain circle';
     if (effectList(p.effect).some(e => e.type === 'blur' && num(e.radius) > 0)) return 'it is blurred';
     if (effectList(p.effect).some(e => e.type === 'shader')) return 'it has a shader';
@@ -380,10 +409,15 @@ export function buildPlan(input: PlanInput): Plan {
   }
 
   const LOOK = ['fill', 'stroke', 'strokes', 'strokeWidth', 'strokeAlignment', 'strokeDash', 'effect', 'shape', 'cornerRadius'];
+  const ENDS = ['strokeLinecap', 'strokeLinejoin'];
+
+  /** Whether a box's background and outline are one picture: it has a shape, or a dashed outline and is not set to be a Frame. */
+  const drawnBox = (n: RNode, p: any, w: number, h: number): boolean =>
+    !!layerOutline(n.type, p, w, h) || ((n.type === 'frame' || n.type === 'rectangle') && layerSettings(p).as !== 'frame' && !!normalizeStroke(p, 'inner')?.dash);
 
   /**
-   * A box with a shape recipe (a notch, cut corners, a tail): Roblox only has round corners, so its fill, outline and
-   * shadows are one picture behind what is in it. With shaped corners and nothing on its edges that picture is a small
+   * A box with a shape recipe (a notch, cut corners, a tail) or a dashed outline: Roblox only has round corners and solid
+   * lines, so its fill, outline and shadows are one picture behind what is in it. With shaped corners and nothing on its edges that picture is a small
    * one, shown as a 9-slice: the corners stay as they are and one upload serves every size.
    */
   function shapedBackground(ln: LayoutNode, b: Box, opacity: number): { props: Record<string, Value>; mods: Rbx[]; image: boolean; pic: Picture | null } {
@@ -392,14 +426,15 @@ export function buildPlan(input: PlanInput): Plan {
     const s = shapeOf(p.shape as string);
     const fx = effectList(p.effect);
     const own: Record<string, any> = {};
-    for (const k of LOOK) if (n.props[k] !== undefined) own[k] = n.props[k];
+    for (const k of [...LOOK, ...ENDS]) if (n.props[k] !== undefined) own[k] = n.props[k];
     let w = b.w, h = b.h, slice = 0;
     const st = normalizeStroke(p, 'inner');
     const plain = (fills: any[]) => {
       const look = flatten(fills, b.w, b.h);
       return !!look && !look.gradient;
     };
-    if (!scaled && onlyCorners(s) && plain(fillList(p.fill).filter(isEnabled)) && (!st || plain(st.fills))) {
+    // Stretched dashes would not be the same dashes.
+    if (!scaled && !st?.dash && onlyCorners(s) && plain(fillList(p.fill).filter(isEnabled)) && (!st || plain(st.fills))) {
       const radius = Array.isArray(p.cornerRadius) ? Math.max(...p.cornerRadius.map((v: any) => num(v))) : num(p.cornerRadius);
       const corner = Math.max(0, ...(s.corners ?? []).map(c => Math.max(c.a ?? radius, c.b ?? radius) * (c.style === 'squircle' ? 1.3 : 1)), s.corners ? 0 : radius);
       const line = st ? (typeof st.width === 'number' ? st.width : Math.max(st.width.top, st.width.right, st.width.bottom, st.width.left)) : 0;
@@ -413,7 +448,7 @@ export function buildPlan(input: PlanInput): Plan {
     }
     const child: RNode = { ...n, key: `roblox:${n.key}:art`, type: 'rectangle', props: { ...own, id: 'art', type: 'rectangle', x: pad, y: pad, width: w, height: h } as any, children: [], isComponent: false, inInstance: false };
     const frame: RNode = { key: `roblox:${n.key}`, type: 'frame', props: { id: 'roblox', type: 'frame', x: 0, y: 0, width: w + pad * 2, height: h + pad * 2, layout: 'none' } as any, src: n.src, theme: n.theme, children: [child], isComponent: false, inInstance: false };
-    const pic = addPicture(n, 'layer', ['shape', LOOK.map(k => p[k] ?? null)], w, h, pad, slice ? 'shaped corners' : 'a shape', frame, settings.pictures, `${nameOf(n)} shape`);
+    const pic = addPicture(n, 'layer', ['shape', LOOK.map(k => p[k] ?? null), ...ENDS.filter(k => p[k]).map(k => p[k])], w, h, pad, slice ? 'shaped corners' : recipeOf(n.type, p) ? 'a shape' : 'a dashed outline', frame, settings.pictures, `${nameOf(n)} shape`);
     const look: Record<string, Value> = imageProps(pic, undefined, opacity);
     if (slice) {
       const k = pic.px.w / pic.w, W = w + pad * 2, H = h + pad * 2;
@@ -421,7 +456,8 @@ export function buildPlan(input: PlanInput): Plan {
       if (Math.abs(k - 1) > 0.001) look.SliceScale = r5(1 / k);
     } else look.ScaleType = 'Stretch';
     if (fx.some(f => f.type === 'shader') || fillList(p.fill).some(f => f?.type === 'shader')) note(n, 'has a shader; its picture stands still');
-    if (p.clip === true && ln.children.length) note(n, 'cuts off what is in it along its shape; Roblox can only do that along the box');
+    const round = Array.isArray(p.cornerRadius) ? p.cornerRadius.some((v: any) => num(v) > 0) : num(p.cornerRadius) > 0;
+    if (p.clip === true && ln.children.length && (recipeOf(n.type, p) || round)) note(n, recipeOf(n.type, p) ? 'cuts off what is in it along its shape; Roblox can only do that along the box' : 'has a dashed outline, so its background is a picture: what is in it is cut off along the box, not along round corners');
     if (!pad) return { props: look, mods: [], image: true, pic };
     const W = b.w + pad * 2, H = b.h + pad * 2;
     const art = make(`${n.key}#art`, 'ImageLabel', 'Shape', { ...look, AnchorPoint: ['vector2', 0.5, 0.5], Position: ['udim2', 0.5, 0, 0.5, 0], Size: scaled ? ['udim2', r5(W / b.w), 0, r5(H / b.h), 0] : ['udim2', 1, int(pad * 2), 1, int(pad * 2)], ZIndex: 0 });
@@ -438,7 +474,7 @@ export function buildPlan(input: PlanInput): Plan {
       if (a * opacity <= 0.004) return { props: { BackgroundTransparency: 1, BorderSizePixel: 0 }, mods: [] };
       return { props: { BackgroundColor3: ['color', look.gradient ? 'ffffff' : hex(look.color)], BackgroundTransparency: see(a * opacity), BorderSizePixel: 0 }, mods: look.gradient ? [gradient(`${n.key}#gradient`, look.gradient)] : [] };
     };
-    if (!set.image && layerOutline(n.type, p, ln.w, ln.h)) return shapedBackground(ln, b, opacity);
+    if (!set.image && drawnBox(n, p, ln.w, ln.h)) return shapedBackground(ln, b, opacity);
     if (set.image) return { ...{ props: { ...imageProps(null, set.image, opacity), ScaleType: 'Stretch' } as Record<string, Value>, mods: [] }, image: true, pic: null };
     const look = flatten(fills, b.w, b.h);
     if (look) return { ...paint(look), image: false, pic: null };
@@ -528,6 +564,8 @@ export function buildPlan(input: PlanInput): Plan {
       kids.push(make(`${n.key}#textsize`, 'UITextSizeConstraint', 'UITextSizeConstraint', { MinTextSize: 6, MaxTextSize: MAX_TEXT }));
       if (lines > 1) note(n, 'is text over several lines: as a fraction of the screen Roblox picks its size, so compare it');
     } else if (grow > 1) kids.push(make(`${n.key}#scale`, 'UIScale', 'UIScale', { Scale: r5(grow) }));
+    const outline = textOutline(n, p, { x: 0, y: 0, w: ln.w, h: ln.h }, opacity, size, grow);
+    if (outline) kids.push(outline);
     kids.push(...shadows(n, p, { x: 0, y: 0, w: ln.w, h: ln.h }, opacity, true));
     let cls = kind === 'button' ? 'TextButton' : 'TextLabel';
     if (kind === 'textbox') {
@@ -684,7 +722,7 @@ export function buildPlan(input: PlanInput): Plan {
     const scroll = kind === 'scroll' || (!set.as && kind !== 'button' && n.type === 'frame' && p.clip === true && !!flow && overflows(flow === 'row' ? 'x' : 'y'));
     if (scroll && set.as !== 'scroll') note(n, 'has more in it than it shows, so it is a scrolling area (set it to Frame to only cut it off)');
 
-    const shaped = !!layerOutline(n.type, p, ln.w, ln.h);
+    const shaped = drawnBox(n, p, ln.w, ln.h);
     const rounded = !shaped && (Array.isArray(p.cornerRadius) ? p.cornerRadius.some((v: any) => num(v) > 0) : num(p.cornerRadius) > 0);
     const inCorner = () => {
       const rs = Array.isArray(p.cornerRadius) ? p.cornerRadius.map((v: any) => num(v)) : [0, 0, 0, 0].fill(num(p.cornerRadius));

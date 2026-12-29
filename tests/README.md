@@ -61,6 +61,8 @@ closer to the real extension with `PEN_PROD=1 node start.mjs <folder>` (a produc
 | `playground-dom.mjs` | SVG Playground used by hand in a simulated page (jsdom): library, handles, fields, undo, the canvas handles, the design panel. It cannot see what things look like. No browser | none | 48 PASS |
 | `ids-unit.mjs` | Inserted layers whose ids are taken: new ids, the rest of the batch follows, the chat is told. No browser | none | 14 PASS |
 | `textfill-draw.mjs` | Text with a gradient fill, drawn by Skia in node: the letters carry it and nothing is painted behind them. No browser | none | 4 PASS |
+| `stroke-draw.mjs [png]` | Dashed outlines and outlines of text, drawn by Skia in node, and in the HTML export, SVG import and Roblox export; with a file name it draws a sheet of them. No browser | none | 45 PASS |
+| `strokepanel-dom.mjs [folder]` | The Stroke and Outline sections of the design panel used by hand in a simulated page (jsdom). No browser | none | 17 PASS |
 | `roblox-draw.mjs` | The pictures the Roblox export needs, drawn by Skia in node: size, white copies, nothing cut off. No browser | none | 5 PASS |
 | `history-unit.mjs` | Version history: which versions are kept, what differs, the files on disk, the extension side with a stand-in for VS Code. No browser | none | 94 PASS |
 | `history.mjs <url>` | Version history in the editor: keeping, looking, restoring, undo | any design (dev server) | all PASS |

@@ -41,6 +41,49 @@ export function ellipseGeometry(w: number, h: number, innerRadius = 0, startAngl
   return d;
 }
 
+/**
+ * What the dashed outline of a box runs along: one path round it, clockwise from its top left corner, or, where the
+ * sides have widths of their own, a straight line for each side that has one. `r`: top left, top right, bottom right,
+ * bottom left. Each path is the middle of its line.
+ */
+export function dashedBox(
+  w: number,
+  h: number,
+  r: number[],
+  width: number | { top: number; right: number; bottom: number; left: number },
+  align: 'inner' | 'center' | 'outer',
+): { d: string; width: number }[] {
+  // Corners that do not fit shrink together, as in CSS.
+  const fit = Math.min(1, w / Math.max(r[0] + r[1], r[3] + r[2], 1e-6), h / Math.max(r[0] + r[3], r[1] + r[2], 1e-6));
+  const c = r.map(v => Math.max(0, v * fit));
+  const out = (t: number) => (align === 'inner' ? -t / 2 : align === 'outer' ? t / 2 : 0);
+  const sides = typeof width === 'number' ? null : width;
+  const same = sides ? sides.top === sides.right && sides.top === sides.bottom && sides.top === sides.left : true;
+  if (same) {
+    const t = sides ? sides.top : (width as number), g = out(t);
+    const [x0, y0, x1, y1] = [-g, -g, w + g, h + g];
+    if (x1 <= x0 || y1 <= y0) return [];
+    const [a, b, e, l] = c.map(v => (v > 0 ? Math.max(0, v + g) : 0));
+    const arc = (rad: number, x: number, y: number) => (rad > 0 ? `A${f(rad)} ${f(rad)} 0 0 1 ${f(x)} ${f(y)}` : '');
+    return [
+      {
+        d: `M${f(x0 + a)} ${f(y0)}L${f(x1 - b)} ${f(y0)}${arc(b, x1, y0 + b)}L${f(x1)} ${f(y1 - e)}${arc(e, x1 - e, y1)}L${f(x0 + l)} ${f(y1)}${arc(l, x0, y1 - l)}L${f(x0)} ${f(y0 + a)}${arc(a, x0 + a, y0)}Z`,
+        width: t,
+      },
+    ];
+  }
+  const s = sides!;
+  const lines: { d: string; width: number }[] = [];
+  const line = (t: number, x0: number, y0: number, x1: number, y1: number) => {
+    if (t > 0 && (x1 > x0 || y1 > y0)) lines.push({ d: `M${f(x0)} ${f(y0)}L${f(x1)} ${f(y1)}`, width: t });
+  };
+  line(s.top, c[0], -out(s.top), w - c[1], -out(s.top));
+  line(s.right, w + out(s.right), c[1], w + out(s.right), h - c[2]);
+  line(s.bottom, c[3], h + out(s.bottom), w - c[2], h + out(s.bottom));
+  line(s.left, -out(s.left), c[0], -out(s.left), h - c[3]);
+  return lines;
+}
+
 export function polygonGeometry(w: number, h: number, count = 3, cornerRadius = 0): string {
   const k = Math.max(3, Math.round(count || 3));
   const raw: [number, number][] = [];

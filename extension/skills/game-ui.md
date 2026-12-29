@@ -38,7 +38,7 @@ All in px on a 1920 × 1080 frame.
 - The middle belongs to the game. Only a crosshair, a hit or a short prompt goes there.
 - One subject for each corner or edge, and keep it there. The common places: health bottom left; weapon, ammo and abilities bottom right; objective top left or top right; map in a corner; a boss's name and bar at the top centre; subtitles bottom centre. On touch screens the bottom corners belong to the thumbs, so health moves to the top or the bottom centre.
 - Few parts. Titanfall 2 and Control show one or two clusters. Things nobody is using fade out and come back when they change.
-- No plate by default. Shipped HUDs use solid white numbers and shapes with an outline or a soft shadow, and a gradient or a brush stroke behind sentences.
+- No plate by default. Shipped HUDs use solid white numbers and shapes with an outline (`stroke` on the text, 2 to 4 px) or a soft shadow, and a gradient or a brush stroke behind sentences.
 - The number is larger than its label, and mostly it has no label: a bar with "275" reads as health.
 - Tilting a cluster a few degrees toward the edge, as several shooters do, ties it to a helmet or a camera. Tilt all of them or none.
 

@@ -422,7 +422,6 @@ type Piece = { d: string; evenodd: boolean; paints: any };
 function plainStroke(n: FNode, alongNetwork: boolean): boolean {
   if (n.strokeAlign !== undefined && n.strokeAlign !== 'CENTER') return false;
   if (n.strokeCap !== undefined && n.strokeCap !== 'NONE' && !CAP[n.strokeCap]) return false;
-  if (Array.isArray(n.dashPattern) && n.dashPattern.some((v: any) => num(v) > 0)) return false;
   if (n.strokeBrushGuid || n.brushType || (Array.isArray(n.variableWidthPoints) && n.variableWidthPoints.length)) return false;
   if (alongNetwork) {
     if (num(n.cornerRadius) > 0) return false;
@@ -502,7 +501,7 @@ function shape(n: FNode, parentLayout: Layout, ctx: ConvertCtx, depth: number): 
       if (!strokeOutline.length) {
         // No stored outline of the stroke: stroke the best line we have, centred.
         strokeOnPath = network ? (outline ??= networkOutline(network)).d || null : (fills[0]?.d ?? null);
-        if (strokeOnPath && !plain) ctx.notes.add('inside / outside or dashed strokes on pasted vector shapes (drawn as plain centred strokes)');
+        if (strokeOnPath && !plain) ctx.notes.add('inside / outside strokes on pasted vector shapes (drawn as centred strokes)');
       }
     }
   }
