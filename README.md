@@ -15,7 +15,7 @@ watch.
 - **Your AI chat is a second designer.** It edits in batches you can undo, takes screenshots to check its own work,
   answers comments pinned on the canvas and draws vector art stroke by stroke with **AI Pen**. No sign-in or API keys:
   it uses the chat you already have.
-- **Built-in design skills.** Twelve guides (layout, typography, colour, accessibility, writing, polish, review and
+- **Built-in design skills.** 28 guides (layout, typography, colour, accessibility, writing, polish, review and
   more, including one against the generic "AI look") that the chat reads before it designs.
 - **Bring your work in.** Figma files, layers copied from Figma, web pages, HTML and SVG all import as editable layers.
 - **Plain files.** `.spen` is JSON next to your code. It holds exactly what pen.dev's `.pen` holds, so both open
@@ -228,9 +228,20 @@ just say "polish this" or "review this screen".
 - PNG / JPG / SVG / HTML per layer, and a slides presentation mode.
 - **Export everything** ("…" menu): many layers into one folder as PNG, JPG or SVG, at several sizes at once
   (`Coin@2x.png`). It remembers the folder and your choices for each design and asks before replacing files.
-- **Roblox Luau (experimental)**: Export → *Roblox Luau* turns a frame into a script that rebuilds it as Roblox GUI
-  objects (Frame / TextLabel / ImageLabel with UICorner, UIStroke and UIGradient). Vector art and images become
-  placeholders you upload yourself. An AI chat only uses it when you ask.
+- **Export to Roblox (experimental)** ("…" menu, or the *Export to Roblox…* button of a frame): a frame becomes real
+  Roblox UI, with the exact sizes, colours, fonts and text heights of the design.
+  - **How it behaves**: grows and shrinks with the screen, keeps its pixels, or uses fractions of the screen. Rows and
+    columns stay lists (UIListLayout) or get fixed places. Corners, outlines, gradients and shadows are Roblox's own
+    objects, not pictures.
+  - **Per layer** (*In Roblox* in the right panel): frame, button, scrolling area, text box, Canvas group, one picture, or
+    left out; which side it sticks to; its name in Studio; an uploaded image to use.
+  - **Into Studio**: *Copy script* (paste it in Studio's command bar) or *Save Studio file* (`.rbxmx`). Export again after
+    changing the design: only what differs is applied, and your scripts, your own objects and what you changed in Studio
+    stay.
+  - **Pictures**: only icons, drawings and photos have to be uploaded. The dialog saves them and remembers their ids.
+  - **Copy compare script** lists what differs between the design and what is in Studio, also when it was built by hand.
+  - **AI chats** read exact values instead of measuring screenshots, and compare what they built with the design. They
+    only run the export itself when you ask.
 
 ---
 
@@ -268,6 +279,19 @@ just say "polish this" or "review this screen".
 ---
 
 ## What's new
+
+### 2.1.1
+- **Export to Roblox, made new** ("…" menu; still experimental). It builds a frame as real Roblox UI and then measures the
+  result against the design, so sizes, fonts and text heights match instead of being close.
+  - **You decide**: how it fits other screens, whether rows stay lists, where it goes in Studio, and per layer what it
+    becomes, which side it sticks to, its name and its image (*In Roblox* in the right panel).
+  - **Export again and again**: only what changed in the design is applied. Your scripts, the objects you added and the
+    properties you changed in Studio stay.
+  - **Pictures**: only icons, drawings and photos need uploading, one white copy per icon whatever its colours, and the
+    design remembers their ids.
+  - **Compare**: a script that lists every layer in another place, size, colour or font, also for a UI you built by hand.
+- **Your AI chat stops guessing**: it gets every object with its exact Roblox values and a check of what it built, so it no
+  longer reads the design, measures it and compares screenshots. It still only uses the export itself when you ask.
 
 ### 2.1.0
 - **Version history** ("…" menu): earlier versions of your design with pictures, kept by themselves while you work and

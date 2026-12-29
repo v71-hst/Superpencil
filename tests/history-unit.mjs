@@ -165,19 +165,21 @@ try {
   // ---------- on disk ----------
   const root = path.join(tmp, 'history');
   const design = path.join(tmp, 'My design.spen');
+  // The files are thinned by the real clock.
+  const today = Date.now();
   const T = (n, extra = '') => JSON.stringify({ version: '2.21', children: [rect('r' + n)] }, null, 2) + extra;
   fs.writeFileSync(design, T(0));
   const stamp = fs.statSync(design).mtimeMs;
   const st = new DiskStore(design, root);
   ok('no history yet: an empty list and no folder', (await st.list()).length === 0 && !fs.existsSync(st.dir));
   const text = T(1, '\r\n é 日本 \u2028');
-  const a = await st.add(text, 'saved', { t: now - 3000 });
+  const a = await st.add(text, 'saved', { t: today - 3000 });
   ok('a version comes back exactly as it was', (await st.read(a.id)) === text);
-  const a2 = await st.add(text, 'auto', { t: now - 2000 });
+  const a2 = await st.add(text, 'auto', { t: today - 2000 });
   ok('the same text again makes no new version', a2.id === a.id && (await st.list()).length === 1 && (await st.list())[0].reason === 'saved');
-  const a3 = await st.add(text, 'ai', { t: now - 1000 });
+  const a3 = await st.add(text, 'ai', { t: today - 1000 });
   ok('but "Saved" becomes "Before AI edit" when an AI starts from it', a3.id === a.id && (await st.list())[0].reason === 'ai');
-  const b = await st.add(T(2), 'saved', { t: now, picture: { dataUrl: PIC, of: 'Home' } });
+  const b = await st.add(T(2), 'saved', { t: today, picture: { dataUrl: PIC, of: 'Home' } });
   ok('its picture', (await st.picture(b.id)) === PIC && (await st.list())[1].pic === 'Home' && (await st.picture(a.id)) === null);
   await st.setPicture(a.id, { dataUrl: PIC, of: 'Shop' });
   await st.rename(a.id, '  Before the redesign ');
@@ -196,8 +198,8 @@ try {
   fs.rmSync(path.join(st.dir, 'index.json'));
   fs.writeFileSync(path.join(st.dir, 'index.bak.json'), 'nonsense');
   l = await st.list();
-  ok('no list at all: every version is still there with its time', l.length === 2 && l[0].t === now - 3000 && l[1].t === now && l.every(v => v.reason === 'found' && v.pic), l.map(v => v.reason));
-  const c = await st.add(T(3), 'saved', { t: now + 1000 });
+  ok('no list at all: every version is still there with its time', l.length === 2 && l[0].t === today - 3000 && l[1].t === today && l.every(v => v.reason === 'found' && v.pic), l.map(v => v.reason));
+  const c = await st.add(T(3), 'saved', { t: today + 1000 });
   ok('and the next one writes a good list again', JSON.parse(fs.readFileSync(path.join(st.dir, 'index.json'), 'utf8')).versions.length === 3);
   await st.remove(b.id);
   ok('deleted: the version and its picture', (await st.list()).map(v => v.id).join() === `${a.id},${c.id}` && !fs.readdirSync(st.dir).some(n => n.startsWith(b.id)));
@@ -233,10 +235,10 @@ try {
   said = await st.add(T(31), 'saved').then(() => '', e => e.message);
   letGo();
   ok('a version whose entry cannot be written leaves nothing behind', said !== '' && files(st.dir) === 2 && !fs.readdirSync(st.dir).some(n => /tmp|lock/.test(n)), fs.readdirSync(st.dir));
-  const lone = `${(now + 5000).toString(36)}-abcdef.json.gz`;
+  const lone = `${(today + 5000).toString(36)}-abcdef.json.gz`;
   fs.copyFileSync(path.join(st.dir, `${c.id}.json.gz`), path.join(st.dir, lone));
-  fs.utimesSync(path.join(st.dir, lone), new Date(now - 9 * DAY), new Date(now - 9 * DAY));
-  await st.add(T(32), 'saved', { t: now + 9000 });
+  fs.utimesSync(path.join(st.dir, lone), new Date(today - 9 * DAY), new Date(today - 9 * DAY));
+  await st.add(T(32), 'saved', { t: today + 9000 });
   l = await st.list();
   ok('a version missing from the list is listed again, never deleted', l.some(v => lone.startsWith(v.id) && v.reason === 'found') && (await st.read(lone.slice(0, -8))) === T(3), l.map(v => v.name ?? v.reason));
 

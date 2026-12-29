@@ -28,6 +28,7 @@ const editorReply = {
   checkLayout: [],
   lint: [],
   aiPenRequests: { requests: [] },
+  roblox: q => ({ name: 'Shop', summary: 'SUMMARY', text: 'SHEET', code: 'return 1', xml: '<roblox/>', dataUrl: 'data:image/png;base64,UE5H', width: 8, height: 8, pictures: [{ id: 'p1', name: 'Coin', file: 'Coin.png', why: 'an icon' }, { id: 'p2', name: 'Gem', file: 'Gem.png', asset: 'rbxassetid://5' }] }),
 };
 const bridge = http.createServer((req, res) => {
   let body = '';
@@ -44,7 +45,7 @@ const bridge = http.createServer((req, res) => {
     else if (method === 'readAsset') result = { path: params.rel, content: 'asset text' };
     else if (method === 'writeAsset') result = { path: params.rel, url: './' + params.rel };
     else if (method === 'export') result = params.params.ids ? { folder: params.target ?? 'exports', written: ['Coin@2x.png'], failed: ['Gem@2x.png: It is hidden.'] } : { path: 'exports/Coin.png' };
-    else if (method === 'call') result = editorReply[params.method] ?? { ok: true };
+    else if (method === 'call') result = typeof editorReply[params.method] === 'function' ? editorReply[params.method](params.params) : (editorReply[params.method] ?? { ok: true });
     if (!['ping', 'heartbeat', 'listFiles', 'claim', 'aiPenPending', 'commentsPending'].includes(method)) seen.push({ method, params });
     res.setHeader('content-type', 'application/json');
     res.end(JSON.stringify({ result }));
@@ -118,6 +119,10 @@ const cases = [
   ['editor_debug benchmark', 'editor_debug', { action: 'benchmark' }, 'benchmark', false, {}],
   ['ai_pen_requests', 'ai_pen_requests', {}, 'aiPenRequests', false, {}],
   ['get_editor_state', 'get_editor_state', {}, 'summary', false, {}],
+  ['export_roblox plan', 'export_roblox', { id: 'n1', resize: 'scale', into: 'StarterGui.X' }, 'roblox', false, { id: 'n1', action: 'plan', settings: { resize: 'scale', into: 'StarterGui.X' } }],
+  ['export_roblox build', 'export_roblox', { id: 'n1', action: 'build', dry_run: true, update: 'look' }, 'roblox', false, { action: 'script', script: { mode: 'dry', update: 'look', module: false } }],
+  ['export_roblox check', 'export_roblox', { id: 'n1', action: 'check' }, 'roblox', false, { action: 'script', script: { mode: 'check', module: false } }],
+  ['export_roblox uploaded', 'export_roblox', { id: 'n1', uploaded: { 'Coin.png': 'rbxassetid://9' } }, 'roblox', true, { uploaded: { 'Coin.png': 'rbxassetid://9' } }],
 ];
 const sub = (have, want) => Object.entries(want).every(([k, v]) => JSON.stringify(have?.[k]) === JSON.stringify(v));
 for (const [label, name, args, method, write, params] of cases) {
@@ -178,8 +183,25 @@ const hook = await new Promise(res => {
 });
 ok('the message hook passes on comments, with their layers', /1 comment from the canvas/.test(hook) && /"app\.spen", comment cX on layer b1, b2: "make it bigger"/.test(hook), hook.slice(0, 160).replace(/\n/g, ' / '));
 
+// The Roblox export writes its files next to the design, and hands the pictures out at addresses Studio can read.
+const pics = (await tool('export_roblox', { id: 'n1', action: 'pictures' })).content[0].text;
+const coin = path.join(home, 'roblox', 'Shop', 'Coin.png');
+ok('export_roblox saves the pictures that are not uploaded', fs.existsSync(coin) && fs.readFileSync(coin, 'utf8') === 'PNG' && !fs.existsSync(path.join(home, 'roblox', 'Shop', 'Gem.png')), pics.slice(0, 200));
+const url = pics.match(/http:\/\/127\.0\.0\.1:\d+\/\w+\/\w+\/Coin\.png/)?.[0];
+const got = url && (await fetch(url));
+ok('and hands out those, and nothing else', got?.ok && (await got.text()) === 'PNG' && (await fetch(url.replace('Coin', 'Gem'))).status === 404 && (await fetch(url.replace(/\d\/\w+\//, m => m[0] + '/x/'))).status === 404, url);
+const mod = (await tool('export_roblox', { id: 'n1', action: 'build', save_path: 'studio/Shop.luau', force: true })).content[0].text;
+ok('export_roblox save_path writes a module and tells how to run it', fs.readFileSync(path.join(home, 'studio', 'Shop.luau'), 'utf8') === 'return 1' && /\{ force = true \}/.test(mod) && !/return 1/.test(mod), mod.slice(0, 200));
+fs.writeFileSync(path.join(home, 'studio', 'Mine.luau'), 'return "the user wrote this"');
+const refused = await tool('export_roblox', { id: 'n1', action: 'build', save_path: 'studio/Mine.luau' });
+ok('export_roblox never writes over a file that is not its own', /was not made by Superpencil/.test(refused.content[0].text) && /the user wrote this/.test(fs.readFileSync(path.join(home, 'studio', 'Mine.luau'), 'utf8')), refused.content[0].text.slice(0, 200));
+const odd = await tool('export_roblox', { id: 'n1', action: 'build', save_path: 'studio/Shop.spen' });
+ok('nor anything but a .luau file', /ends in \.luau/.test(odd.content[0].text) && !fs.existsSync(path.join(home, 'studio', 'Shop.spen')), odd.content[0].text.slice(0, 200));
+const rbx = (await tool('export_roblox', { id: 'n1', action: 'file' })).content[0].text;
+ok('export_roblox file writes the Studio file', fs.existsSync(path.join(home, 'roblox', 'Shop.rbxmx')), rbx.slice(0, 200));
+
 // Guide topics and skills need no file.
-const topics = ['drawing', 'reference', 'video', 'import', 'sections'];
+const topics = ['drawing', 'reference', 'video', 'import', 'sections', 'roblox'];
 const texts = await Promise.all(topics.map(t => tool('get_guide', { topic: t })));
 ok('get_guide serves every topic', texts.every((r, i) => !r.isError && r.content[0].text.length > 300 && r.content[0].text.startsWith('#')), topics.join(', '));
 const index = await tool('design_skills', {});

@@ -7,6 +7,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import * as crypto from 'node:crypto';
+import * as http from 'node:http';
 import { GUIDE, GUIDE_TOPICS } from './guide';
 import { SKILLS, SKILL_INDEX, findSkill } from './skills';
 import { importFigFile, isFigFile } from '../src/import/figma';
@@ -179,12 +180,40 @@ function tool<T extends z.ZodRawShape>(name: string, description: string, shape:
 }
 
 const server = new McpServer(
-  { name: 'pen-editor', version: '2.1.0' },
+  { name: 'pen-editor', version: '2.1.1' },
   {
     instructions:
       'Superpencil: edit .spen/.pen UI designs open in VS Code (layers, layout, components, variables, vector art, screenshots, imports from HTML/Figma, reading images and videos). Start with list_open_files and select_file (takes an edit lock for this chat), read get_guide once, and before designing or reviewing load the fitting skills with design_skills (they keep designs from looking generic). Edit with apply_operations, then check with screenshot.',
   },
 );
+
+/**
+ * Studio's own tools read pictures from an address, not from a file: this chat's server hands out the files it was
+ * asked to export, and nothing else, on this computer only, under a path nobody can guess.
+ */
+const served = { base: '', files: new Map<string, string>() };
+async function servePictures(files: Map<string, string>): Promise<string[]> {
+  if (!files.size) return [];
+  if (!served.base) {
+    const secret = crypto.randomBytes(12).toString('hex');
+    const web = http.createServer((req, res) => {
+      const full = served.files.get(req.url ?? '');
+      if (req.method !== 'GET' || !full || !fs.existsSync(full)) return void res.writeHead(404).end();
+      res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'no-store' });
+      fs.createReadStream(full).on('error', () => res.destroy()).pipe(res);
+    });
+    await new Promise<void>((done, fail) => web.once('error', fail).listen(0, '127.0.0.1', done));
+    web.unref();
+    served.base = `http://127.0.0.1:${(web.address() as { port: number }).port}/${secret}`;
+  }
+  const at = new URL(served.base);
+  return [...files].map(([name, full]) => {
+    // Two frames can both have a "Background.png".
+    const url = `${served.base}/${crypto.createHash('sha1').update(full).digest('hex').slice(0, 8)}/${encodeURIComponent(name)}`;
+    served.files.set(url.slice(at.origin.length), full);
+    return url;
+  });
+}
 
 // Descriptions start with what the tool does in plain words (tool search matches the start of a description) and
 // stay short; the how-to detail lives in get_guide topics, which cost nothing until they are read.
@@ -389,15 +418,91 @@ tool(
 
 tool(
   'export_roblox',
-  'EXPERIMENTAL Roblox export: a frame as Luau that rebuilds it as Roblox GUI objects. Use ONLY when the user explicitly asks for this export, never as the default way into Roblox. Vectors and images become ImageLabel placeholders. save_path writes a .lua/.luau file.',
-  { id: z.string(), units: z.enum(['offset', 'scale']).optional(), center: z.boolean().optional(), save_path: z.string().optional() },
-  async ({ id, units, center, save_path }) => {
-    const r = await callEditor('exportRoblox', { id, units, center });
-    if (save_path) {
-      fs.mkdirSync(path.dirname(path.resolve(save_path)), { recursive: true });
-      fs.writeFileSync(path.resolve(save_path), r.code, 'utf8');
+  'A design\'s exact Roblox values, so nothing is measured by eye. EXPERIMENTAL. action "plan" (default): what a frame becomes, the pictures it needs, what cannot be carried over. "sheet": every object with its property values, for building by hand. "pictures": saves the pictures to upload. "check": Luau that lists how a UI in Studio (hand-built too) differs from the design. ONLY when the user asks for the export itself: "build": Luau that builds or updates it and keeps what they changed in Studio; "file": a .rbxmx. How to: get_guide topic "roblox".',
+  {
+    id: z.string().describe('A frame, or any layer'),
+    action: z.enum(['plan', 'sheet', 'pictures', 'build', 'check', 'file']).optional(),
+    resize: z.enum(['fit', 'pixels', 'scale']).optional().describe('fit (default): shrinks and grows with the screen; pixels: one size; scale: fractions of the screen'),
+    lists: z.enum(['live', 'placed']).optional().describe('live (default): auto layout becomes UIListLayout; placed: fixed positions'),
+    into: z.string().optional().describe('Path in Studio, e.g. StarterGui.Shop (default: named after the frame)'),
+    picture_scale: z.number().min(1).max(4).optional().describe('Pixels per design pixel, default 2'),
+    uploaded: z.record(z.string()).optional().describe('Picture id or file name (or the URL it was uploaded from) -> rbxassetid://…; saved in the design'),
+    update: z.enum(['all', 'layout', 'look', 'text']).optional().describe('build: change only this part of what is there'),
+    dry_run: z.boolean().optional(),
+    force: z.boolean().optional().describe('build: also overwrite what the user changed in Studio (ask first)'),
+    save_path: z.string().optional().describe('build/check: write a ModuleScript (.luau) instead of returning the code. file: where the .rbxmx goes. pictures: the folder'),
+  },
+  async a => {
+    const s = requireSelected();
+    const settings = Object.fromEntries(Object.entries({ resize: a.resize, lists: a.lists, into: a.into, pictures: a.picture_scale }).filter(([, v]) => v !== undefined));
+    const action = a.action ?? 'plan';
+    const ask = (what: string, more: any = {}, write = false) => callEditor('roblox', { id: a.id, action: what, settings, ...more }, write);
+    /** Writes a file, but never over one that is not Superpencil's own. `ours` is in the first lines of those. */
+    const write = (target: string, content: string, ends: RegExp, ours: string) => {
+      const full = path.resolve(path.dirname(s.path), target);
+      if (!ends.test(full)) throw new Error(`save_path has to be a file that ends in ${ends.source.replace(/[\\$()?]/g, '').replace('|', ' or .')}: ${full}`);
+      if (fs.existsSync(full) && !fs.readFileSync(full, 'utf8').slice(0, 600).includes(ours)) throw new Error(`${full} exists already and was not made by Superpencil, so it was left alone. Give another name in save_path.`);
+      fs.mkdirSync(path.dirname(full), { recursive: true });
+      fs.writeFileSync(full, content, 'utf8');
+      return full;
+    };
+    const writeScript = (target: string, code: string) => write(target, code, /\.luau$/, 'from Superpencil');
+    const safe = (name: string) => name.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'design';
+    let noted = '';
+    if (a.uploaded) {
+      await ask('plan', { uploaded: a.uploaded }, true);
+      noted = 'The uploaded images are saved in the design.\n\n';
     }
-    return text(`${save_path ? `Saved to ${path.resolve(save_path)}\n` : ''}${r.warnings.length ? `Warnings:\n- ${r.warnings.join('\n- ')}\n\n` : ''}${r.code}`);
+    if (action === 'plan') return text(noted + (await ask('plan')).summary);
+    if (action === 'sheet') {
+      const r = await ask('sheet');
+      return text(`${noted}${r.summary}\n\n${r.text}`);
+    }
+    if (action === 'pictures') {
+      const r = await ask('pictures');
+      const todo = r.pictures.filter((p: any) => !p.asset);
+      if (!r.pictures.length) return text(`${noted}${r.name} needs no pictures.`);
+      if (!todo.length) return text(`${noted}All ${r.pictures.length} pictures of ${r.name} have an uploaded image already:\n${r.pictures.map((p: any) => `- ${p.file} ${p.asset}`).join('\n')}`);
+      const folder = path.resolve(path.dirname(s.path), a.save_path ?? path.join('roblox', safe(r.name)));
+      fs.mkdirSync(folder, { recursive: true });
+      const lines: string[] = [], failed: string[] = [];
+      const made = new Map<string, string>();
+      for (const p of todo) {
+        try {
+          const pic = await ask('picture', { picture: p.id });
+          const full = path.join(folder, p.file);
+          const png = Buffer.from(String(pic.dataUrl).split(',')[1], 'base64');
+          if (a.save_path && fs.existsSync(full) && !fs.readFileSync(full).equals(png)) throw new Error('that folder has another picture of this name already, which was left alone. Give another folder in save_path');
+          fs.writeFileSync(full, png);
+          made.set(p.file, full);
+          lines.push(`- ${p.id} ${p.file} ${pic.width}x${pic.height} (${p.why})`);
+        } catch (e: any) {
+          failed.push(`- ${p.file}: ${e?.message ?? e}`);
+        }
+      }
+      const urls = await servePictures(made);
+      return text(
+        `${noted}${lines.length} picture(s) saved in ${folder}:\n${lines.join('\n')}${failed.length ? `\nNot made:\n${failed.join('\n')}` : ''}\n\nUploading puts them on the user's Roblox account: ask them first. Then either they upload the files and give you the ids, or Studio's upload_image takes these addresses (they work while this chat is open):\n${urls.join('\n')}\nThen call this again with uploaded: { "<file name or address>": "rbxassetid://..." }.`,
+      );
+    }
+    if (action === 'file') {
+      const r = await ask('model');
+      const full = write(a.save_path ?? path.join('roblox', `${safe(r.name)}.rbxmx`), r.xml, /\.rbxmx$/, 'referent="Superpencil');
+      return text(`${noted}Saved ${full}. In Studio: right-click StarterGui > Insert from File. (To update it later use action "build".)\n\n${r.summary}`);
+    }
+    const options = action === 'check' ? { mode: 'check' } : { mode: a.dry_run ? 'dry' : 'build', update: a.update, force: a.force };
+    const r = await ask('script', { script: { ...options, into: a.into, module: !!a.save_path } });
+    if (!a.save_path && r.code.length > 40_000) {
+      // Too long to pass on by hand without wasting the chat.
+      const full = writeScript(path.join('roblox', `${safe(r.name)}.luau`), r.code);
+      return text(
+        `${noted}The script is ${Math.round(r.code.length / 1024)} KB, too long to copy through this chat, so it is in ${full}. Ways to run it:\n- Call this again with save_path "<a folder that Studio's Script Sync mirrors>/${safe(r.name)}.luau": it becomes a ModuleScript in Studio, and you run one line.\n- The user pastes the file into Studio's command bar.\n- action "file" makes a .rbxmx for them to insert.\n- Export a part of it (a smaller id).\n\n${r.summary}`,
+      );
+    }
+    if (!a.save_path) return text(`${noted}Run this in Studio (execute_luau, Edit) exactly as it is; it returns a report. To not copy code at all, pass save_path: a .luau file in a folder that Studio's Script Sync mirrors becomes a ModuleScript there.\n\n${r.code}`);
+    const full = writeScript(a.save_path, r.code);
+    const call = [action === 'check' ? 'check = true' : '', a.dry_run ? 'dry = true' : '', a.update && a.update !== 'all' ? `update = "${a.update}"` : '', a.force ? 'force = true' : '', a.into ? `into = ${JSON.stringify(a.into.replace(/^game\./, ''))}` : ''].filter(Boolean).join(', ');
+    return text(`${noted}Saved ${full} (a ModuleScript). If that folder is mirrored by Studio's Script Sync, run there: return require(<path to the module>:Clone())({ ${call} }). Other options: dry = true, check = true, update = "layout" | "look" | "text", force = true, into = "StarterGui.Name". Delete the file when you are done: it is a tool, not part of the game.\n\n${r.summary}`);
   },
 );
 

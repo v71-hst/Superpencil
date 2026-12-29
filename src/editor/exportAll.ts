@@ -42,7 +42,7 @@ export function layerName(n: ExNode): string {
 }
 
 /** Made of shapes only, with something actually drawn in it, and at most one ready-made icon. */
-function isDrawing(n: ExNode): boolean {
+export function isDrawing(n: ExNode): boolean {
   if (!isBox(n) || !n.children.length || n.instanceOf) return false;
   let drawn = 0, icons = 0;
   const only = (m: ExNode): boolean =>

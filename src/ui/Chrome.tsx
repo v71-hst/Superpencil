@@ -1,7 +1,7 @@
 // Editor chrome: the top bar (sidebar toggle, file name, tools, AI lock, zoom menu, Present), the Sections viewer
 // bar, the layer search of the left panel, and toasts.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { FolderDown, History, MonitorSmartphone } from 'lucide-react';
+import { FolderDown, Gamepad2, History, MonitorSmartphone } from 'lucide-react';
 import { ROBLOX_DEVICES, createRobloxScreen, robloxSettings, setRobloxSettings } from '../editor/robloxScreens';
 import {
   ChevronDown,
@@ -179,6 +179,7 @@ function Tools() {
     { label: 'Find & replace', icon: <Search />, kbd: 'Ctrl+F', onClick: () => useStore.setState({ modal: 'find' }) },
     { label: 'See it on every device', icon: <MonitorSmartphone />, onClick: () => useStore.setState({ modal: 'devices' }) },
     { label: 'Export everything', icon: <FolderDown />, onClick: () => useStore.setState({ modal: 'exportAll' }) },
+    { label: 'Export to Roblox', icon: <Gamepad2 />, onClick: () => useStore.setState({ modal: 'roblox' }) },
     { label: 'Version history', icon: <History />, onClick: () => useStore.setState({ modal: 'history' }) },
     { label: 'Design lint', icon: <ShieldCheck />, onClick: () => useStore.setState({ modal: 'lint' }) },
     { label: 'Review AI edits before they apply', icon: <ListChecks />, kbd: reviewMode ? 'On' : 'Off', onClick: () => setReviewMode(!reviewMode) },

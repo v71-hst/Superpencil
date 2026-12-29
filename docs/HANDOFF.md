@@ -1,4 +1,4 @@
-# Hand-over: Superpencil 2.1.0, December 2026
+# Hand-over: Superpencil 2.1.1, December 2026
 
 For a Claude Code session in the cloud (claude.ai/code or the Claude app) picking this project up from a session on
 the owner's Windows PC. Read this first, then `docs/SKIA_REWORK.md` (its status log is the running hand-over between
@@ -8,7 +8,7 @@ sessions) and `tests/README.md`.
 
 A VS Code extension that edits `.spen` / `.pen` design files (pen.dev's JSON format) in a visual editor, plus an MCP
 server so Claude Code and Codex chats can read and edit designs. The owner designs Roblox game UI with it and shares it
-with a friend. Repository: `v71-hst/Superpencil`. Version **2.1.0** (ten new features on top of the 2.0.0 look) is on `main`; the owner makes the GitHub release by hand.
+with a friend. Repository: `v71-hst/Superpencil`. Version **2.1.1** (2.1.0's ten features plus a new Roblox export) is the current one; the owner makes the GitHub release by hand.
 
 - Editor: React + zustand in `src/`, canvas drawn by Skia (CanvasKit, WebAssembly) in `src/skia/`. There is no other
   renderer.
@@ -40,6 +40,31 @@ cd tests && npm install && cd ..
 
 Keep the Windows block in place. Do not change `browser.mjs` to launch on Windows again unless the owner asks, and if
 you work on the cause, do it without starting browsers on their PC.
+
+## What 2.1.1 added: Export to Roblox (the dialog has not been run in a browser yet)
+
+`src/roblox/` is pure (node tests), `src/editor/robloxExport.ts` connects it to the open design, `src/ui/RobloxExport.tsx`
+is the dialog and the "In Roblox" section, `export_roblox` in `extension/mcp.ts` is the AI's side.
+
+- `plan.ts` makes the tree of Roblox objects from the layout engine's boxes; everything else is written from that plan:
+  `luau.ts` + `runtime.ts` (the script), `model.ts` (`.rbxmx`), `sheet.ts` (text for building by hand).
+- `PROPS` in `runtime.ts` is a numbered list: **only add at the end**. Objects in people's places refer to nothing in it,
+  but a script and its data must agree.
+- An update compares three things: the design now, what was set last time (attribute `SuperpencilLast`) and what is in
+  Studio. What the user changed stays unless the design changed the same property. `SuperpencilKeep = true` on an object
+  protects it and all in it. Objects without the attribute `Superpencil` are the user's and are never touched.
+  Names and parents go through the same comparison. Objects from a `.rbxmx` have `SuperpencilMade` (the raw values) until the
+  script first runs. Of several objects with the same mark, the one in the parent it was made in is the original.
+- Settings live in the design: `roblox: { as, name, anchor, image, export: { resize, lists, into, pictures } }` on a layer,
+  `robloxImages: { "<picture id>": "rbxassetid://…" }` on the document. A picture's id comes from its art, so new art is
+  a new upload.
+- Found out in Studio (December 2026), do not "correct" these: `TextSize` is the height of a line, whole numbers only
+  (Studio cuts 23.7 to 23) and 100 at most; text has no size until it is on a screen; `UICorner` does not cut off children
+  (a CanvasGroup does) and does nothing on a ScrollingFrame; UIShadow, one radius per corner, `BorderStrokePosition` and
+  radial / conical gradients exist; Studio cannot reach 127.0.0.1 through HttpService, its `upload_image` tool can;
+  a child's fraction in a ScrollingFrame is one of the whole canvas, but a fraction in `CanvasSize` is one of the frame's parent.
+- Checked in Studio with objects in memory only: a test shop (47 objects) and a real HUD, every layer where the design has
+  it, updates and compares as intended. Not checked: the dialog itself, uploading a picture, a live game on a phone.
 
 ## What 2.1.0 added (none of it has been run in a browser yet)
 
@@ -125,9 +150,9 @@ What to run and what was expected last time (full list with arguments in `tests/
 | Suite | Last result | Notes |
 |---|---|---|
 | `uishot.mjs $U <out prefix>` | screenshots | look at both themes, menus, a narrow pane: first look at 2.0.0 and 2.1.0 |
-| `tidy-unit`, `colors-unit`, `devices-unit`, `export-unit`, `history-unit`, `rename-unit`, `slice-unit`, `swap-unit`, `comments-unit`, `slice-draw` | all pass | no browser; `slice-draw` runs the real painter with Skia in node |
+| `tidy-unit`, `colors-unit`, `devices-unit`, `export-unit`, `history-unit`, `rename-unit`, `slice-unit`, `swap-unit`, `comments-unit`, `slice-draw`, `roblox-unit`, `roblox-draw` | all pass | no browser; `slice-draw` runs the real painter with Skia in node |
 | `tidy.mjs $U`, `colors.mjs $U <shot dir>`, `devices.mjs $U <shot dir>`, `exportall.mjs $U <shot prefix>`, `history.mjs $U`, `extras.mjs $U <shot dir>` | **never run** | new in 2.1.0; a failure can be the test's own mistake: check both |
-| `features.mjs $U` | 20 | |
+| `features.mjs $U` | 20 | its Roblox check was rewritten for 2.1.1 and has not run |
 | `v1.mjs $U <shot dir>` | 55 (49 without the private Figma samples) | the samples are not in the repo |
 | `aipen.mjs $U <shot dir>` | 17 | |
 | `qol.mjs $U` | 16 | paste in place, styles, matching, PNG, edge scroll, saved views, Ctrl+P, Roblox screens |
@@ -189,7 +214,8 @@ on memory for their APIs.
 - **Ask before every `git push`.** The owner tests the build first and then says "push". Commit freely; in the cloud,
   work on a branch and say what is on it.
 - Never test on the owner's real design files; use copies.
-- Roblox export is experimental and must never become the default way designs reach Roblox.
+- Roblox export is experimental and must never become the default way designs reach Roblox: an AI may use `plan`, `sheet`,
+  `pictures` and `check` while building by hand, but `build` and `file` only when the user asks.
 - AI Pen: the connected AI is the pen (no sign-in or API keys). Drawing and design work in a file uses Superpencil's own
   MCP tools, never ad-hoc helper scripts.
 - UI look: "sleek, minimal, straight to the point", not AI-looking (neutral greys, one blue accent, no gradients or

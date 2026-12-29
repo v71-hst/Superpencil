@@ -7,7 +7,7 @@ export const GUIDE = `# .pen format and editing guide (Superpencil MCP)
 3. apply_operations to edit (atomic batch = one undo step for the user).
 4. screenshot the frame you changed and lint_design, then fix anything that looks wrong.
 5. file (action "save") when done if the user wants it saved; file (action "release") if another chat needs it.
-More detail on demand: get_guide with topic drawing, reference, video, import or sections.
+More detail on demand: get_guide with topic drawing, reference, video, import, sections or roblox.
 
 ## Document
 { "version": "2.21", "children": [ ...top-level nodes ], "variables": {...}, "themes": {...} }
@@ -164,6 +164,39 @@ screenshot at full size and as a thumbnail) before you call anything finished.
 
 // The detail the tool descriptions leave out, read only when needed (get_guide topic).
 export const GUIDE_TOPICS: Record<string, string> = {
+  roblox: `# A design in Roblox Studio (export_roblox)
+Do not measure a design from get_tree or screenshots: export_roblox works out every object and value exactly.
+Building it yourself (the usual way): action "sheet" lists every object with its properties, in Studio's own words.
+Build from that, then action "check" gives Luau to run in Studio (into: the path of what you built) that lists every
+layer in another place, every other colour, font or size, and what is missing. Fix, run it again, until nothing is left.
+Name the objects as in the sheet, so they are found.
+When the user asks for the export: action "build" gives Luau that makes it all. Run it with execute_luau (Edit). It
+answers with a report: what it made or changed, what is missing, and a measurement of the result, so a screenshot is only
+for a last look. After changing the design, build again: only the differences are applied, scripts and objects the user
+added stay, and what they changed in Studio (a property, a name, where an object is) is kept and reported unless the design
+changed it too. dry_run first when they have worked on it in Studio. A layer they deleted there comes back: to leave it
+out for good, set roblox: { as: "skip" } on it. An object with the attribute SuperpencilKeep = true is never touched, nor what is in it.
+One layer of a UI that was built whole is not built on its own: build the whole frame again (check does work on one layer).
+Long scripts: save_path "<a folder that Studio's Script Sync mirrors>/Name.luau" makes a ModuleScript there, and only a
+one-line call has to be run.
+Pictures (icons, drawings, blurred or masked layers, photos): action "pictures" saves them and gives addresses that
+Studio's upload_image can read. Uploading publishes to the user's account: ask first. Pass the ids back as uploaded; they
+stay with the design, and a picture whose art changes is listed again.
+Per layer, with apply_operations (update, a property of the layer):
+  roblox: { as: "frame"|"button"|"scroll"|"textbox"|"group"|"picture"|"skip", name: "NameInStudio",
+            anchor: "top-left"|"top"|...|"center"|"bottom-right", image: "rbxassetid://123" } (all optional)
+  Automatic: a layer with a prototype link or a name such as "Buy button" is a TextButton; a clipped list with more in it
+  than fits is a ScrollingFrame; a layer sticks to the edge it is nearest to. "picture" flattens a layer with all in it.
+On the exported frame: roblox: { export: { resize, lists, into, pictures } } keeps the settings. A frame with the shape of a
+  screen fills the screen (the round corners and outline of a drawn phone are left out); an anchor on it makes it a panel
+  pinned there.
+Facts it takes care of, and you must when writing Luau by hand:
+- TextSize is the height of a line, not the font size: Inter 16 is TextSize 19, Montserrat 16 is 20, Oswald 16 is 24. It is
+  a whole number, 100 at most (larger text: a UIScale in the label).
+- Roblox turns a layer clockwise about its middle, a design counter-clockwise about its top-left corner.
+- UIShadow, one UICorner radius per corner, UIStroke.BorderStrokePosition and radial UIGradients exist: no images for those.
+- UICorner does not cut off children (a CanvasGroup does) and does not work on a ScrollingFrame.`,
+
   drawing: `# Drawing with AI Pen (ai_pen_draw)
 The user watches each ai_pen_draw call trace onto the canvas stroke by stroke under an "AI Pen" cursor.
 Target: request_id for a request from ai_pen_requests (its box is used), frame_id to keep drawing in the frame the first

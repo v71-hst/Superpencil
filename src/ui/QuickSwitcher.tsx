@@ -43,6 +43,7 @@ function commands(): Item[] {
     c('Design lint', () => useStore.setState({ modal: 'lint' })),
     c('See it on every device', () => useStore.setState({ modal: 'devices' })),
     c('Export everything', () => useStore.setState({ modal: 'exportAll' })),
+    c('Export to Roblox', () => useStore.setState({ modal: 'roblox' })),
     c('Version history', () => useStore.setState({ modal: 'history' })),
     c('Tidy up', () => tidyUp(), 'Ctrl+Alt+T'),
     c('Make auto layout', makeAutoLayout, 'Shift+A'),

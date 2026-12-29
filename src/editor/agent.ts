@@ -14,7 +14,7 @@ import { agentEdit, recordAgentChange, reviewStatus } from './review';
 import { commentsOf, openForAgent, postMessage, sentToClaude, setResolved } from './comments';
 import { lintDesign } from './lint';
 import { layersText, plainColors } from './docColors';
-import { exportRoblox } from './roblox';
+import { robloxForAgent } from './robloxExport';
 import { aiPenDraw, requestsForAgent } from './aipen';
 import { createSection, deleteSection, focusSections, hiddenFrameIds, sectionsOf, updateSection, viewerSections } from './sections';
 import { analyze, closeupGrid, compare, loadImageData, presentShot, zoomCrop, type Closeup } from './imageTools';
@@ -315,9 +315,14 @@ async function answer(method: string, params: any): Promise<any> {
     }
     case 'lint':
       return lintDesign(params.id);
-    case 'exportRoblox': {
+    case 'roblox':
       requireNode(params.id);
-      return exportRoblox(params.id, { units: params.units, center: params.center });
+      return robloxForAgent(params);
+    case 'exportRoblox': {
+      // The tool of 2.1.0 and before (an MCP server that was not restarted yet).
+      requireNode(params.id);
+      const r = await robloxForAgent({ id: params.id, action: 'script', settings: params.units === 'scale' ? { resize: 'scale' } : {} });
+      return { code: r.code, name: r.name, warnings: [] };
     }
     case 'getVariables':
       return { variables: doc.variables ?? {}, themes: doc.themes ?? {}, activeTheme: { ...defaultTheme(doc), ...(s.previewTheme ?? {}) }, plainColorsInUse: plainColors(doc).slice(0, 12).map(u => `${u.color} on ${layersText(u.layers)}`).join(', ') };

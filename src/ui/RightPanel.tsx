@@ -73,7 +73,7 @@ import { ScriptControls, ShaderControls } from './AssetControls';
 import { StartPanel } from './StartPanel';
 import { makeAutoLayout, selectionSpacing, spaceOut, tidyUp } from '../editor/tidy';
 import { AiPenSection, InstanceStateSection, PrototypeSection, StatesSection } from './RightPanelExtras';
-import { exportRoblox } from '../editor/roblox';
+import { RobloxLayerSection } from './RobloxExport';
 import { exportLayers, useExportJob } from '../editor/exportRun';
 
 type Ctx = {
@@ -200,6 +200,7 @@ function LayerPanel({ nodes, tree, doc }: { nodes: RNode[]; tree: Tree; doc: Pen
         <PrototypeSection n={n} set={set} />
         {!multi && <AiPenSection n={n} />}
         <CodeSection n={n} />
+        <RobloxLayerSection nodes={nodes} />
         <ExportSection n={n} />
       </div>
     </>
@@ -1351,20 +1352,8 @@ function ExportSection({ n }: { n: RNode }) {
       <button className="rp-btn" title="Icons, pictures, components and screens at several sizes, into one folder" onClick={() => useStore.setState({ modal: 'exportAll' })}>
         Export everything…
       </button>
-      <button
-        className="rp-btn"
-        title="Experimental: Luau that rebuilds this layer as Roblox GUI objects (vectors and images become placeholders)"
-        onClick={async () => {
-          try {
-            const r = await exportRoblox(n.key);
-            download(`${r.name}.luau`, 'data:text/plain;charset=utf-8,' + encodeURIComponent(r.code));
-            if (r.warnings.length) notify(`Exported with ${r.warnings.length} note${r.warnings.length > 1 ? 's' : ''} (see the top of the file)`);
-          } catch (e) {
-            notify(`Roblox export failed: ${e instanceof Error ? e.message : e}`);
-          }
-        }}
-      >
-        Roblox Luau (experimental)
+      <button className="rp-btn" title="The whole screen as Roblox objects: a script for Studio's command bar, or a file to drag in" onClick={() => useStore.setState({ modal: 'roblox' })}>
+        Export to Roblox…
       </button>
     </Section>
   );

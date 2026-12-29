@@ -170,9 +170,8 @@ await ev(() => window.__penStore.setState({ modal: null }));
 
 // --- roblox
 const rb = await ev(() => window.__penAgent('exportRoblox', { id: 'home' }));
-const opens = (rb.code.match(/make\(/g) || []).length;
-check('roblox export produces code', /return function\(parent\)/.test(rb.code) && opens > 8 && /UICorner/.test(rb.code) && /TextLabel/.test(rb.code), `${opens} make() calls, ${rb.warnings.length} warnings`);
+check('roblox export produces code', /return report/.test(rb.code) && /"UICorner"/.test(rb.code) && /"TextLabel"/.test(rb.code), `${rb.code.length} characters`);
 console.log(results.join('\n'));
 console.log('page errors:', errors.length, errors.slice(0, 3));
-console.log('---- roblox sample ----\n' + rb.code.split('\n').slice(0, 40).join('\n'));
+console.log('---- roblox sample ----\n' + rb.code.split('\n').slice(0, 2).join('\n'));
 await browser.close();
