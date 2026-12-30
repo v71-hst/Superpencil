@@ -298,7 +298,7 @@ function paintStr(f: any): string {
   if (f === undefined) return '';
   const list = Array.isArray(f) ? f : [f];
   return list
-    .map(x => (typeof x === 'string' ? x : x?.type === 'color' ? x.color : x?.type === 'gradient' ? `${x.gradientType ?? 'linear'}-gradient` : x?.type ?? '?'))
+    .map(x => (typeof x === 'string' ? x : x?.type === 'color' ? x.color : x?.type === 'gradient' ? `${x.gradientType ?? 'linear'}-gradient` : x?.type === 'texture' ? `${x.kind}-texture` : x?.type ?? '?'))
     .join('+');
 }
 

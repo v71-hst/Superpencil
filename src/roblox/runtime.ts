@@ -21,7 +21,7 @@ export const PROPS = [
   'BlurRadius:uK', 'Spread:dK', 'Inset:pK', 'ShowBehindParent:pK', 'Mode:pK', 'ZIndex:pK',
   'Text:pT', 'RichText:pT', 'FontFace:fT', 'TextSize:pT', 'TextColor3:cT', 'TextTransparency:pT', 'TextXAlignment:pT', 'TextYAlignment:pT',
   'TextWrapped:pT', 'LineHeight:pT', 'TextScaled:pT', 'MinTextSize:pT', 'MaxTextSize:pT', 'PlaceholderText:pT', 'PlaceholderColor3:cT', 'ClearTextOnFocus:pT',
-  'Source:pL',
+  'Source:pL', 'TileSize:dK',
 ] as const;
 
 export const RUNTIME = String.raw`

@@ -6,8 +6,9 @@ import { chromeMargins, leftShown, resized, rightShown } from './editor/chromeSp
 import { installDesignPanel } from './editor/designPanel';
 import { installShortcuts } from './editor/keys';
 import { openDroppedFile, isDesignFile, openFromWorkspace, watchFile } from './editor/fileio';
-import { zoomToFit } from './editor/ops';
-import { Canvas } from './ui/Canvas';
+import { clientToWorld, zoomToFit } from './editor/ops';
+import { addPictureFiles, isPictureFile } from './editor/pictures';
+import { Canvas, containerAt } from './ui/Canvas';
 import { LeftPanel } from './ui/LeftPanel';
 import { RightPanel } from './ui/RightPanel';
 import { DevicePreview } from './ui/DevicePreview';
@@ -51,7 +52,7 @@ export function App() {
   const pane = useStore(s => s.pane);
   const uiTheme = useStore(s => s.uiTheme);
   const loadError = useStore(s => (s as any).loadError as string | undefined);
-  const [dragging, setDragging] = useState(false);
+  const [dragging, setDragging] = useState<false | 'design' | 'picture'>(false);
 
   useEffect(() => installShortcuts(), []);
   useEffect(() => installVsCodeBridge(), []);
@@ -114,6 +115,13 @@ export function App() {
       return;
     }
     const f = [...e.dataTransfer.files].find(x => isDesignFile(x.name));
+    // Pictures go where they are dropped: into the frame there, or onto the canvas.
+    const pictures = [...e.dataTransfer.files].filter(isPictureFile);
+    if (!f && pictures.length && useStore.getState().doc) {
+      e.preventDefault();
+      void addPictureFiles(pictures, { at: clientToWorld(e.clientX, e.clientY), centred: true, parent: containerAt(e.clientX, e.clientY) });
+      return;
+    }
     if (!f) return;
     e.preventDefault();
     openDroppedFile(f).catch(err => useStore.getState().notify(String(err)));
@@ -123,9 +131,10 @@ export function App() {
     <div
       style={{ position: 'fixed', inset: 0, ...chromeMargins(left, right, pane) }}
       onDragOver={e => {
-        if ([...e.dataTransfer.items].some(i => i.kind === 'file')) {
+        const files = [...e.dataTransfer.items].filter(i => i.kind === 'file');
+        if (files.length) {
           e.preventDefault();
-          setDragging(true);
+          setDragging(files.some(i => i.type.startsWith('image/')) ? 'picture' : 'design');
         }
       }}
       onDragLeave={e => e.relatedTarget === null && setDragging(false)}
@@ -185,7 +194,7 @@ export function App() {
       </ErrorBoundary>
       <Toast />
       <FpsMeter />
-      {dragging && <div className="drop-hint">Drop a .spen or .pen file to open it</div>}
+      {dragging && <div className="drop-hint">{dragging === 'picture' ? 'Drop the picture to put it here' : 'Drop a .spen or .pen file to open it, or a picture to add it'}</div>}
     </div>
   );
 }

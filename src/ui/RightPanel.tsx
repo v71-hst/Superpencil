@@ -67,6 +67,8 @@ import { parseSizing } from '../model/props';
 import { align, detachInstance, elFor, goToComponent, parentLayoutOf, removeBackgroundOf, toggleComponent, vectorizeNode, worldRectOf } from '../editor/ops';
 import { CheckRow, NumberField, Seg, Select, fmt, layerIconFor, useMenu } from './common';
 import { PaintPopover, paintSwatch } from './ColorPicker';
+import { withKind } from './TextureControls';
+import { TEXTURES, isTexture, textureOf, type TextureKind } from '../render/texture';
 import { ICON_NAMES } from './icons';
 import { blobToDataUrl, downloadDataUrl } from '../editor/host';
 import { ScriptControls, ShaderControls } from './AssetControls';
@@ -868,6 +870,7 @@ function PaintSection({ n, p, set, theme, prop, title }: Ctx & { prop: 'fill' | 
     if (f.type === 'image') return Array.isArray(f.slice) ? '9-slice picture' : 'Image';
     if (f.type === 'mesh_gradient') return 'Mesh gradient';
     if (f.type === 'shader') return 'Shader';
+    if (isTexture(f)) return TEXTURES[f.kind as TextureKind].label;
     return f.type;
   };
   const strokeWidth = sp?.width;
@@ -887,7 +890,7 @@ function PaintSection({ n, p, set, theme, prop, title }: Ctx & { prop: 'fill' | 
           const isVar = solid && isVarRef(raw);
           const resolved = solid ? (isVar ? resolveVariable(doc, raw.slice(1), theme) : raw) : null;
           const rgba = resolved ? parseColor(resolved) : null;
-          const opacity = solid ? Math.round((rgba?.a ?? 1) * 100) : Math.round((f.opacity ?? 1) * 100);
+          const opacity = solid ? Math.round((rgba?.a ?? 1) * 100) : Math.round((textureOf(f)?.amount ?? f.opacity ?? 1) * 100);
           return (
             <div className="paint-row" key={i}>
               <div className="paint-main">
@@ -933,7 +936,7 @@ function PaintSection({ n, p, set, theme, prop, title }: Ctx & { prop: 'fill' | 
                         if (solid && rgba) {
                           const hex = toHex({ ...rgba, a: v / 100 });
                           write(list.map((x, j) => (j === i ? (typeof x === 'string' ? hex : { ...x, color: hex }) : x)));
-                        } else write(list.map((x, j) => (j === i ? { ...x, opacity: v / 100 } : x)));
+                        } else write(list.map((x, j) => (j === i ? { ...x, [isTexture(x) ? 'amount' : 'opacity']: v / 100 } : x)));
                       }}
                     />
                     %
@@ -1030,6 +1033,13 @@ function PaintSection({ n, p, set, theme, prop, title }: Ctx & { prop: 'fill' | 
           theme={theme}
           allowImage={prop === 'fill'}
           target={prop === 'fill' ? { key: n.key, index: editing.i } : undefined}
+          onTexture={() => {
+            // Over the colour that was there; one that already lies over something is swapped.
+            const texture = withKind({}, 'paper'), i = editing.i;
+            if (i > 0) return write(list.map((x, j) => (j === i ? texture : x)));
+            write([list[0], texture, ...list.slice(1)]);
+            setEditing({ ...editing, i: 1 });
+          }}
           onClose={() => setEditing(null)}
           onChange={np => write(list.map((x, j) => (j === editing.i ? np : x)), `paint-${prop}-${editing.i}`)}
         />

@@ -403,7 +403,7 @@ tool(
 
 tool(
   'lint_design',
-  'Check a node or the whole design for problems: overflowing, overlapping or clipped text, missing icons, components, fonts or variables, zero-size nodes, and design lint (colours that duplicate a variable, tiny or low-contrast text, fractional positions, empty or hidden layers, too many fonts). layout_only: just the rendering problems. Run after larger edits.',
+  'Check a node or the whole design for problems: overflowing, overlapping or clipped text, missing icons, components, fonts or variables, zero-size nodes, and design lint (colours that duplicate a variable, tiny or low-contrast text, fractional positions, empty or hidden layers, too many fonts), and flaws in the pictures it uses (bands, cut-off glows, light rims, too few pixels). layout_only: just the rendering problems. Run after larger edits.',
   { id: z.string().optional(), layout_only: z.boolean().optional() },
   async ({ id, layout_only }) => {
     if (layout_only) {

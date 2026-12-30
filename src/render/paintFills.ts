@@ -1,6 +1,7 @@
-// The plain fills under a shader fill (colours, gradients) drawn into a 2D canvas: the shader's @content input
+// The plain fills under a shader fill (colours, gradients, textures) drawn into a 2D canvas: the shader's @content input
 // (skia/shaderFills.ts). Moved out of the page-element renderer's ShaderLayer.tsx, which is gone.
 import { colorCss, isEnabled, linearEndpoints } from './paint';
+import { isTexture, textureFill } from './texture';
 import type { ShapeSpec } from './shaders';
 
 /** Draws plain fills (color/gradients) into a canvas: the @content of a shader fill is the fills under it. */
@@ -17,7 +18,7 @@ export function paintFills(fills: any[], w: number, h: number, scale: number, sh
     g.clip(new Path2D(shape.d));
   } else (g as any).roundRect ? (g as any).roundRect(0, 0, w, h, shape?.kind === 'rect' ? shape.radius : 0) : g.rect(0, 0, w, h);
   if (shape?.kind !== 'path') g.clip();
-  for (const f of fills) {
+  for (const [i, f] of fills.entries()) {
     if (!isEnabled(f)) continue;
     if (typeof f === 'string' || f.type === 'color') g.fillStyle = colorCss(typeof f === 'string' ? f : f.color);
     else if (f.type === 'gradient') {
@@ -29,6 +30,20 @@ export function paintFills(fills: any[], w: number, h: number, scale: number, sh
       } else grad = g.createRadialGradient((f.center?.x ?? 0.5) * w, (f.center?.y ?? 0.5) * h, 0, (f.center?.x ?? 0.5) * w, (f.center?.y ?? 0.5) * h, Math.max(w * (f.size?.width ?? 1), h * (f.size?.height ?? 1)) / 2);
       for (const s of stops) grad.addColorStop(Math.max(0, Math.min(1, s.position ?? 0)), colorCss(s.color, f.opacity ?? 1));
       g.fillStyle = grad;
+    } else if (isTexture(f)) {
+      const t = textureFill(f, w, h, fills.slice(0, i));
+      if (!t) continue;
+      const { picture: p, alpha } = t, tile = document.createElement('canvas');
+      tile.width = p.w, tile.height = p.h;
+      tile.getContext('2d', { willReadFrequently: true })!.putImageData(new ImageData(new Uint8ClampedArray(p.data), p.w, p.h), 0, 0);
+      const pattern = g.createPattern(tile, 'repeat')!;
+      pattern.setTransform(new DOMMatrix([p.size.w / p.w, 0, 0, p.size.h / p.h, 0, 0]));
+      g.save();
+      g.globalAlpha = alpha;
+      g.fillStyle = pattern;
+      g.fillRect(0, 0, w, h);
+      g.restore();
+      continue;
     } else continue;
     g.fillRect(0, 0, w, h);
   }

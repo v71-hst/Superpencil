@@ -31,6 +31,7 @@ import { saveDoc, saveDocAs } from './fileio';
 import { confirmDiscard, stepSection } from '../ui/Chrome';
 import { flushEdits, inVsCode } from './host';
 import { stopPicking } from './eyedropper';
+import { watchPasteEvents } from './pictures';
 
 function typing(e: KeyboardEvent) {
   const t = e.target as HTMLElement;
@@ -39,6 +40,7 @@ function typing(e: KeyboardEvent) {
 
 export function installShortcuts() {
   watchKeyNav();
+  watchPasteEvents();
   const onKey = (e: KeyboardEvent) => {
     const s = useStore.getState();
     const mod = e.ctrlKey || e.metaKey;

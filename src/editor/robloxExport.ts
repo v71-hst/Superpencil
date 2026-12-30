@@ -71,6 +71,7 @@ export async function robloxPlan(key: string, over: Over = {}): Promise<Plan> {
 export const designName = (key: string) => `${useStore.getState().file?.name ?? 'design'}#${key}`;
 
 export async function drawPicture(p: Picture): Promise<{ dataUrl: string; width: number; height: number }> {
+  if (p.png) return { dataUrl: p.png, width: p.px.w, height: p.px.h };
   const r = await renderNodeImage(p.node.key, { root: p.node, scale: p.px.w / Math.max(1, p.w), maxSize: MAX_PICTURE, waitMs: 15000 });
   if (!r.complete) throw new Error(`"${p.name}": a picture or font in it did not load in time. Try again.`);
   return { dataUrl: r.dataUrl, width: r.width, height: r.height };

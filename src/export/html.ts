@@ -18,6 +18,7 @@ import { dashedBox, ellipseGeometry, pathGeometry, polygonGeometry } from '../re
 import { layerOutline, type Outline } from '../model/shape';
 import { weightNum } from '../render/fonts';
 import { meshDataUrl } from '../render/mesh';
+import { isTexture, textureFill, textureUrl } from '../render/texture';
 
 type Style = Record<string, string | number | undefined | null>;
 
@@ -415,8 +416,14 @@ function textHtml(ctx: Ctx, ln: LayoutNode, p: any, root: boolean): string {
 const attr = (name: string, v: string | number | undefined) => (v === undefined || v === '' ? '' : ` ${name}="${escAttr(String(typeof v === 'number' ? r3(v) : v))}"`);
 
 /** An SVG paint server (<defs> entry) for a fill that isn't a flat color, or ''. */
-function svgPaint(ctx: Ctx, id: string, fill: any, w: number, h: number): string {
+function svgPaint(ctx: Ctx, id: string, fill: any, w: number, h: number, below: any[] = []): string {
   if (typeof fill === 'string' || fill.type === 'color') return '';
+  if (fill.type === 'texture') {
+    const t = textureFill(fill, w, h, below);
+    if (!t) return '';
+    const { width, height } = { width: t.picture.size.w, height: t.picture.size.h };
+    return `<pattern id="${id}" patternUnits="userSpaceOnUse"${attr('width', width)}${attr('height', height)}><image${attr('href', textureUrl(t.key, t.picture, t.alpha))}${attr('width', width)}${attr('height', height)} preserveAspectRatio="none"/></pattern>`;
+  }
   const op = num(fill.opacity, 1);
   const stops = (fill.colors ?? [])
     .slice()
@@ -450,11 +457,12 @@ function svgPaint(ctx: Ctx, id: string, fill: any, w: number, h: number): string
   return '';
 }
 
-function paintRef(fill: any, id: string): string {
+function paintRef(fill: any, id: string, w: number, h: number): string {
   if (typeof fill === 'string') return colorCss(fill);
   if (fill.type === 'color') return colorCss(fill.color);
   if (fill.type === 'gradient' && fill.gradientType === 'angular') return colorCss(fill.colors?.[0]?.color);
   if (fill.type === 'gradient' || fill.type === 'image') return `url(#${id})`;
+  if (fill.type === 'texture') return isTexture(fill) && w > 0 && h > 0 ? `url(#${id})` : 'none';
   if (fill.type === 'mesh_gradient') return fill.colors?.length ? `url(#${id})` : 'none';
   return 'none';
 }
@@ -485,18 +493,18 @@ function svgLayers(ctx: Ctx, d: string, fillRule: 'evenodd' | 'nonzero', paints:
   const sw = stroke ? (typeof stroke.width === 'number' ? stroke.width : Math.max(stroke.width.top, stroke.width.left)) : 0;
   if (!stroke) align = 'center';
   let defs = '';
-  fills.forEach((f, i) => (defs += svgPaint(ctx, `${uid}f${i}`, f, w, h)));
-  strokeFills.forEach((f, i) => (defs += svgPaint(ctx, `${uid}s${i}`, f, w, h)));
+  fills.forEach((f, i) => (defs += svgPaint(ctx, `${uid}f${i}`, f, w, h, fills.slice(0, i))));
+  strokeFills.forEach((f, i) => (defs += svgPaint(ctx, `${uid}s${i}`, f, w, h, strokeFills.slice(0, i))));
   if (align === 'inner') defs += `<clipPath id="${uid}c"><path${attr('d', d)}${attr('clip-rule', fillRule)}/></clipPath>`;
   if (align === 'outer') {
     const box = `${attr('x', -sw * 2 - w)}${attr('y', -sw * 2 - h)}${attr('width', w * 3 + sw * 4)}${attr('height', h * 3 + sw * 4)}`;
     defs += `<mask id="${uid}m" maskUnits="userSpaceOnUse"${box}><rect${box} fill="white"/><path${attr('d', d)} fill="black"${attr('fill-rule', fillRule)}/></mask>`;
   }
   let body = '';
-  for (const [i, f] of fills.entries()) body += `<path${attr('d', d)}${attr('fill', paintRef(f, `${uid}f${i}`))}${attr('fill-rule', fillRule)}${f?.blendMode ? attr('style', `mix-blend-mode:${f.blendMode}`) : ''}/>`;
+  for (const [i, f] of fills.entries()) body += `<path${attr('d', d)}${attr('fill', paintRef(f, `${uid}f${i}`, w, h))}${attr('fill-rule', fillRule)}${f?.blendMode ? attr('style', `mix-blend-mode:${f.blendMode}`) : ''}/>`;
   for (const [i, f] of strokeFills.entries()) {
     body +=
-      `<path${attr('d', d)} fill="none"${attr('stroke', paintRef(f, `${uid}s${i}`))}${attr('stroke-width', align === 'center' ? sw : sw * 2)}` +
+      `<path${attr('d', d)} fill="none"${attr('stroke', paintRef(f, `${uid}s${i}`, w, h))}${attr('stroke-width', align === 'center' ? sw : sw * 2)}` +
       `${attr('stroke-dasharray', stroke?.dash?.map(r3).join(' '))}${attr('stroke-linecap', stroke?.cap ?? 'butt')}${attr('stroke-linejoin', stroke?.join ?? 'miter')}` +
       `${align === 'inner' ? attr('clip-path', `url(#${uid}c)`) : ''}${align === 'outer' ? attr('mask', `url(#${uid}m)`) : ''}/>`;
   }
@@ -594,11 +602,25 @@ export function nodeToHtml(key: string): string {
   return exportNode(key).html;
 }
 
-/** A complete HTML page showing the layer `key`, with stylesheet links for the Google Fonts and icon fonts it uses. */
-export function nodeToHtmlDocument(key: string): string {
-  const { html, ctx, name } = exportNode(key);
+/**
+ * A complete HTML page showing the layer `key`, with stylesheet links for the Google Fonts and icon fonts it uses.
+ * `share`: a texture used by several layers is written once, as a CSS variable (an SVG made from the page has no place for those).
+ */
+export function nodeToHtmlDocument(key: string, share = true): string {
+  const { ctx, name, ...out } = exportNode(key);
+  let html = out.html, shared = '';
+  if (share) {
+    const picture = /url\((&quot;|")(data:image\/png;base64,[A-Za-z0-9+/=]{1000,})\1\)/g;
+    const count = new Map<string, number>();
+    for (const m of html.matchAll(picture)) count.set(m[2], (count.get(m[2]) ?? 0) + 1);
+    const names = new Map([...count].filter(([, n]) => n > 1).map(([url], i) => [url, `--texture-${i + 1}`]));
+    if (names.size) {
+      html = html.replace(picture, (all, _, url) => (names.has(url) ? `var(${names.get(url)})` : all));
+      shared = `\n<style>:root{${[...names].map(([url, v]) => `${v}:url("${url}")`).join(';')}}</style>`;
+    }
+  }
   const links = [...ctx.fonts, ...ctx.iconFonts].map(href => `<link rel="stylesheet" href="${escAttr(href)}">`).join('\n');
-  return `<!doctype html>\n<html>\n<head>\n<meta charset="utf-8">\n<title>${escText(name)}</title>\n${links}\n</head>\n<body style="margin:0">\n${html}\n</body>\n</html>\n`;
+  return `<!doctype html>\n<html>\n<head>\n<meta charset="utf-8">\n<title>${escText(name)}</title>\n${links}${shared}\n</head>\n<body style="margin:0">\n${html}\n</body>\n</html>\n`;
 }
 
 /** How far layer `key` reaches past its box on each side because of its shape recipe. */

@@ -5,7 +5,11 @@ import { currentTree } from './tree';
 import { checkLayout } from './agent';
 import { deepResolve, resolveVariable } from '../model/resolve';
 import { displayName } from '../model/doc';
-import { fillList, normalizeStroke, parseColor, toHex } from '../render/paint';
+import { makeUrlResolver } from './fileio';
+import { loadImageData } from './imageTools';
+import { nodeSize } from './measure';
+import { PICTURE_ADVICE, checkPicture } from './pictureCheck';
+import { fillList, imageTransform, isEnabled, normalizeStroke, parseColor, toHex } from '../render/paint';
 import type { RNode } from '../model/types';
 
 export type LintIssue = {
@@ -65,6 +69,8 @@ export async function lintDesign(rootKey?: string): Promise<LintIssue[]> {
   }
 
   const fonts = new Set<string>();
+  // The pictures in use, each with the layer that draws it largest.
+  const pictures = new Map<string, { n: RNode; w: number; h: number; mode: string; plain: boolean }>();
   const visit = (n: RNode, bg: RGBA | null) => {
     const p = n.props;
     if (p.enabled === false) {
@@ -86,6 +92,11 @@ export async function lintDesign(rootKey?: string): Promise<LintIssue[]> {
       const frac = ['x', 'y', 'width', 'height'].filter(k => typeof p[k] === 'number' && Math.abs(p[k] - Math.round(p[k])) > 0.01);
       if (frac.length) issues.push({ severity: 'info', rule: 'off-grid', message: `${label(n)} has fractional ${frac.join('/')}`, key: n.key, fix: { label: 'Round', changes: Object.fromEntries(frac.map(k => [k, Math.round(p[k])])) } });
     }
+    for (const f of fillList(r('fill')) as any[]) {
+      if (!f || typeof f !== 'object' || f.type !== 'image' || !f.url || !isEnabled(f) || /\.svg($|\?)|^data:image\/svg/i.test(f.url)) continue;
+      const box = nodeSize(n.key), known = pictures.get(f.url), w = box?.w ?? 0, h = box?.h ?? 0;
+      if (!known || w * h > known.w * known.h) pictures.set(f.url, { n, w, h, mode: f.mode ?? 'cover', plain: !f.slice && !imageTransform(f) });
+    }
     const myBg = n.type !== 'text' ? solid(r('fill')) : null;
     const under = myBg && myBg.a > 0.9 ? myBg : bg;
     if (n.type === 'text') {
@@ -103,11 +114,21 @@ export async function lintDesign(rootKey?: string): Promise<LintIssue[]> {
         if (ratio < need) issues.push({ severity: ratio < need - 1.5 ? 'warning' : 'info', rule: 'contrast', message: `${label(n)} has contrast ${ratio.toFixed(2)}:1 against its background (WCAG AA needs ${need}:1)`, key: n.key });
       }
     }
-    if (editable && n.type === 'frame' && !n.children.length && !solid(r('fill')) && !p.stroke && !p.effect && !n.instanceOf) issues.push({ severity: 'info', rule: 'empty-frame', message: `${label(n)} is empty and invisible`, key: n.key });
+    if (editable && n.type === 'frame' && !n.children.length && !solid(r('fill')) && !fillList(r('fill')).some((f: any) => f && typeof f === 'object' && isEnabled(f)) && !p.stroke && !p.effect && !n.instanceOf) issues.push({ severity: 'info', rule: 'empty-frame', message: `${label(n)} is empty and invisible`, key: n.key });
     n.children.forEach(c => visit(c, under));
   };
   roots.forEach(n => visit(n, null));
   if (fonts.size > 3) issues.push({ severity: 'info', rule: 'font-count', message: `${fonts.size} font families are used (${[...fonts].join(', ')}); most designs use 1–2` });
+
+  // What is wrong with the pictures themselves: bands, cut-off glows, rims, too few pixels.
+  const resolveUrl = makeUrlResolver(s.file?.path ?? null);
+  for (const [url, { n, w, h, mode, plain }] of [...pictures].slice(0, 80)) {
+    const img = await loadImageData(resolveUrl(url)).catch(() => null);
+    if (!img) continue;
+    const k = mode === 'contain' ? Math.min(w / img.width, h / img.height) : Math.max(w / img.width, h / img.height);
+    for (const p of checkPicture(img, plain && k > 0 ? { w: img.width * k, h: img.height * k } : undefined))
+      issues.push({ severity: p.strong ? 'warning' : 'info', rule: 'picture', message: `the picture ${url.startsWith('data:') ? '' : url.split(/[\\/]/).pop() + ' '}of ${label(n)}: ${p.message}; ${PICTURE_ADVICE[p.kind]}`, key: n.key });
+  }
 
   // Rendering problems (overflowing text, missing components/variables/icons/fonts, clipped children).
   for (const line of await checkLayout(rootKey)) {

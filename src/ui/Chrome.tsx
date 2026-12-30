@@ -51,12 +51,13 @@ import { currentTree, useTree } from '../editor/tree';
 import { smoothZoomBy } from '../editor/smoothZoom';
 import { goToView, savedViews, saveView } from '../editor/savedViews';
 import { openQuickSwitcher } from './QuickSwitcher';
-import { setZoom, zoomToFit, zoomToKeys, clientToWorld, insertSvg } from '../editor/ops';
+import { setZoom, zoomToFit, zoomToKeys, clientToWorld } from '../editor/ops';
+import { addPictureFiles } from '../editor/pictures';
 import { openLocalFile, reloadFromDisk, saveDoc, saveDocAs, saveCopyAs, newDocument } from '../editor/fileio';
 import { allIds, displayName, newId } from '../model/doc';
 import { useMenu, layerIconFor, type MenuItem } from './common';
 import type { RNode } from '../model/types';
-import { blobToDataUrl, inVsCode, post, request } from '../editor/host';
+import { inVsCode, post } from '../editor/host';
 import { sectionsOf, viewerSections } from '../editor/sections';
 import { createAssetFile } from './AssetControls';
 import { setReviewMode } from '../editor/review';
@@ -291,54 +292,13 @@ async function insertScript() {
   s.select([id]);
 }
 
-export async function importImage() {
+/** Asks for pictures or SVG files and puts them in the middle of the view (or in the selected frame). */
+export function importImage() {
   const input = document.createElement('input');
   input.type = 'file';
+  input.multiple = true;
   input.accept = 'image/*,.svg';
-  input.onchange = async () => {
-    const f = input.files?.[0];
-    if (!f) return;
-    const s = useStore.getState();
-    // SVG files come in as editable vector paths rather than a flat image.
-    if (/\.svg$/i.test(f.name) || f.type === 'image/svg+xml') {
-      try {
-        const r = insertSvg(await f.text(), { name: f.name.replace(/\.svg$/i, '') });
-        s.notify(`Imported ${r.paths} vector path${r.paths === 1 ? '' : 's'}${r.skipped.length ? ` (skipped ${r.skipped.join(', ')})` : ''}`);
-        return;
-      } catch (e) {
-        s.notify(`SVG has no vector shapes (${e instanceof Error ? e.message : e}); importing as an image instead`);
-      }
-    }
-    let url: string;
-    if (inVsCode) {
-      const rel = `images/${f.name}`;
-      const ok = await request<boolean>('writeFile', { relPath: rel, dataUrl: await blobToDataUrl(f) });
-      url = ok ? `./${rel}` : await blobToDataUrl(f);
-    } else if (s.file?.path) {
-      const dir = s.file.path.includes('/') ? s.file.path.slice(0, s.file.path.lastIndexOf('/') + 1) : '';
-      const rel = `images/${f.name}`;
-      await fetch(`/api/file?path=${encodeURIComponent(dir + rel)}`, { method: 'PUT', body: f });
-      url = `./${rel}`;
-    } else {
-      url = await new Promise<string>(res => {
-        const r = new FileReader();
-        r.onload = () => res(r.result as string);
-        r.readAsDataURL(f);
-      });
-    }
-    const img = new Image();
-    img.src = URL.createObjectURL(f);
-    await img.decode().catch(() => undefined);
-    const w = img.naturalWidth || 200;
-    const h = img.naturalHeight || 200;
-    const c = clientToWorld(innerWidth / 2, innerHeight / 2);
-    let id = '';
-    s.edit(d => {
-      id = newId(allIds(d));
-      d.children.push({ type: 'rectangle', id, name: f.name, x: Math.round(c.x - w / 2), y: Math.round(c.y - h / 2), width: w, height: h, fill: { type: 'image', url, mode: 'cover' } });
-    });
-    s.select([id]);
-  };
+  input.onchange = () => void addPictureFiles([...(input.files ?? [])]);
   input.click();
 }
 

@@ -11,6 +11,7 @@ import { matApply, parseSizing, resolvedProps, type LayoutNode, type MeasureText
 import { effectList, fillList, isEnabled, normalizeStroke, parseColor, type RGBA } from '../render/paint';
 import { layerOutline, onlyCorners, recipeOf, shapeOf } from '../model/shape';
 import { sliceOf } from '../model/slice';
+import { TEXTURES, isTexture, textureFill, textureOf, textureUrl } from '../render/texture';
 import { isDrawing, layerName } from '../editor/exportAll';
 import { looksPressable, screenAt } from '../editor/devicePreview';
 import { robloxFont, robloxWeight } from './fonts';
@@ -64,6 +65,8 @@ export type Picture = {
   asset?: string;
   /** What to draw: a layer that stands on its own. */
   node: RNode;
+  /** The finished file, for a texture: its pixels are known already, and drawing them would change them. */
+  png?: string;
 };
 export type Note = { key: string; name: string; text: string };
 export type Plan = {
@@ -220,7 +223,8 @@ export function buildPlan(input: PlanInput): Plan {
     }
     const st = normalizeStroke(p, n.type === 'ellipse' || n.type === 'path' ? 'center' : 'inner');
     if (st) {
-      const look = flatten(st.fills, b.w, b.h);
+      const look = flatten(st.fills.filter(f => !isTexture(f)), b.w, b.h);
+      if (look && st.fills.some(isTexture)) note(n, 'has a texture on its outline, which Roblox cannot draw: the outline is plain');
       if (!look) note(n, 'has an outline Roblox cannot draw (several gradients or a picture): it is left out');
       else if (typeof st.width === 'number') {
         const s: Record<string, Value> = {
@@ -333,12 +337,12 @@ export function buildPlan(input: PlanInput): Plan {
   const IGNORED = new Set(['id', 'name', 'x', 'y', 'rotation', 'opacity', 'roblox', 'link', 'reusable', 'states', 'state', 'ref', 'children', 'descendants', 'layoutPosition', 'context', 'metadata', 'enabled', 'slot', 'aiPen']);
   const signature = (n: RNode, root = true): unknown => [n.type, Object.entries(props(n)).filter(([k]) => !IGNORED.has(k) || (!root && ['x', 'y', 'rotation', 'opacity', 'enabled'].includes(k))).sort(([a], [b]) => (a < b ? -1 : 1)), n.children.map(c => signature(c, false))];
 
-  function addPicture(n: RNode, kind: 'layer' | 'icon' | 'fills' | 'file', sign: unknown, w: number, h: number, pad: number, why: string, node: RNode, scale = settings.pictures, title = nameOf(n)): Picture {
+  function addPicture(n: RNode, kind: 'layer' | 'icon' | 'fills' | 'file' | 'texture', sign: unknown, w: number, h: number, pad: number, why: string, node: RNode, scale = settings.pictures, title = nameOf(n)): Picture {
     // An icon is the same picture at every size, as long as its shape is the same.
     const id = hash(JSON.stringify([kind, sign, ...(kind === 'icon' ? [r2(w / Math.max(1, h))] : [r2(w), r2(h), pad])]));
     const W = w + pad * 2, H = h + pad * 2;
     // Small art gets at least 96 pixels: it is shown larger on big screens.
-    const k = Math.min(MAX_PICTURE / Math.max(W, H, 1), Math.max(scale, kind === 'file' ? 0 : 96 / Math.max(W, H, 1)));
+    const k = Math.min(MAX_PICTURE / Math.max(W, H, 1), Math.max(scale, kind === 'file' || kind === 'texture' ? 0 : 96 / Math.max(W, H, 1)));
     const made = { w: W, h: H, px: { w: Math.max(1, Math.round(W * k)), h: Math.max(1, Math.round(H * k)) }, node };
     const known = pictures.get(id);
     if (known) {
@@ -356,6 +360,28 @@ export function buildPlan(input: PlanInput): Plan {
     if (opacity < 0.995) p.ImageTransparency = see(opacity);
     return p;
   };
+
+  /**
+   * A texture as a picture that is repeated (or, for shading, stretched): the colour under it stays a colour in Roblox,
+   * one small upload does for layers of every size, and how strong it is can still be changed there. One with a single
+   * colour is uploaded white and tinted, so every colour of it is the same upload.
+   */
+  function texture(n: RNode, f: any, b: Box, below: any[], opacity: number): { props: Record<string, Value>; pic: Picture } | null {
+    const t = textureOf(f), info = t && TEXTURES[t.kind];
+    if (!t || !info) return null;
+    const one = !info.uses.includes('shade'), ink = one ? parseColor(t.kind === 'vignette' ? t.shade : t.color) : null;
+    const made = textureFill(f, b.w, b.h, below, ink ? '#ffffff' : undefined);
+    if (!made) return null;
+    const { picture: p } = made;
+    const url = textureUrl(made.key, p);
+    const node: RNode = { key: `roblox:${n.key}`, type: 'rectangle', props: { id: 'roblox', type: 'rectangle', x: 0, y: 0, width: p.w, height: p.h, fill: { type: 'image', url, mode: 'stretch' } } as any, src: n.src, theme: n.theme, children: [], isComponent: false, inInstance: false };
+    const pic = addPicture(n, 'texture', made.key, p.w, p.h, 0, 'a texture', node, 1, `${info.label} texture`);
+    pic.png = url;
+    const out: Record<string, Value> = { Image: pic.asset ?? '', ImageTransparency: see(made.alpha * opacity * (ink ? ink.a : 1)), ScaleType: p.tile ? 'Tile' : 'Stretch' };
+    if (ink && hex(ink) !== 'ffffff') out.ImageColor3 = ['color', hex(ink)];
+    if (p.tile) out.TileSize = scaled ? ['udim2', r5(p.size.w / Math.max(1, b.w)), 0, r5(p.size.h / Math.max(1, b.h)), 0] : ['udim2', 0, r2(p.size.w), 0, r2(p.size.h)];
+    return { props: out, pic };
+  }
 
   /** A layer (with everything in it) as one ImageLabel. */
   function asPicture(ln: LayoutNode, e: Box, set: ReturnType<typeof layerSettings>, why: string): { props: Record<string, Value>; pad: number; pic: Picture | null } {
@@ -478,6 +504,23 @@ export function buildPlan(input: PlanInput): Plan {
     if (set.image) return { ...{ props: { ...imageProps(null, set.image, opacity), ScaleType: 'Stretch' } as Record<string, Value>, mods: [] }, image: true, pic: null };
     const look = flatten(fills, b.w, b.h);
     if (look) return { ...paint(look), image: false, pic: null };
+    // Textures on top of a colour or a gradient: on the box itself when it is one texture over a colour, else a picture each.
+    const first = fills.findIndex(isTexture);
+    const textures = first >= 0 && fills.slice(first).every(f => isTexture(f) && !(f.blendMode && f.blendMode !== 'normal')) ? fills.slice(first) : [];
+    const ground = textures.length ? flatten(fills.slice(0, first), b.w, b.h) : null;
+    if (ground) {
+      const bg = paint(ground);
+      const made = textures.map((f, i) => texture(n, f, b, fills.slice(0, first + i), opacity)).filter(t => t !== null);
+      if (made.length === 1 && !ground.gradient) return { props: { ...bg.props, ...made[0].props }, mods: [], image: true, pic: made[0].pic };
+      const corner = modifiers(n, p, b, opacity).mods.find(m => m.class === 'UICorner');
+      made.forEach((t, i) => {
+        const id = `${n.key}#texture${i ? i + 1 : ''}`;
+        const layer = make(id, 'ImageLabel', 'Texture', { BackgroundTransparency: 1, BorderSizePixel: 0, ...t.props, Size: ['udim2', 1, 0, 1, 0], ZIndex: 0 }, corner ? [{ ...corner, id: `${id}-corner` }] : []);
+        layer.picture = t.pic.id;
+        bg.mods.push(layer);
+      });
+      return { ...bg, image: false, pic: null };
+    }
     const last = fills[fills.length - 1];
     const under = flatten(fills.slice(0, -1), b.w, b.h);
     // One picture file, shown as it is: the file itself is the upload, whatever size the layer has.

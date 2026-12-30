@@ -75,7 +75,7 @@ async function embeddedFontCss(hrefs: string[]): Promise<string> {
 
 /** Layer `key` as an SVG data URL (its own size, in design units). */
 export async function nodeToSvg(key: string): Promise<{ dataUrl: string; width: number; height: number }> {
-  const page = new DOMParser().parseFromString(nodeToHtmlDocument(key), 'text/html');
+  const page = new DOMParser().parseFromString(nodeToHtmlDocument(key, false), 'text/html');
   const parsed = page.body.firstElementChild as HTMLElement | null;
   if (!parsed) throw new Error(`layer "${key}" exported nothing`);
   const root = document.importNode(parsed, true) as HTMLElement;

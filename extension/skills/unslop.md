@@ -110,7 +110,7 @@ Web unslopping makes things light, grey and small. Do not carry that over:
 
 - **Weight.** Web titles go to 400 to 500. Text over a moving world needs 600 or more, and an outline or shadow.
 - **Capitals and slant.** Fine for titles, tabs and item names when the game's lettering is like that. Not for sentences.
-- **Surfaces.** They may have real colour, texture and a visible edge. A hairline at 8% disappears over a bright sky.
+- **Surfaces.** They may have real colour, texture (a `texture` fill: one material that belongs to the world, kept quiet behind text) and a visible edge. A hairline at 8% disappears over a bright sky.
 - **Size.** 14 px body text is unreadable from a sofa or on a phone.
 - **Loudness.** A cartoon game should stay loud. Unslopping it means one voice, not a quiet one: thick outlines everywhere or nowhere, one yellow button and not six.
 

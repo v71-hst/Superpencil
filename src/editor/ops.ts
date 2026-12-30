@@ -6,6 +6,7 @@ import { inVsCode, request } from './host';
 import { removeBackground, type RemoveBgOptions } from './removeBg';
 import { SOFT } from '../render/pixels';
 import { saveAsset } from './fileio';
+import { addPictures, clipboardPictures } from './pictures';
 import { canvasHiddenIds } from './sections';
 import { allIds, cloneWithNewIds, locate, newId } from '../model/doc';
 import { materializeRef } from '../model/resolve';
@@ -181,6 +182,7 @@ export type PasteMode = 'normal' | 'inPlace' | 'replace';
  * Paste. `at`: a point in the design (the right-click menu's "Paste here") where the pasted layers' top-left goes.
  * mode 'inPlace' (Ctrl+Shift+V): exactly where the layers were when copied, in the same parent when it exists here.
  * mode 'replace': each selected layer is swapped for a copy of the clipboard, in its place.
+ * Layers come first, then Figma's, SVG and HTML, then pictures (pictures.ts).
  */
 export async function paste(at?: { x: number; y: number }, mode: PasteMode = 'normal') {
   let nodes: PenNode[] | null = null;
@@ -193,15 +195,20 @@ export async function paste(at?: { x: number; y: number }, mode: PasteMode = 'no
   } catch {
     readable = false;
   }
-  // Only when the clipboard can't be read at all: the layers last copied in this tab.
-  if (!readable) nodes = useStore.getState().clipboard;
   // Layers copied in Figma arrive as HTML with Figma's data inside.
   let html = '';
+  let picture: Blob | null = null;
   try {
-    for (const item of await navigator.clipboard.read()) if (item.types.includes('text/html')) html = await (await item.getType('text/html')).text();
+    for (const item of await navigator.clipboard.read()) {
+      const image = item.types.find(t => t.startsWith('image/') && t !== 'image/svg+xml');
+      if (image) picture = await item.getType(image);
+      if (item.types.includes('text/html')) html = await (await item.getType('text/html')).text();
+    }
   } catch {
-    /* no HTML on the clipboard, or it is not readable */
+    /* neither on the clipboard, or it is not readable */
   }
+  // Only when the clipboard can't be read at all: the layers last copied in this tab.
+  if (!readable && !picture) nodes = useStore.getState().clipboard;
   if (html && figmaClipboard(html)) {
     const notify = useStore.getState().notify;
     try {
@@ -261,7 +268,19 @@ export async function paste(at?: { x: number; y: number }, mode: PasteMode = 'no
   } catch {
     /* not pen data */
   }
-  if (!nodes?.length) return;
+  if (!nodes?.length) {
+    const notify = useStore.getState().notify;
+    try {
+      // Copied text is text (looking further takes a moment), unless it is the name of a copied picture file.
+      const words = text.trim();
+      const list = words && !picture && !/^[^\r\n]+\.(png|jpe?g|webp|gif|bmp|avif|svg)$/i.test(words) ? [] : await clipboardPictures(picture);
+      if (list.length) await addPictures(list, { at, replace: mode === 'replace' });
+      else notify(words ? 'The clipboard has text, not layers or a picture. Press T to add text' : 'Nothing to paste: copy layers or a picture first');
+    } catch (e) {
+      notify(`Could not paste the picture: ${e instanceof Error ? e.message : e}`);
+    }
+    return;
+  }
   if (mode === 'replace') return replaceSelectionWith(nodes, note);
   if (mode === 'inPlace') return pasteInPlace(nodes, places, foreign, note);
   const { selection } = useStore.getState();

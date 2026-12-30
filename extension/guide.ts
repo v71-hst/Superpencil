@@ -1,5 +1,6 @@
 // Reference text returned by the get_guide tool (GUIDE without a topic; GUIDE_TOPICS for get_guide topic).
 import { SHAPE_GROUPS, SHAPE_PRESETS } from '../src/model/shapePresets';
+import { TEXTURES, TEXTURE_KINDS } from '../src/render/texture';
 
 export const GUIDE = `# .pen format and editing guide (Superpencil MCP)
 
@@ -9,7 +10,7 @@ export const GUIDE = `# .pen format and editing guide (Superpencil MCP)
 3. apply_operations to edit (atomic batch = one undo step for the user).
 4. screenshot the frame you changed and lint_design, then fix anything that looks wrong.
 5. file (action "save") when done if the user wants it saved; file (action "release") if another chat needs it.
-More detail on demand: get_guide with topic shapes, drawing, reference, video, import, sections or roblox.
+More detail on demand: get_guide with topic shapes, textures, drawing, reference, video, import, sections or roblox.
 
 ## Document
 { "version": "2.21", "children": [ ...top-level nodes ], "variables": {...}, "themes": {...} }
@@ -51,6 +52,9 @@ fill / stroke: "#RRGGBB" | "#RRGGBBAA" | "$variable" | array of paints (last pai
   ([2,0,0,2,-0.5,-0.5] zooms into the middle 2x; [2,0,0,1,-1,0] shows the right half). Omit it for no crop.
   9-slice (panels and buttons whose corners must not stretch, Roblox ScaleType.Slice): add mode: "stretch",
   slice: [left, top, right, bottom] in pixels of the picture, and sliceScale (default 1) for how big the corners are drawn.
+  { type: "texture", kind: "paper", amount?: 0..1, scale?: 1, color?, shade? } lies over the paint under it, so put it after a
+  colour: fill: ["#2B3A4A", { "type": "texture", "kind": "brushed" }]. Surfaces, patterns and shading (vignette, glow, sheen,
+  bevel) without seams or bands at any size: use these, never a picture made with Python or a script. Topic "textures".
 strokeWidth (n or {top,right,bottom,left}), strokeAlignment: inner|center|outer, strokeLinejoin: miter|round|bevel,
   strokeLinecap: butt|round|square. strokeDash: [dash, gap, ...] makes any stroke dashed ([6,4]); dots are
   strokeDash: [0, spacing] with strokeLinecap: "round".
@@ -242,6 +246,30 @@ Facts it takes care of, and you must when writing Luau by hand:
 - Roblox turns a layer clockwise about its middle, a design counter-clockwise about its top-left corner.
 - UIShadow, one UICorner radius per corner, UIStroke.BorderStrokePosition and radial UIGradients exist: no images for those.
 - UICorner does not cut off children (a CanvasGroup does) and does not work on a ScrollingFrame.`,
+
+  textures: `# Textures (a fill with type: "texture")
+Grain, materials, patterns and soft shading that Superpencil makes itself. The design keeps the recipe, so nothing has to be
+generated, saved or placed: no Python, no script node, no image. The same pixels come out on the canvas and in PNG, SVG, HTML
+and Roblox. Tiles have no seams at any size, shading has no bands and no visible edge.
+{ "type": "texture", "kind": "<one below>", "amount": 0..1 how strong, "scale": 1 = normal size (0.1 to 8),
+  "color": the light side (default white), "shade": the dark side (default black), "seed": another one of the same kind,
+  "weight": 0..1 how thick (patterns), "angle": degrees, "center": { "x": 0.5, "y": 0.5 } (glow, sheen), "opacity", "blendMode" }
+It is laid over the paints before it in the list: ["#3A2A1C", { "type": "texture", "kind": "wood" }]. Several may be stacked: a
+material first, shading last. Leave out what you do not need: every kind has a strength that suits it. color and shade take
+variables. Works on frames, shapes, paths, text and strokes.
+${(['Surface', 'Pattern', 'Shading'] as const).map(g => `${g}\n${TEXTURE_KINDS.filter(k => TEXTURES[k].group === g).map(k => `  ${k} (amount ${TEXTURES[k].amount}): ${TEXTURES[k].about}. ${['amount', ...TEXTURES[k].uses.filter(u => u !== 'shade'), ...(k === 'vignette' ? ['shade'] : TEXTURES[k].uses.includes('shade') ? ['color', 'shade'] : ['color'])].slice(1).join(', ')}`).join('\n')}`).join('\n')}
+Recipes
+  Panel with depth:  ["#1E2530", { kind: "grain" }, { kind: "bevel", amount: 0.2 }]
+  Dimmed background: [ image, { kind: "vignette", amount: 0.6 }]   Light behind a character: { kind: "glow", color: "#6FB7FF" }
+  Parchment:         ["#D9C29A", { kind: "paper", amount: 0.3 }, { kind: "vignette", shade: "#5A3A12", amount: 0.4 }]
+  Hazard stripes:    ["#F2B705", { kind: "lines", angle: 45, scale: 2, amount: 1, color: "#1A1A1A" }]
+  Scanlines:         { kind: "lines", scale: 0.25, amount: 0.08 }
+  (each { kind } above is short for { "type": "texture", "kind": ... })
+Keep it quiet behind text: amount up to about 0.2 there, and stronger only on empty areas. One material per screen, not five.
+Pictures that are in the design already: lint_design looks at their pixels and names bands, glows cut off by their box, light rims
+and pictures drawn much larger than they are. Replace such shading with a texture or a gradient.
+In Roblox a surface or pattern becomes one small tile (ScaleType Tile) and shading one stretched picture; the colour stays a
+property, and textures of one colour are uploaded white and tinted.`,
 
   drawing: `# Drawing with AI Pen (ai_pen_draw)
 The user watches each ai_pen_draw call trace onto the canvas stroke by stroke under an "AI Pen" cursor.

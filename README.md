@@ -19,6 +19,7 @@ watch.
   more, including one against the generic "AI look") that the chat reads before it designs.
 - **SVG Playground.** Notched bars, tickets, speech bubbles, ribbons, cut-corner panels: 38 shapes made of a few numbers
   that keep their corners and cut-outs at any size.
+- **Textures.** Paper, metal, wood, fabric, patterns, vignettes and glows as a fill: no seams, no bands, no picture files.
 - **Bring your work in.** Figma files, layers copied from Figma, web pages, HTML and SVG all import as editable layers.
 - **Plain files.** `.spen` is JSON next to your code. It holds exactly what pen.dev's `.pen` holds, so both open
   directly and convert either way without losing anything.
@@ -305,6 +306,15 @@ just say "polish this" or "review this screen".
   6, 4, 1, 4), on boxes, single sides, shapes, circles, lines and drawn paths. Dashes in imported SVG, HTML and Figma files
   show now. Roblox has no dashed lines, so a dashed box is exported as a picture behind its contents.
 - **Fixed**: both were kept in the file but never drawn.
+- **Textures**: a new kind of fill, *Texture*. 21 of them: paper, brushed metal, concrete, wood, fabric, carbon fibre, leather,
+  scratches, clouds, grunge, camouflage and grain; dots, lines, grid, honeycomb and contour lines; vignette, glow, sheen and
+  bevel. Set the strength, size and colours. They have no seams, bands or cut-off edges at any size, look the same on the
+  canvas and in PNG, SVG, HTML and Roblox, and your AI chat uses them instead of making pictures with Python.
+- **Lint looks into pictures**: it names shading in visible steps, glows cut off by their box, light rims left from an old
+  background, and pictures drawn much larger than they are.
+- **Paste pictures**: Ctrl+V puts a copied picture, a screenshot or picture files into the selected frame or the middle of the
+  view, and saves them in `images/` beside the design. You can drop picture files on the canvas too (from the file explorer,
+  hold Shift while you let go, or VS Code opens the file instead).
 
 ### 2.1.2
 - **SVG Playground**: make UI shapes out of a few numbers instead of drawing them. 38 to start from (notched bars, tickets,

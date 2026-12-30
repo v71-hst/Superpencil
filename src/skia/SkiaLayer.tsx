@@ -15,6 +15,7 @@ import { drawScene, invalidateScene, noteViewChange, resetScene, sceneStats, set
 import { loadBundledFonts, onFontsChanged, fontStats, resetFonts } from './fonts';
 import { onImagesChanged, imageStats, resetImages } from './images';
 import { resetShaderFills } from './shaderFills';
+import { resetTextures } from './textures';
 import { clearFrames, frameStats, onPictureDropped } from './frames';
 import { dropPictureImages, pictureImageStats, resetPictureImages } from './pictureTextures';
 import { registerPictureGeometry } from './pictureFrames';
@@ -338,6 +339,7 @@ export function SkiaLayer() {
       clearParagraphs();
       resetPictureImages();
       resetImages();
+      resetTextures();
       resetShaderFills();
       resetFonts();
       cancelAnimationFrame(frame);

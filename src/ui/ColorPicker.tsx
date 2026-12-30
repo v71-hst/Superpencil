@@ -9,6 +9,7 @@ import { NumberField, Select, fmt } from './common';
 import { currentTree } from '../editor/tree';
 import { ShaderControls } from './AssetControls';
 import { SliceControls } from './SliceControls';
+import { TextureControls, textureSwatch } from './TextureControls';
 import { suggestSlice } from '../editor/slicePicture';
 import { DocColors, NameBox, ReplaceBox, TaskHead, noteRecent, type ColorTask } from './DocColors';
 import { startPicking, stopPicking, pickFromScreen, screenPickerSupported } from '../editor/eyedropper';
@@ -138,6 +139,7 @@ export function PaintPopover({
   onChange,
   onClose,
   allowImage = true,
+  onTexture,
   theme,
   target,
 }: {
@@ -146,6 +148,8 @@ export function PaintPopover({
   onChange: (p: any) => void;
   onClose: () => void;
   allowImage?: boolean;
+  /** Texture was chosen for a paint of another kind. A texture goes over a colour, so whoever has the list of paints decides where. */
+  onTexture?: () => void;
   theme: any;
   /** The layer fill this popover edits: while it shows a gradient, its handles are on the canvas too. */
   target?: { key: string; index: number };
@@ -224,6 +228,7 @@ export function PaintPopover({
 
   const switchKind = (k: string) => {
     if (k === kind) return;
+    if (k === 'texture') return onTexture?.();
     const base = typeof paint === 'object' && paint?.enabled === false ? { enabled: false } : {};
     const first = kind === 'color' ? solidValue : paint?.colors?.[0]?.color ?? '#000000';
     if (k === 'color') return onChange(first);
@@ -304,6 +309,7 @@ export function PaintPopover({
     { value: 'radial', label: 'Radial' },
     { value: 'angular', label: 'Angular' },
     { value: 'mesh', label: 'Mesh' },
+    ...(onTexture || kind === 'texture' ? [{ value: 'texture', label: 'Texture' }] : []),
     ...(allowImage ? [{ value: 'image', label: 'Image' }, { value: 'shader', label: 'Shader' }] : []),
   ];
 
@@ -374,6 +380,7 @@ export function PaintPopover({
         </>
       )}
       {kind === 'mesh' && <MeshControls paint={paint} onChange={onChange} point={stop} setPoint={setStop} theme={theme} resolveC={resolveC} lists={lists} />}
+      {kind === 'texture' && <TextureControls paint={paint} theme={theme} onChange={onChange} />}
       {kind === 'shader' && <ShaderControls value={paint} theme={theme} onChange={nv => onChange({ ...paint, url: nv.url, uniforms: nv.uniforms })} />}
       {kind === 'image' && (
         <>
@@ -469,6 +476,7 @@ export function paintSwatch(paint: any, doc: any, theme: any): string {
     return `linear-gradient(135deg, ${res(c[0])}, ${res(c[c.length - 1] ?? c[0])})`;
   }
   if (paint.type === 'image') return '#71717a';
+  if (paint.type === 'texture') return textureSwatch(paint, doc, theme);
   if (paint.type === 'shader') return 'conic-gradient(#f43f5e, #f59e0b, #22c55e, #3b82f6, #a855f7, #f43f5e)';
   return '#71717a';
 }

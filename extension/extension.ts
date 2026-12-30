@@ -2,6 +2,7 @@
 // .spen is Superpencil's own extension (the default for new files); .pen is pen.dev's. Both hold the same JSON.
 import * as vscode from 'vscode';
 import { fetchPage } from './fetchPage';
+import { clipboardPictures } from './clipboardPictures';
 import { copyAssets } from './copyAssets';
 import { existingIn, isFolder, recentExport, rememberFolder, writeExport } from './exportFolder';
 import * as path from 'node:path';
@@ -556,6 +557,17 @@ class PenEditorProvider implements vscode.CustomTextEditorProvider {
               /* plain text */
             }
             post({ type: 'response', id: m.id, result: { text, sameFile, sourceDir } });
+            break;
+          }
+          case 'clipboardPictures': {
+            // Pasting a picture: files copied in Explorer or Finder, which the page is not given.
+            let result: any;
+            try {
+              result = { files: await clipboardPictures() };
+            } catch (e) {
+              result = { error: e instanceof Error ? e.message : String(e) };
+            }
+            post({ type: 'response', id: m.id, result });
             break;
           }
           case 'copyAssets': {

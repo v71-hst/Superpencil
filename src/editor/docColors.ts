@@ -55,7 +55,8 @@ function mapPaint(p: any, key: string, fn: Fn): any {
   const put = (k: string, v: any) => {
     if (v !== p[k]) out = out === p ? { ...p, [k]: v } : ((out[k] = v), out);
   };
-  if (typeof p.color === 'string') put('color', fn(p.color, key)); // solid fills, shadows
+  if (typeof p.color === 'string') put('color', fn(p.color, key)); // solid fills, shadows, the light side of a texture
+  if (p.type === 'texture' && typeof p.shade === 'string') put('shade', fn(p.shade, key));
   if (Array.isArray(p.colors)) put('colors', mapList(p.colors, (s: any) => (typeof s === 'string' ? fn(s, key) : s && typeof s.color === 'string' ? swap(s, 'color', fn(s.color, key)) : s)));
   if (p.type === 'shader' && p.uniforms && typeof p.uniforms === 'object') {
     let u = p.uniforms;

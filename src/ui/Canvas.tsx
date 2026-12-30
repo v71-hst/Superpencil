@@ -87,7 +87,8 @@ export function pickFromChain(chain: string[], selection: string[], tree: Tree, 
   return chain[0];
 }
 
-function containerAt(clientX: number, clientY: number, exclude: Set<string>): string | null {
+/** The frame under a point of the screen that layers can be put in (`exclude`: not these, nor anything in them). */
+export function containerAt(clientX: number, clientY: number, exclude = new Set<string>()): string | null {
   const els = elementsAtPoint(clientX, clientY);
   const tree = currentTree();
   for (const el of els) {

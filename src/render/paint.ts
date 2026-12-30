@@ -1,5 +1,6 @@
 // Converts .pen fills, strokes and effects (already variable-resolved) into CSS / SVG paint.
 import { meshDataUrl } from './mesh';
+import { textureFill, textureUrl } from './texture';
 import type { CSSProperties } from 'react';
 
 export type RGBA = { r: number; g: number; b: number; a: number };
@@ -150,7 +151,7 @@ export type CssLayer = { image: string; size?: string; position?: string; repeat
 /** Turns a fill's url into something loadable; given the box an image fill covers, it may return a copy sized for it. */
 export type UrlResolver = (u: string, box?: { w: number; h: number; mode?: string }) => string;
 
-export function fillToLayers(f: Fill, w: number, h: number, resolveUrl: UrlResolver): CssLayer[] {
+export function fillToLayers(f: Fill, w: number, h: number, resolveUrl: UrlResolver, below: Fill[] = []): CssLayer[] {
   if (!isEnabled(f)) return [];
   if (typeof f === 'string') {
     const c = colorCss(f);
@@ -175,6 +176,12 @@ export function fillToLayers(f: Fill, w: number, h: number, resolveUrl: UrlResol
     }
     case 'mesh_gradient':
       return [{ image: meshCss(f), size: '100% 100%', blend }];
+    case 'texture': {
+      const t = textureFill(f, w, h, below);
+      if (!t) return [];
+      const { tile, size } = t.picture;
+      return [{ image: `url("${textureUrl(t.key, t.picture, t.alpha)}")`, size: tile ? `${round(size.w)}px ${round(size.h)}px` : '100% 100%', repeat: tile ? 'repeat' : 'no-repeat', blend }];
+    }
     default:
       return [];
   }
@@ -182,7 +189,7 @@ export function fillToLayers(f: Fill, w: number, h: number, resolveUrl: UrlResol
 
 export function fillsToBackground(fills: Fill[], w: number, h: number, resolveUrl: UrlResolver, opacityMul = 1): CSSProperties {
   const layers: CssLayer[] = [];
-  for (const f of fills) layers.push(...fillToLayers(f, w, h, resolveUrl));
+  fills.forEach((f, i) => layers.push(...fillToLayers(f, w, h, resolveUrl, fills.slice(0, i))));
   if (!layers.length) return {};
   layers.reverse(); // pen paints the last fill on top; CSS paints the first layer on top
   const style: CSSProperties = {

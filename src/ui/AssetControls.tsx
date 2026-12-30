@@ -54,7 +54,7 @@ function useAssetText(url: string | undefined) {
   return state;
 }
 
-function ColorValue({ value, onChange, theme }: { value: any; onChange: (v: string) => void; theme: any }) {
+export function ColorValue({ value, onChange, theme }: { value: any; onChange: (v: string) => void; theme: any }) {
   const doc = useStore(s => s.doc)!;
   const [open, setOpen] = useState<DOMRect | null>(null);
   const shown = isVarRef(value) ? resolveVariable(doc, value.slice(1), theme) : value;

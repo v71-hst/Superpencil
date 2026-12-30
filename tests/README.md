@@ -63,6 +63,10 @@ closer to the real extension with `PEN_PROD=1 node start.mjs <folder>` (a produc
 | `textfill-draw.mjs` | Text with a gradient fill, drawn by Skia in node: the letters carry it and nothing is painted behind them. No browser | none | 4 PASS |
 | `stroke-draw.mjs [png]` | Dashed outlines and outlines of text, drawn by Skia in node, and in the HTML export, SVG import and Roblox export; with a file name it draws a sheet of them. No browser | none | 45 PASS |
 | `strokepanel-dom.mjs [folder]` | The Stroke and Outline sections of the design panel used by hand in a simulated page (jsdom). No browser | none | 17 PASS |
+| `texture-draw.mjs [png]` | Texture fills: every kind is made, tiles without a seam, shading without bands, drawn by Skia in node, exported to HTML, SVG and Roblox. No browser | none | 35 PASS |
+| `texturepanel-dom.mjs [folder]` | Texture in the paint popover used by hand in a simulated page (jsdom). No browser | none | 17 PASS |
+| `picturecheck.mjs [pictures]` | Lint's look at pictures: finds bands, cut-off glows, light rims and too few pixels, and leaves good ones alone; with picture files it says what it finds in each. No browser | none | 17 PASS |
+| `pictures-dom.mjs` | Pasting and dropping pictures (jsdom), and the script that reads the Windows clipboard, on its own data. No browser | none | 28 PASS |
 | `roblox-draw.mjs` | The pictures the Roblox export needs, drawn by Skia in node: size, white copies, nothing cut off. No browser | none | 5 PASS |
 | `history-unit.mjs` | Version history: which versions are kept, what differs, the files on disk, the extension side with a stand-in for VS Code. No browser | none | 94 PASS |
 | `history.mjs <url>` | Version history in the editor: keeping, looking, restoring, undo | any design (dev server) | all PASS |

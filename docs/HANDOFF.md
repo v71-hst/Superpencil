@@ -60,6 +60,29 @@ Both were in the file format and silently not drawn.
 - Panel: `DashControls` in `ui/RightPanel.tsx`; text has its own section title (Outline) and is left alone when boxes are
   selected with it. Tests: `stroke-draw.mjs`, `strokepanel-dom.mjs`.
 
+### Also in 2.1.3: textures, pasting pictures, the picture check
+
+None of this has been seen in a real VS Code window yet; the panel was looked at as an HTML import.
+
+- **Textures** (`src/render/texture.ts`, pure): a fill `{ type: 'texture', kind, ... }`. The document keeps the recipe;
+  `makeTexture` makes the pixels, always the same ones for a recipe (own random numbers, no `Math.random`). Surfaces and
+  patterns are tiles; shading is stretched and scattered (`ditherFor`) as strongly as the colour under it needs, which is why
+  every caller passes the fills below. Strength is applied while drawing, so moving the slider makes no new picture.
+  `TEXTURES` is the one list of kinds: the panel, the MCP guide topic `textures` and Roblox read it. A design must look the
+  same after an update, so do not retune a kind once it is released: add another.
+- Drawn by `skia/textures.ts` (shader per picture, `resetTextures` with the other caches), `paint.ts` (CSS),
+  `export/html.ts` (SVG patterns; textures used twice become CSS variables), `render/paintFills.ts` (under a shader).
+- Roblox (`plan.ts` `texture()`): the colour stays BackgroundColor3; ImageLabel with ScaleType Tile + TileSize, or Stretch for
+  shading; one-colour textures are uploaded white and tinted. `Picture.png` holds the finished file.
+- Panel: `ui/TextureControls.tsx`, opened from the paint popover (`onTexture`). Choosing Texture on the lowest paint puts it
+  over that paint, on a higher one it replaces it.
+- **Pictures** (`src/editor/pictures.ts`): paste and drop. Where a picture may come from, in this order: files of the paste
+  event, `navigator.clipboard.read()`, the extension (`extension/clipboardPictures.ts`: PowerShell, osascript, wl-paste /
+  xclip; only reads). The mac and Linux ways were never run.
+- **Picture check** (`src/editor/pictureCheck.ts`, pure, used by `lint.ts`): bands, cut-off shading, light rims, too few
+  pixels. Tried on 1202 real pictures, 5% are named. `node tests/picturecheck.mjs a.png b.png` says what it finds.
+- Tests: `texture-draw.mjs`, `texturepanel-dom.mjs`, `picturecheck.mjs`, `pictures-dom.mjs`.
+
 ## What 2.1.2 added: SVG Playground (used in jsdom, never seen in a real browser yet)
 
 A frame or rectangle can have `shape`, a recipe in words (`corners: round 18`, `top: notch(center, 84, deep 34, smooth 14)`).

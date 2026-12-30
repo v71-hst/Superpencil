@@ -17,6 +17,8 @@ import { DEFAULT_FAMILY, familyList, fontBlocker, fontCollection, fontEpoch, fon
 import { getImage, imageEpoch } from './images';
 import { SHADERS_LOADING, effectMargin, isShaderEffect, shaderEffectBlocker, shaderEffectImage, shaderFillBlocker, shaderFillImage, shaderInfoKey, type ShaderEnv } from './shaderFills';
 import { nodeScreenRect } from '../editor/measure';
+import { textureShader } from './textures';
+import { isTexture } from '../render/texture';
 import { useStore } from '../editor/store';
 import { iconLibraryBlocker, iconPaths } from './icons';
 import { meshOf, tessellate } from '../render/mesh';
@@ -231,6 +233,11 @@ function gradientShader(ck: CanvasKit, f: any, x: number, y: number, w: number, 
   return null;
 }
 
+/** A layer's fills as drawFill takes them: shaders as the picture they give, textures knowing what is under them. */
+function readyFills(r: Rec, pn: PaintNode, p: any, fills: any[]): any[] {
+  return fills.map((f, i) => (isShaderFill(f) ? shaderFillImage(r.ctx.resolveUrl, pn.node, p, f, pn.w, pn.h, shaderEnv(r, pn)) : isTexture(f) ? { ...f, below: fills.slice(0, i) } : f));
+}
+
 /** Paints one fill of the node at `world` over the rect (x, y, w, h); the caller has clipped to the node's shape. */
 function drawFill(r: Rec, world: Mat, f: any, x: number, y: number, w: number, h: number, svg: boolean) {
   const { c, ck, scope } = r;
@@ -267,6 +274,14 @@ function drawFill(r: Rec, world: Mat, f: any, x: number, y: number, w: number, h
     c.clipRect(rect, ck.ClipOp.Intersect, true);
     c.drawVertices(verts, ck.BlendMode.Dst, paint);
     c.restore();
+    return;
+  }
+  if (f.type === 'texture') {
+    const t = textureShader(ck, scope, f, x, y, w, h, f.below);
+    if (!t) return;
+    paint.setShader(t.shader);
+    paint.setAlphaf(t.alpha);
+    c.drawRect(rect, paint);
     return;
   }
   if (f.type === 'image' && f.url) {
@@ -827,7 +842,7 @@ function drawBox(r: Rec, pn: PaintNode, p: any, fx: any[]) {
     // background-blend-mode blends a box's layers with each other only: isolate them.
     const isolate = fills.some((f: any) => f && typeof f === 'object' && f.blendMode && f.blendMode !== 'normal');
     if (isolate) c.saveLayer();
-    const made = fills.map(f => (isShaderFill(f) ? shaderFillImage(r.ctx.resolveUrl, pn.node, p, f, w, h, shaderEnv(r, pn)) : f));
+    const made = readyFills(r, pn, p, fills);
     // A tail or a tab that sticks out of the box gets the same fill, spread over the box with it.
     const [fx0, fy0, fw, fh] = over ? [-over.left, -over.top, w + over.left + over.right, h + over.top + over.bottom] : [0, 0, w, h];
     for (const f of made) if (!f?.errorMarker) drawFill(r, pn.world, f, fx0, fy0, fw, fh, false);
@@ -1076,7 +1091,15 @@ function drawText(r: Rec, pn: PaintNode, p: any, _fx: any[]) {
   if (gradient) {
     // background-clip: text — the fills are laid over the box and masked by the glyphs.
     const f = [...fills].reverse().find((x: any) => typeof x === 'object' && x.type === 'gradient');
-    const sh = f ? gradientShader(ck, f, 0, 0, pn.w, pn.h, false) : null;
+    let sh = f ? gradientShader(ck, f, 0, 0, pn.w, pn.h, false) : null;
+    // Textures lie over the colour or gradient, inside the letters.
+    fills.forEach((x: any, i) => {
+      const t = isTexture(x) ? textureShader(ck, scope, x, 0, 0, pn.w, pn.h, fills.slice(0, i)) : null;
+      if (!t) return;
+      const under = scope.own(sh ?? ck.Shader.MakeColor(color(ck, primaryColor(fills) ?? 'transparent'), ck.ColorSpace.SRGB), 'shader');
+      const faded = scope.own(ck.Shader.MakeBlend(ck.BlendMode.SrcIn, scope.own(ck.Shader.MakeColor([0, 0, 0, t.alpha], ck.ColorSpace.SRGB), 'shader'), t.shader), 'shader');
+      sh = ck.Shader.MakeBlend(ck.BlendMode.SrcOver, under, faded);
+    });
     fg = scope.own(new ck.Paint(), 'paint');
     fg.setAntiAlias(true);
     if (sh) fg.setShader(scope.own(sh, 'shader'));
@@ -1206,7 +1229,7 @@ function drawShape(r: Rec, pn: PaintNode, p: any) {
   if (fills.length) {
     c.save();
     c.clipPath(path, ck.ClipOp.Intersect, true);
-    const made = fills.map(f => (isShaderFill(f) ? shaderFillImage(r.ctx.resolveUrl, pn.node, p, f, w, h, shaderEnv(r, pn)) : f));
+    const made = readyFills(r, pn, p, fills);
     for (const f of made) if (!f?.errorMarker) drawFill(r, pn.world, f, 0, 0, w, h, true);
     c.restore();
     drawErrorMarkers(r, pn, made, w, h);
@@ -1222,7 +1245,8 @@ const lineWidth = (s: StrokeInfo) => (typeof s.width === 'number' ? s.width : Ma
 function strokePaint(r: Rec, s: StrokeInfo, f: any, width: number, join: string, w: number, h: number): Paint | null {
   const { ck, scope } = r;
   const solid = typeof f === 'string' || f.type === 'color';
-  if (!solid && f.type !== 'gradient') return null;
+  const texture = isTexture(f) ? textureShader(ck, scope, f, 0, 0, w, h) : null;
+  if (!solid && f.type !== 'gradient' && !texture) return null;
   const pt = scope.own(new ck.Paint(), 'paint');
   pt.setAntiAlias(true);
   pt.setStyle(ck.PaintStyle.Stroke);
@@ -1232,7 +1256,10 @@ function strokePaint(r: Rec, s: StrokeInfo, f: any, width: number, join: string,
   const dash = s.dash && ck.PathEffect.MakeDash(s.dash, 0);
   if (dash) pt.setPathEffect(scope.own(dash, 'pathEffect'));
   if (solid) pt.setColor(color(ck, typeof f === 'string' ? f : f.color));
-  else {
+  else if (texture) {
+    pt.setShader(texture.shader);
+    pt.setAlphaf(texture.alpha);
+  } else {
     const sh = gradientShader(ck, f, 0, 0, w, h, true);
     if (sh) pt.setShader(scope.own(sh, 'shader'));
   }
