@@ -1,0 +1,182 @@
+/* The looks of the dark and the light theme (looks.ts): what differs from the first of each, whose colours are those of
+   src/styles.css. `.look` gives a part of the page a look of its own: the small pictures in the settings, and the
+   introduction, whose paint is made for Graphite and Daylight. Text keeps its contrast in all of them, and selections stay
+   blue: they lie on the user's design. tests/looks.mjs checks both, and that nothing is missing. */
+:is(html, .look)[data-look='graphite'] {
+  --canvas: #0c0c0f; --dot: #3a3a41; --island: rgba(30, 30, 35, 0.97); --popover: rgba(42, 42, 48, 0.98); --board: #17171b;
+  --control-active: #44444d; --tool-active: #44444d; --row-sel: #3a3a42; --group: rgba(255, 255, 255, 0.06);
+  --fg: #dcdce2; --fg-2: #d2d2d9; --fg-strong: #ffffff; --muted: #bbbbc4; --faint: #a5a5af; --frame-label: #85858f;
+  --action: #0a6cff; --action-hover: #0860e6; --action-press: #0755cc;
+}
+:is(html, .look)[data-look='black'] {
+  --canvas: #000000; --dot: #303036; --island: rgba(17, 17, 19, 0.97); --popover: rgba(27, 27, 30, 0.98); --board: #0e0e10;
+  --control-active: #3b3b42; --tool-active: #3b3b42; --row-sel: #303036; --group: rgba(255, 255, 255, 0.06);
+  --fg: #dedee3; --fg-2: #d3d3d9; --fg-strong: #ffffff; --muted: #b7b7bf; --faint: #a0a0a9; --frame-label: #83838c;
+  --action: #0a6cff; --action-hover: #0860e6; --action-press: #0755cc;
+}
+:is(html, .look)[data-look='midnight'] {
+  --canvas: #080d18; --dot: #2d3a54; --island: rgba(21, 29, 46, 0.97); --popover: rgba(31, 41, 62, 0.98); --board: #121a2b;
+  --control-active: #364766; --tool-active: #364766; --row-sel: #2b3a57; --group: rgba(255, 255, 255, 0.06);
+  --fg: #d8dfec; --fg-2: #cdd5e4; --fg-strong: #ffffff; --muted: #b1bcd0; --faint: #9ba7bd; --frame-label: #7d8aa3;
+  --action: #0a6cff; --action-hover: #0860e6; --action-press: #0755cc;
+}
+:is(html, .look)[data-look='forest'] {
+  --canvas: #09110d; --dot: #2c4035; --island: rgba(21, 33, 27, 0.97); --popover: rgba(31, 45, 38, 0.98); --board: #121d17;
+  --control-active: #37503f; --tool-active: #37503f; --row-sel: #2d4236; --group: rgba(255, 255, 255, 0.06);
+  --fg: #d9e4dd; --fg-2: #ced9d2; --fg-strong: #ffffff; --muted: #afc0b6; --faint: #99aba0; --frame-label: #7c8f84;
+  --action: #12784a; --action-hover: #0f6a41; --action-press: #0c5a37;
+}
+:is(html, .look)[data-look='cocoa'] {
+  --canvas: #130e0b; --dot: #473a31; --island: rgba(38, 30, 25, 0.97); --popover: rgba(52, 42, 36, 0.98); --board: #1f1814;
+  --control-active: #57463a; --tool-active: #57463a; --row-sel: #493b31; --group: rgba(255, 255, 255, 0.06);
+  --fg: #e8dfd8; --fg-2: #ddd3cb; --fg-strong: #ffffff; --muted: #c6b9ae; --faint: #b0a398; --frame-label: #95877b;
+  --action: #b04c18; --action-hover: #9c4315; --action-press: #863911;
+}
+:is(html, .look)[data-look='plum'] {
+  --canvas: #110b16; --dot: #42354e; --island: rgba(35, 27, 44, 0.97); --popover: rgba(48, 38, 60, 0.98); --board: #1c1524;
+  --control-active: #514162; --tool-active: #514162; --row-sel: #433552; --group: rgba(255, 255, 255, 0.06);
+  --fg: #e3dcea; --fg-2: #d8d0e0; --fg-strong: #ffffff; --muted: #c0b5cb; --faint: #ab9fb7; --frame-label: #8f839c;
+  --action: #b0307a; --action-hover: #9c2a6c; --action-press: #86245d;
+}
+
+:is(html, .look)[data-look='daylight'] {
+  --canvas: #f2f2f7; --dot: #c4c4cd; --island: rgba(255, 255, 255, 0.98); --popover: rgba(255, 255, 255, 0.99); --board: #ffffff;
+  --control-active: #cfcfd8; --tool-active: #cfcfd8; --row-sel: #dcdce5; --group: rgba(0, 0, 0, 0.045);
+  --fg: #26262b; --fg-2: #333339; --fg-strong: #111114; --muted: #505058; --faint: #63636b; --frame-label: #6a6a71;
+  --action: #0a6cff; --action-hover: #0860e6; --action-press: #0755cc;
+}
+:is(html, .look)[data-look='white'] {
+  --canvas: #ffffff; --dot: #d3d3da; --island: rgba(247, 247, 249, 0.98); --popover: rgba(255, 255, 255, 0.99); --board: #ffffff;
+  --control-active: #d2d2d9; --tool-active: #d2d2d9; --row-sel: #dfdfe5; --group: rgba(0, 0, 0, 0.045);
+  --fg: #26262b; --fg-2: #333339; --fg-strong: #111114; --muted: #505058; --faint: #63636b; --frame-label: #6a6a71;
+  --action: #0a6cff; --action-hover: #0860e6; --action-press: #0755cc;
+}
+:is(html, .look)[data-look='cream'] {
+  --canvas: #f4eee2; --dot: #cdc1ab; --island: rgba(255, 252, 245, 0.98); --popover: rgba(255, 253, 248, 0.99); --board: #fffcf5;
+  --control-active: #dccfb9; --tool-active: #dccfb9; --row-sel: #e9dfcd; --group: rgba(110, 80, 30, 0.07);
+  --fg: #2b2620; --fg-2: #383229; --fg-strong: #17130e; --muted: #554d41; --faint: #675e50; --frame-label: #6d6455;
+  --action: #b04c18; --action-hover: #9c4315; --action-press: #863911;
+}
+:is(html, .look)[data-look='sage'] {
+  --canvas: #eaf0e8; --dot: #b8c7b5; --island: rgba(252, 254, 251, 0.98); --popover: rgba(253, 255, 252, 0.99); --board: #fcfefb;
+  --control-active: #c6d5c4; --tool-active: #c6d5c4; --row-sel: #d8e3d6; --group: rgba(30, 80, 40, 0.06);
+  --fg: #222a23; --fg-2: #2f3830; --fg-strong: #0f1510; --muted: #48544a; --faint: #5a665c; --frame-label: #606c62;
+  --action: #12784a; --action-hover: #0f6a41; --action-press: #0c5a37;
+}
+:is(html, .look)[data-look='sky'] {
+  --canvas: #e7f0f9; --dot: #b2c4d9; --island: rgba(251, 253, 255, 0.98); --popover: rgba(252, 254, 255, 0.99); --board: #fbfdff;
+  --control-active: #c1d2e6; --tool-active: #c1d2e6; --row-sel: #d4e1f0; --group: rgba(20, 70, 130, 0.055);
+  --fg: #1f2730; --fg-2: #2c353f; --fg-strong: #0d1319; --muted: #45515e; --faint: #566371; --frame-label: #5c6977;
+  --action: #0a6cff; --action-hover: #0860e6; --action-press: #0755cc;
+}
+:is(html, .look)[data-look='rose'] {
+  --canvas: #f8edf0; --dot: #d8bdc5; --island: rgba(255, 252, 253, 0.98); --popover: rgba(255, 253, 254, 0.99); --board: #fffcfd;
+  --control-active: #e4cad2; --tool-active: #e4cad2; --row-sel: #efdce2; --group: rgba(130, 30, 60, 0.05);
+  --fg: #2c2326; --fg-2: #3a2f33; --fg-strong: #180f12; --muted: #594a4f; --faint: #6b5a60; --frame-label: #716066;
+  --action: #b0307a; --action-hover: #9c2a6c; --action-press: #86245d;
+}
+
+/* ---------- choosing one: each a small window in its own colours ---------- */
+.looks {
+  display: grid;
+  gap: 8px;
+}
+.looks + .looks {
+  margin-top: 6px;
+}
+.looks-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+  gap: 12px;
+}
+.look-pick {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  border-radius: 14px;
+  text-align: left;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--fg);
+  transition: transform 280ms var(--ease);
+}
+.look-pick:hover {
+  color: var(--fg-strong);
+}
+.look-pick:active {
+  transform: scale(0.97);
+}
+.look-pick > span:last-child {
+  padding-left: 2px;
+}
+.look-pick[aria-pressed='true'] {
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+.look-small {
+  position: relative;
+  display: block;
+  height: 84px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: radial-gradient(circle, var(--dot) 0.8px, transparent 1.4px) 0 0 / 12px 12px var(--canvas);
+}
+/* The hairline and the ring belong to the dialog, not to the look in it. */
+.look-ring {
+  position: relative;
+  display: block;
+  border-radius: 14px;
+  box-shadow: 0 0 0 1px var(--rim);
+}
+.look-pick[aria-pressed='true'] .look-ring {
+  box-shadow: 0 0 0 2px var(--popover), 0 0 0 4px var(--fg-strong);
+}
+.look-panel {
+  position: absolute;
+  inset: 8px auto 8px 8px;
+  width: 52px;
+  border-radius: 8px;
+  background: var(--island);
+}
+.look-panel i {
+  position: absolute;
+  left: 7px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--faint);
+}
+.look-panel i:nth-child(1) {
+  top: 9px;
+  width: 24px;
+  background: var(--fg-strong);
+}
+.look-panel i:nth-child(2) {
+  top: 18px;
+  left: 4px;
+  right: 4px;
+  height: 14px;
+  border-radius: 5px;
+  background: var(--row-sel);
+}
+.look-panel i:nth-child(3) {
+  top: 23px;
+  width: 30px;
+  background: var(--fg);
+}
+.look-panel i:nth-child(4) {
+  top: 39px;
+  width: 34px;
+}
+.look-panel i:nth-child(5) {
+  top: 50px;
+  width: 22px;
+}
+.look-press {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 30px;
+  height: 14px;
+  border-radius: 7px;
+  background: var(--action);
+}

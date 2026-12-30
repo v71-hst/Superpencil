@@ -6,6 +6,7 @@ import { Check, Volume2, VolumeX } from 'lucide-react';
 import { isWheelNotch, useZoomSettings, zoomSettings } from '../editor/smoothZoom';
 import { useStore } from '../editor/store';
 import { GRIP, frameOver } from './frame';
+import { LOOKS } from './looks';
 import { PAINT, clamp } from './motion';
 import { CHATS, ChatAnswer, NodeMissing, STATES, keepFocus, useConnect, type ChatId } from './Settings';
 import { editorDark, editorLight, examplePicture } from './pictures';
@@ -121,10 +122,12 @@ function Intro({ leaving, finish, state }: { leaving: boolean; finish: () => voi
   }, [over]);
 
   const props = (i: number): StepProps => ({ here: i === step && !leaving, next: () => go(i + 1), back: () => go(i - 1), state });
-  const layer = 'intro-layer' + (leaving ? ' leaving' : '') + (flat ? ' flat' : '');
+  // The paint is made for these two looks, whatever the user has chosen (an introduction shown again).
+  const look = LOOKS[useStore(s => s.uiTheme)][0].id;
+  const layer = 'look intro-layer' + (leaving ? ' leaving' : '') + (flat ? ' flat' : '');
   return (
     <>
-      <div className={'intro-under ' + layer} ref={under} aria-hidden="true">
+      <div className={'intro-under ' + layer} data-look={look} ref={under} aria-hidden="true">
         <div className="intro-dots" />
         {there(2) && (
           <div className={'play-view' + (step === 2 ? '' : ' gone')}>
@@ -142,6 +145,7 @@ function Intro({ leaving, finish, state }: { leaving: boolean; finish: () => voi
         aria-modal="true"
         aria-label="Introduction"
         ref={box}
+        data-look={look}
         data-paint={step === 0 ? (light === 0.5 ? 'half' : light ? 'light' : 'dark') : undefined}
         onKeyDown={onKey}
         onPointerDownCapture={e => {

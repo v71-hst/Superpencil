@@ -23,6 +23,7 @@ import '@fontsource/inter/800.css';
 import '@fontsource/inter/900.css';
 import '../styles.css';
 import './app.css';
+import './looks.css';
 
 /** The canvas has something on it (or cannot have). Never waited for longer than this. */
 const CANVAS_MS = 1500;

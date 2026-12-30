@@ -321,6 +321,8 @@ just say "polish this" or "review this screen".
 ## What's new
 
 ### 3.0.1
+- **Twelve themes** for the whole app: Graphite, Black, Midnight, Forest, Cocoa and Plum are dark; Daylight, White, Cream,
+  Sage, Sky and Rose are light. Choose one in Settings by its small picture. With *Like the system* you choose one of each.
 - **Tells you when there is a new version**, on a small card with *Download*, *What's new* and *Not now*. Nothing is
   downloaded or installed by itself, and Settings → About turns it off. The app asks GitHub's public list of releases for
   this and sends nothing about you or your designs.

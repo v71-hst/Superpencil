@@ -20,6 +20,7 @@ import { Home } from './ui/Home';
 import { Presenter } from './ui/Present';
 import { isDirty } from './editor/store';
 import { hosted, inApp, installVsCodeBridge, post } from './editor/host';
+import { lookOf, storedLooks, type Looks } from './app/looks';
 import { useAppState } from './app/state';
 import { fileMenu } from './editor/fileMenu';
 import { ErrorBoundary } from './ui/ErrorBoundary';
@@ -68,6 +69,10 @@ export function App() {
   useEffect(() => {
     document.documentElement.className = uiTheme;
   }, [uiTheme]);
+  const looks = useAppState(s => s.state?.settings.looks as Looks | undefined);
+  useEffect(() => {
+    if (inApp) document.documentElement.dataset.look = lookOf(uiTheme, looks ?? storedLooks());
+  }, [uiTheme, looks]);
 
   useEffect(() => installPerf(), []);
   useEffect(() => installLibraries(), []);

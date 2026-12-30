@@ -6,7 +6,7 @@ import path from 'node:path';
  * Runs before the page is painted, so that the loading screen has the user's theme and knows a first run. A file of its
  * own because the app's page allows no scripts written into it. Keys: src/app/state.ts and src/app/stage.ts.
  */
-const THEME = `try{var d=document.documentElement;if(localStorage.getItem('pen.uiTheme')==='light')d.className='light';if(!localStorage.getItem('pen.intro'))d.classList.add('first')}catch(e){}`;
+const THEME = `try{var d=document.documentElement;if(localStorage.getItem('pen.uiTheme')==='light')d.className='light';if(!localStorage.getItem('pen.intro'))d.classList.add('first');var l=JSON.parse(localStorage.getItem('pen.looks')||'{}')[d.classList.contains('light')?'light':'dark'];if(l)d.dataset.look=l}catch(e){}`;
 function themeFirst(): Plugin {
   return {
     name: 'theme-first',

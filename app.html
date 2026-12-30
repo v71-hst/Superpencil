@@ -9,8 +9,19 @@
          (html.first, set by theme.js) only black shows, and the film of src/app/stage.ts starts on it: its page is
          styled here too, because it is there before app.css. -->
     <style>
-      html { background: #0c0c0f; }
-      html.light { background: #f2f2f7; }
+      html { --page: #0c0c0f; background: var(--page); }
+      html.light { --page: #f2f2f7; }
+      /* the looks of src/app/looks.css */
+      html[data-look='black'] { --page: #000000; }
+      html[data-look='midnight'] { --page: #080d18; }
+      html[data-look='forest'] { --page: #09110d; }
+      html[data-look='cocoa'] { --page: #130e0b; }
+      html[data-look='plum'] { --page: #110b16; }
+      html[data-look='white'] { --page: #ffffff; }
+      html[data-look='cream'] { --page: #f4eee2; }
+      html[data-look='sage'] { --page: #eaf0e8; }
+      html[data-look='sky'] { --page: #e7f0f9; }
+      html[data-look='rose'] { --page: #f8edf0; }
       html.first { background: #070708; }
       body { margin: 0; }
 
@@ -68,14 +79,14 @@
       html:not([data-frame]) .win-strip { display: none; }
 
       #loading {
-        --bg: #0c0c0f; --ink: #ffffff; --note: #bbbbc4;
+        --bg: var(--page); --ink: #ffffff; --note: #bbbbc4;
         position: fixed; inset: 0; z-index: 1000; overflow: hidden;
         display: grid; place-content: center; justify-items: center;
         background: var(--bg); color: var(--note);
         font: 14px/20px 'Segoe UI Variable Text', -apple-system, BlinkMacSystemFont, system-ui, 'Segoe UI', sans-serif;
         user-select: none; -webkit-user-select: none; cursor: default;
       }
-      html.light #loading { --bg: #f2f2f7; --ink: #111114; --note: #505058; }
+      html.light #loading { --ink: #111114; --note: #505058; }
       html.first #loading { --bg: #070708; }
       #loading[hidden], html.first .ld-bucket { display: none; }
       #loading.done { opacity: 0; pointer-events: none; transition: opacity 200ms ease-out; }

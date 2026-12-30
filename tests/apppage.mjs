@@ -133,7 +133,7 @@ export async function openPage({ app = appState(), theme = 'dark', calm = false,
   const out = path.join(os.tmpdir(), `superpen-app-${process.pid}.mjs`);
   await build({
     stdin: {
-      contents: ['app/Start.tsx', 'app/Projects.tsx', 'app/Updates.tsx', 'app/Settings.tsx', 'app/Onboarding.tsx', 'app/Loading.tsx', 'app/stage.ts', 'app/state.ts', 'app/motion.ts', 'app/sound.ts', 'app/frame.ts', 'editor/store.ts', 'editor/host.ts', 'editor/smoothZoom.ts'].map(f => `export * from './${f}';`).join('\n') +
+      contents: ['app/Start.tsx', 'app/Projects.tsx', 'app/Updates.tsx', 'app/Settings.tsx', 'app/Onboarding.tsx', 'app/Loading.tsx', 'app/stage.ts', 'app/state.ts', 'app/looks.ts', 'app/motion.ts', 'app/sound.ts', 'app/frame.ts', 'editor/store.ts', 'editor/host.ts', 'editor/smoothZoom.ts'].map(f => `export * from './${f}';`).join('\n') +
         "\nexport { App } from './App.tsx'; export { createRoot } from 'react-dom/client'; export { act } from 'react-dom/test-utils'; export { createElement, Fragment } from 'react';",
       resolveDir: path.join(root, 'src'),
       loader: 'ts',

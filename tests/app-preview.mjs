@@ -28,7 +28,7 @@ m.installFrame();
 w.localStorage.setItem('pen.shapes', JSON.stringify(Object.fromEntries(designs.filter(d => d.look).map(d => [d.path, seen[d.look][1]]))));
 p.answers.recentPicture = a => { const look = designs.find(d => d.path === a.path)?.look; return look ? data(seen[look][0]) : null; };
 
-const css = `${read('src/styles.css')}\n${read('src/app/app.css')}`.replace(/@charset[^;]*;/g, '')
+const css = `${read('src/styles.css')}\n${read('src/app/app.css')}\n${read('src/app/looks.css')}`.replace(/@charset[^;]*;/g, '')
   // The importer does not know ::after: the pill under the window's buttons as an element.
   .replace(/(\.topbar|\.start-find)::after/g, '$1 > .win-seat');
 const shell = read('app.html').replace(/<script[\s\S]*?<\/script>/g, '').replace(/src="\.\/(src\/app\/art\/[^"]+)"/g, (_, f) => `src="${data(f)}"`);
@@ -88,6 +88,9 @@ await recents(designs, { claudeCode: 'connected' });
 await p.act(async () => { m.openSettings(); });
 await p.settle(60);
 save('settings', 'dark');
+await theme('light');
+save('settings-light', 'light');
+await theme('dark');
 await p.key('Escape');
 
 await p.act(async () => { m.useStage.setState({ replay: true }); });
@@ -125,6 +128,8 @@ await p.until(() => $('.topbar'), 5000);
 await p.settle(200);
 w.document.documentElement.dataset.window = 'design'; // boot.tsx
 for (const t of ['dark', 'light']) await theme(t), save(`editor-${t}`, t);
+for (const t of ['dark', 'light'])
+  for (const { id } of m.LOOKS[t].slice(1)) await p.act(async () => { await m.setSetting('looks', { [t]: id }); }), await theme(t), save(`look-${id}`, t);
 console.log(fs.readdirSync(out).map(x => `${x} ${(fs.statSync(path.join(out, x)).size / 1024).toFixed(0)} KB`).join('\n'));
 console.log(p.errors.length ? p.errors : `written to ${out}`);
 process.exit(p.errors.length ? 1 : 0);

@@ -19,7 +19,7 @@ html.light {
   box-shadow: inset 0 1px 0 var(--rim-top), inset 0 0 0 1px var(--rim), var(--shadow);
 }
 html.light .glass {
-  background: rgba(255, 255, 255, 0.86);
+  background: color-mix(in srgb, var(--island) 88%, transparent);
 }
 /* These pages are set in Inter, which comes with the app: large words need its heavy weights. */
 .start,

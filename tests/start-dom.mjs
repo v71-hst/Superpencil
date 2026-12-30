@@ -148,6 +148,28 @@ if (part === 'start') {
   await p.click(p.byText('Light'));
   await p.settle();
   ok('the theme: at once, and kept', w.document.documentElement.className === 'light' && p.asked('setSetting').pop().value === 'light' && w.localStorage.getItem('pen.uiTheme') === 'light');
+  // the looks of a theme
+  const look = name => $$('.look-pick').find(b => b.textContent === name), chosen = () => $$('.look-pick[aria-pressed=true]').map(b => b.textContent).join();
+  const page = () => [w.document.documentElement.className, w.document.documentElement.dataset.look].join();
+  ok('dark and light looks to choose from, one is chosen', $$('.look-pick').length === 12 && chosen() === 'Daylight' && page() === 'light,daylight', [chosen(), page()]);
+  await p.click(look('Cream'));
+  await p.settle();
+  const said = p.asked('setSetting').pop();
+  ok('a look: at once, and kept, also for the next start', page() === 'light,cream' && chosen() === 'Cream' && said.key === 'looks' && same(said.value, { light: 'cream' }) && w.localStorage.getItem('pen.looks') === '{"light":"cream"}', [page(), chosen(), said]);
+  await p.click(look('Midnight'));
+  await p.settle();
+  ok('a dark one brings the dark theme with it', page() === 'dark,midnight' && chosen() === 'Midnight' && same(p.app.settings.looks, { light: 'cream', dark: 'midnight' }) && p.app.settings.theme === 'dark', [page(), p.app.settings]);
+  await p.click(p.byText('Light'));
+  await p.settle();
+  ok('each theme remembers its own', page() === 'light,cream');
+  await p.click(p.byText('Like the system'));
+  await p.settle();
+  ok('like the system: one of each', chosen() === 'Midnight,Cream' && page() === 'dark,midnight', [chosen(), page()]);
+  await p.click(look('Rose'));
+  await p.settle();
+  ok('and choosing one leaves it with the system', chosen() === 'Midnight,Rose' && page() === 'dark,midnight' && p.app.settings.theme === 'system');
+  await p.click(p.byText('Light'));
+  await p.settle();
   p.answers.setSetting = () => ({ error: 'The disk is full.' });
   await p.click(p.byText('Dark'));
   await p.settle();

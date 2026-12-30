@@ -4,6 +4,7 @@
 import { create } from 'zustand';
 import { request } from '../editor/host';
 import { useStore } from '../editor/store';
+import { LOOKS_KEY } from './looks';
 
 export type ChatState = 'connected' | 'available' | 'missing';
 export type Recent = { path: string; name: string; dir: string; t: number; exists: boolean };
@@ -24,7 +25,7 @@ export type AppState = {
   projects: Project[];
   /** Where a new project goes unless the user says otherwise. */
   projectsFolder: string;
-  /** Set by the page, only stored by Rust. `theme` ('dark' | 'light' | 'system') and `onboarded` are among them. */
+  /** Set by the page, only stored by Rust. `theme` ('dark' | 'light' | 'system'), `looks` (looks.ts) and `onboarded` are among them. */
   settings: Record<string, any>;
   chats: { node: boolean; claudeCode: ChatState; claudeDesktop: ChatState; codex: ChatState };
 };
@@ -161,7 +162,7 @@ export function tellOtherWindows() {
 export async function setSetting(key: string, value: any): Promise<void> {
   changed.set(key, { value, at: ++clock });
   useAppState.setState(s => ({ state: s.state && { ...s.state, settings: { ...s.state.settings, [key]: value } } }));
-  if (key === 'theme') applyTheme(value);
+  if (key === 'theme' || key === 'looks') applyTheme();
   await ask('setSetting', { key, value });
   tellOtherWindows();
 }
@@ -171,8 +172,15 @@ export async function setSetting(key: string, value: any): Promise<void> {
 export type ThemeChoice = 'dark' | 'light' | 'system';
 const LIGHT = '(prefers-color-scheme: light)';
 
-/** Without a choice yet, the theme stays what it is. The result is kept so that the next window starts in it. */
-function applyTheme(choice: ThemeChoice | undefined = useAppState.getState().state?.settings.theme) {
+/** Without a choice yet, the theme stays what it is. The result is kept so that the next window starts in it. The look
+    of the theme is set by App.tsx. */
+function applyTheme() {
+  const { theme: choice, looks } = useAppState.getState().state?.settings ?? {};
+  try {
+    if (looks) localStorage.setItem(LOOKS_KEY, JSON.stringify(looks));
+  } catch {
+    /* only for this window */
+  }
   const theme = choice === 'system' ? (matchMedia(LIGHT).matches ? 'light' : 'dark') : choice;
   if (theme !== 'dark' && theme !== 'light') return;
   if (useStore.getState().uiTheme !== theme) useStore.setState({ uiTheme: theme });

@@ -9,6 +9,7 @@ import { setRobloxSettings, useRobloxSettings } from '../editor/robloxScreens';
 import { Plus, Trash2, X } from 'lucide-react';
 import { useStore } from '../editor/store';
 import { inApp } from '../editor/host';
+import { LookPicker } from '../app/LookPicker';
 import { setSetting, useAppState } from '../app/state';
 import { leftShown, rightShown, showPanel } from '../editor/chromeSpace';
 import { setDesignPanel } from '../editor/designPanel';
@@ -497,6 +498,7 @@ function Settings() {
           style={{ width: 140 }}
         />
       </label>
+      {inApp && <LookPicker onPick={saving => void saving.catch(e => useStore.getState().notify(String(e?.message ?? e)))} />}
       <CheckRow checked={layers} label="Show layers sidebar" onChange={v => useStore.setState(s => showPanel(s, 'left', v))} />
       <CheckRow checked={design} label="Show design panel" onChange={setDesignPanel} />
       <ZoomSettingsSection />

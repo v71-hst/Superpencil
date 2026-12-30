@@ -881,7 +881,7 @@ button.tb-file:hover,
   color: #ffffff;
   font-weight: 600;
   pointer-events: auto;
-  box-shadow: 0 8px 24px -6px rgba(10, 108, 255, 0.45);
+  box-shadow: 0 8px 24px -6px color-mix(in srgb, var(--action) 45%, transparent);
 }
 .tb-present:hover {
   background: var(--action-hover);
@@ -2118,7 +2118,7 @@ html.light .fps {
   color: var(--fg);
 }
 html.light .modal {
-  background: #fff;
+  background: var(--board, #fff);
 }
 .modal-head {
   display: flex;

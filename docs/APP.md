@@ -113,3 +113,12 @@ Windows' snap menu does not open from the maximize button any more; Win+Z, Win+a
   coloured badges, no gradients in the chrome, no filler text. The opening (film, introduction, start page) follows row E of
   `docs/ui-redesign.spen`: glass panels, big titles, white paint for what is chosen or done, one blue button per screen.
 - Plain words in anything the user reads.
+
+## Themes (looks)
+
+The theme is dark or light (`settings.theme`, `html.dark` / `html.light`); each has six looks (`settings.looks`: `{ dark, light }`,
+`html[data-look]`). `src/app/looks.ts` lists them, `src/app/looks.css` has their colours, `app.html` repeats the page colour for the
+loading screen, and theme.js sets the look before anything is drawn (from `pen.looks` in localStorage). `src/App.tsx` sets it
+afterwards. The extension has none: there the theme is VS Code's. `class="look" data-look="…"` gives a part of the page its own
+look; the introduction uses that, because its paint is made for the first look of each theme. Selections stay blue in all of
+them. To add one: an entry, a rule and a line, then `node tests/looks.mjs`.

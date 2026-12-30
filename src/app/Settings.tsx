@@ -8,6 +8,7 @@ import { setZoomSettings, useZoomSettings } from '../editor/smoothZoom';
 import { useStore } from '../editor/store';
 import { CheckRow } from '../ui/common';
 import { useStage } from './stage';
+import { LookPicker } from './LookPicker';
 import { lookForUpdate, ownCopy, useNewer, wantsUpdates } from './Updates';
 import { connectChat, refreshAppState, setSetting, useAppState, type ChatState, type ThemeChoice } from './state';
 
@@ -235,6 +236,7 @@ function Dialog() {
     };
   }, []);
 
+  const themeLost = (e: unknown) => setProblem(`The theme will be forgotten when you close the app. ${said(e)}`);
   const theme = (state?.settings.theme as ThemeChoice | undefined) ?? uiTheme;
   return (
     <div className="modal-backdrop" onPointerDown={e => e.target === e.currentTarget && close()}>
@@ -258,10 +260,16 @@ function Dialog() {
                 ]}
                 onChange={v => {
                   setProblem('');
-                  setSetting('theme', v).catch(e => setProblem(`The theme will be forgotten when you close the app. ${said(e)}`));
+                  setSetting('theme', v).catch(themeLost);
                 }}
               />
             </Row>
+            <LookPicker
+              onPick={saving => {
+                setProblem('');
+                saving.catch(themeLost);
+              }}
+            />
             {problem && (
               <p className="chat-answer bad" role="alert">
                 {problem}
