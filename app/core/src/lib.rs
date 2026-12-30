@@ -6,6 +6,8 @@ pub mod connect;
 pub mod fetch_page;
 pub mod files;
 pub mod history;
+pub mod live_page;
+pub mod projects;
 pub mod sounds;
 
 /// `~/.pen-editor`, shared with the VS Code extension: the MCP server, the bridges and the version history.

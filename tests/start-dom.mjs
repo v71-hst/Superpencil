@@ -1,6 +1,6 @@
 // The app's own screens: start page, introduction, settings, loading screen and the film (src/app), in a
 // simulated page (jsdom) with Rust played by the script. No browser and no app is started. Each part has a page of its own.
-// Usage: node start-dom.mjs [start | first | calm | sound | sums]
+// Usage: node start-dom.mjs [start | projects | first | calm | sound | sums]
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { checker } from './bundle.mjs';
@@ -10,7 +10,7 @@ const part = process.argv[2], me = fileURLToPath(import.meta.url);
 if (!part) {
   // Side by side, each part's lines together.
   const run = part => new Promise(end => { let said = ''; const c = spawn(process.execPath, [me, part]); for (const o of [c.stdout, c.stderr]) o.on('data', d => (said += d)); c.on('close', code => (process.stdout.write(`${part}\n${said}`), end(code))); });
-  const all = await Promise.all(['start', 'first', 'calm', 'sound', 'sums'].map(run));
+  const all = await Promise.all(['start', 'projects', 'first', 'calm', 'sound', 'sums'].map(run));
   process.exit(all.some(Boolean) ? 1 : 0);
 }
 const { ok, same, done } = checker();
@@ -79,7 +79,7 @@ if (part === 'start') {
   await p.type(find, 'old quests');
   ok('search looks at names and folders', same($$('.frame-name').map(x => x.textContent), ['old.pen']));
   await p.type(find, 'zzz');
-  ok('nothing found is said, with a way back', $('.start-none')?.textContent.includes('No design matches “zzz”'));
+  ok('nothing found is said, with a way back', $('.start-none')?.textContent.includes('Nothing matches “zzz”'));
   find.focus();
   await p.key('Escape');
   ok('Escape empties the search', find.value === '' && $$('.frame').length === 9);
@@ -103,15 +103,11 @@ if (part === 'start') {
   ok('one that cannot be opened: why, and no loading screen', $('[role=alert]')?.textContent.includes('old.pen was not opened. The file is not there any more.') && !m.useLoading.getState().opening, $('[role=alert]')?.textContent);
 
   // new
-  await p.click(p.byText('New design'));
-  ok('New: an empty design, the message is gone', same(p.asked('newDesign').pop(), { ...p.asked('newDesign').pop(), name: 'Untitled' }) && p.asked('newDesign').pop().text === undefined && !$('[role=alert]'));
-  await p.click(p.byText('Phone'));
-  const phone = p.asked('newDesign').pop(), doc = JSON.parse(phone.text);
-  ok('a screen: one frame of that size', phone.name === 'Phone screen' && doc.children.length === 1 && doc.children[0].width === 874 && doc.children[0].height === 402 && doc.children[0].robloxDevice === 'iphone-16-pro');
+  ok('something new is a project', !!p.byText('New project') && !p.byText('New design'));
   await p.click(p.byText('Open the example'));
   const ex = p.asked('newDesign').pop();
   ok('the example goes where the user says, and needs no other file', ex.name === 'Tackle shop' && JSON.parse(ex.text).children.length > 2 && !/"url":\s*"(?!data:)/.test(ex.text));
-  await p.click(p.byText('Open…'));
+  await p.click(p.byText('Open a design…'));
   ok('Open asks the system', p.asked('openDesign').pop().path === undefined);
 
   // the chat line
@@ -171,12 +167,94 @@ if (part === 'start') {
   // empty, and the end
   p.app = { ...p.app, recents: [] };
   await p.act(async () => { await m.refreshAppState(); await wait(); });
-  ok('nothing yet: what to do, and the example', $('.first')?.textContent.includes('Your first design') && $$('.first-screen').length === 3 && !!$('.first-example img') && !$('.start-find input') && !!$('.start-find [aria-label=Settings]'));
-  await p.click($('.first-screen.tablet'));
-  ok('an empty screen is clicked: a design with that screen', JSON.parse(p.asked('newDesign').pop().text).children[0].robloxDevice === 'ipad-10');
+  ok('nothing yet: what to do, and the example', $('.first')?.textContent.includes('Your first project') && $$('.first-screen').length === 1 && !!$('.first-example img') && !$('.start-find input') && !!$('.start-find [aria-label=Settings]'));
+  await p.click($('.first-screen'));
+  ok('it asks for the first project', !!$('.project-form'));
+  await p.key('Escape');
   await p.click($('.first-example'));
   ok('and the example', p.asked('newDesign').pop().name === 'Tackle shop');
   ok('nothing was fetched and nothing went wrong', p.fetched.length === 0 && p.errors.length === 0, [p.fetched, p.errors]);
+}
+
+if (part === 'projects') {
+  const base = 'C:\\Users\\Kim\\Documents\\Superpencil', dir = `${base}\\Pier`;
+  const inside = [recent('shop.spen', 1, { dir }), recent('boat.spen', 9, { dir })].map(r => ({ ...r, path: `${dir}\\${r.name}` }));
+  const pier = { path: dir, name: 'Pier menus', game: 'Deep Water', description: 'Wood and rope.', t: Date.now() - 3.6e6, exists: true, count: 2, newest: inside[0] };
+  const gone = { path: 'D:\\Old', name: 'Old', game: '', description: '', t: 5, exists: false, count: 0, newest: null };
+  const p = await openPage({ app: appState({ settings: { onboarded: true }, projects: [pier, gone], recents: [recent('loose.spen', 3), inside[0]] }), agent: 'Windows NT' });
+  const { $, $$, w, m } = p;
+  p.answers.openProject = a => (a.path ? { ...pier, designs: inside } : { cancelled: true });
+  p.answers.project = a => (a.path === dir ? { ...pier, designs: inside } : { ...a, designs: [] });
+  p.answers.saveProject = p.answers.revealProject = p.answers.forgetProject = () => true;
+  m.installFrame();
+  await p.mount();
+  p.say({ type: 'start', state: p.app });
+  await p.until(() => $('.start'));
+  await p.settle(40);
+  const title = () => $('.start-title h2').textContent;
+  ok('projects first, then recent designs', title() === 'Projects' && $$('.project').length === 2 && $('.start-part')?.textContent === 'Recent designs' && $$('.frame').length === 2);
+  ok('a card says what it is', /Pier menusDeep Water2 designs · /.test($('.project').textContent), $('.project').textContent);
+  ok('the last one is chosen', active() === $('.project-open'));
+  ok('a folder that is gone cannot be opened, only taken off', $('.project.missing').textContent.includes('Moved or deleted') && !$('.project.missing .frame-open'));
+  await p.click($('.project.missing .frame-forget'));
+  ok('off the list', p.asked('forgetProject').pop().path === 'D:\\Old' && $$('.project').length === 1);
+  ok('the window is moved from behind the controls', $('.start > .win-strip').hasAttribute('data-tauri-drag-region') && w.getComputedStyle($('.win-strip')).position === 'absolute');
+
+  await p.click($('.project-open'));
+  await p.settle(40);
+  ok('a project: its name, game, description, and its own designs', title() === 'Pier menus' && $('.start-title').textContent.includes('Deep Water') && $('.project-about p').textContent === 'Wood and rope.' && same($$('.frame-name').map(x => x.textContent), ['shop', 'boat']) && !$('.project'), $$('.frame-name').map(x => x.textContent));
+  ok('a design cannot be taken off here: it is a file', !$('.frame-forget'));
+  await p.click(p.byText('New design'));
+  ok('New design: offered in the project', p.asked('newDesign').pop().dir === dir && p.asked('newDesign').pop().name === 'Untitled');
+  await p.click(p.byText('Phone'));
+  const phone = p.asked('newDesign').pop(), doc = JSON.parse(phone.text);
+  ok('a screen: one frame of that size, in the project', phone.dir === dir && phone.name === 'Phone screen' && doc.children.length === 1 && doc.children[0].width === 874 && doc.children[0].robloxDevice === 'iphone-16-pro');
+  await p.click(p.byText('Show the folder'));
+  ok('its folder', p.asked('revealProject').pop().path === dir);
+
+  // what it says
+  await p.click(p.byText('Edit details'));
+  const field = i => $$('.project-form :is(input, textarea)')[i];
+  ok('its details to change', field(0).value === 'Pier menus' && field(1).value === 'Deep Water' && field(2).value === 'Wood and rope.' && active() === field(0) && !p.byText('Change', '.project-form button'));
+  await p.type(field(1), 'Deep Water 2');
+  p.answers.saveProject = () => ({ error: 'The disk is full.' });
+  const submit = () => p.act(async () => { $('.project-form').dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true })); await wait(40); });
+  await submit();
+  ok('not saved: why, and nothing is lost', $('.project-form [role=alert]')?.textContent === 'The disk is full.' && field(1).value === 'Deep Water 2');
+  p.answers.saveProject = () => true;
+  await submit();
+  ok('saved', !$('.project-form') && p.asked('saveProject').pop().game === 'Deep Water 2' && $('.start-title').textContent.includes('Deep Water 2'));
+  await p.key('Escape', {}, w.document.body);
+  ok('Escape: all projects', title() === 'Projects' && $$('.project').length === 1);
+
+  // a new one
+  await p.act(async () => { w.dispatchEvent(new w.Event('pen-new')); await wait(20); });
+  ok('Ctrl+N: a new project, and where it goes', $('.project-form')?.getAttribute('aria-label') === 'New project' && $('.project-place span').textContent === base && p.byText('Create project').disabled);
+  p.answers.pickFolder = () => ({ path: 'E:\\Games' });
+  await p.click(p.byText('Change'));
+  await p.settle();
+  ok('another place', $('.project-place span').textContent === 'E:\\Games' && p.asked('pickFolder').pop().at === base);
+  p.answers.newProject = a => ({ path: `${a.at}\\${a.name}`, name: a.name, game: a.game, description: a.description, t: 0, exists: true, count: 0, newest: null, designs: [] });
+  await p.type(field(0), ' Trading ');
+  await p.type(field(2), 'Two sides.');
+  await submit();
+  const made = p.asked('newProject').pop();
+  ok('it is made and opens, with screens to start on', made.name === 'Trading' && made.at === 'E:\\Games' && made.description === 'Two sides.' && title() === 'Trading' && $$('.first-screen').length === 3);
+  await p.click($('.first-screen.tablet'));
+  ok('an empty screen: a design with it, in there', p.asked('newDesign').pop().dir === 'E:\\Games\\Trading' && JSON.parse(p.asked('newDesign').pop().text).children[0].robloxDevice === 'ipad-10');
+  await p.click(p.byText('All projects'));
+  ok('and it is in the list', same($$('.project b').map(x => x.textContent), ['Trading', 'Pier menus']));
+  await p.type($('.start-find input'), 'deep');
+  ok('search finds the game too', same($$('.project b').map(x => x.textContent), ['Pier menus']) && !$('.start-none'));
+  await p.type($('.start-find input'), '');
+
+  // which project a design is in
+  ok('a design knows its project', m.projectOf(inside[0].path)?.name === 'Pier menus' && m.projectOf('c:/users/kim/documents/superpencil/pier/a/b.spen')?.name === 'Pier menus' && !m.projectOf(`${dir} 2\\x.spen`) && !m.projectOf(undefined));
+  p.answers.project = () => ({ error: `${dir} is not there any more.` });
+  await p.act(async () => { w.localStorage.setItem('pen.showProject', JSON.stringify({ project: dir, t: Date.now() })); w.dispatchEvent(new w.StorageEvent('storage', { key: 'pen.showProject', newValue: 'x' })); await wait(); });
+  await p.settle(40);
+  ok('asked for by another window, but gone: said, and back to all', $('[role=alert]')?.textContent.includes('not there any more') && title() === 'Projects' && !w.localStorage.getItem('pen.showProject'));
+  ok('nothing went wrong', p.fetched.length === 0 && p.errors.length === 0, [p.fetched, p.errors]);
 }
 
 if (part === 'first') {
@@ -292,7 +370,8 @@ if (part === 'first') {
   await p.click(p.byText('Start designing'));
   await p.until(() => !$('.intro'));
   ok('the end: remembered, and the start page puts itself together', p.app.settings.onboarded === true && flown.length === $$('[data-piece]').length && flown.length === 3, flown.length);
-  await p.settle(800);
+  await p.until(() => !$('.app-stage'), 6000);
+  await p.settle(60);
   ok('the paint is gone, the first design has the focus', !$('.app-stage') && stage().phase === 'off' && !stage().running && active() === $('.frame-open'), active()?.className);
 
   // the film alone
@@ -390,7 +469,8 @@ if (part === 'sound') {
   // the window's own buttons
   m.installFrame();
   m.installFrame();
-  ok('three buttons, once, before there is anything else', same($$('.win-buttons button').map(b => b.title), ['Minimize', 'Maximize', 'Close']) && html.dataset.frame === 'own' && $$('.win-edge, .win-room').every(e => e.hasAttribute('data-tauri-drag-region')));
+  ok('three buttons, once, before there is anything else', same($$('.win-buttons button').map(b => b.title), ['Minimize', 'Maximize', 'Close']) && html.dataset.frame === 'own' && $('.win-edge').hasAttribute('data-tauri-drag-region'));
+  ok('nothing but the thin edge lies over the page', same($$('body > [data-tauri-drag-region]:not(#loading)').map(e => [e.className, w.getComputedStyle(e).height]), [['win-edge', '10px']]));
   m.playFilm();
   await p.mount();
   ok('over the film they are light', html.dataset.over === 'dark');

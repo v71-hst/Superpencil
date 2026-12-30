@@ -1,5 +1,5 @@
 // Pages of the app's own screens, to look at without starting the app: writes dist/app-preview/*.html, made for a window
-// of 1440 x 900: loading, film, start-*, intro-1..3, settings, editor-*
+// of 1440 x 900: loading, film, start-*, projects-*, project-*, intro-1..3, settings, editor-*
 // (its bars and panels, without the canvas), each with the window's own buttons. The paint is WebGL, so it is not in them: the places that it
 // covers are drawn plainly instead (as on a computer without WebGL). `--paint` leaves those places empty. To see the paint,
 // open the shaders of docs/shaders in a design. No browser is used.
@@ -60,6 +60,25 @@ save('start-light', 'light');
 await theme('dark');
 await recents([], { claudeCode: 'available' });
 save('start-first', 'dark');
+const project = (name, game, look, count, hours, description = '') => ({ path: `C:\\Games\\${name}`, name, game, description, t: Date.now() - hours * 3.6e6, exists: true, count, newest: look && designs.find(d => d.look === look) });
+const deep = project('Deep Water', 'Deep Water', 'shop', 5, 0.2, 'Fishing off a wooden pier. Rope, brass and dark blue; chunky buttons for phones.');
+p.answers.openProject = p.answers.project = () => ({ ...deep, designs: designs.slice(0, 5) });
+await p.act(async () => { p.app = { ...p.app, projects: [deep, project('Trading remake', 'Quest Lands', 'page', 12, 30), project('Superpencil', '', 'ui', 3, 90)] }; });
+await recents(designs, { claudeCode: 'connected' });
+save('projects-dark', 'dark');
+await theme('light');
+save('projects-light', 'light');
+await p.click($('.project-open'));
+await p.settle(80);
+save('project-light', 'light');
+await theme('dark');
+save('project-dark', 'dark');
+await p.act(async () => { m.askProject({}); });
+await p.settle(40);
+save('project-new', 'dark');
+await p.key('Escape');
+await p.click(p.byText('All projects'));
+await p.act(async () => { p.app = { ...p.app, projects: [] }; });
 await recents(designs, { claudeCode: 'connected' });
 await p.act(async () => { m.openSettings(); });
 await p.settle(60);

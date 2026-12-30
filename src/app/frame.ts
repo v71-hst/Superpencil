@@ -44,10 +44,12 @@ export function installFrame() {
   button('Minimize', ICONS.minimize, 'minimize');
   const size = button('Maximize', ICONS.maximize, 'toggle_maximize');
   button('Close', ICONS.close, 'close');
-  // A thin strip along the very top works everywhere, the higher one wherever nothing else is.
-  const strips = ['win-edge', 'win-room'].map(c => Object.assign(document.createElement('div'), { className: c }));
-  strips.forEach(s => s.setAttribute('data-tauri-drag-region', ''));
-  document.body.append(...strips, bar);
+  // A thin strip along the very top works everywhere, dialogs included. Nothing higher can be put here: out here it lies
+  // over the whole page (App.tsx is a layer of its own), and the page's top row could not be clicked. Each page marks its
+  // own free space instead: `.win-strip` behind the controls, `.tb-space` between the editor's pills.
+  const edge = Object.assign(document.createElement('div'), { className: 'win-edge' });
+  edge.setAttribute('data-tauri-drag-region', '');
+  document.body.append(edge, bar);
 
   let wait: ReturnType<typeof setTimeout> | undefined;
   const look = () => {

@@ -5,6 +5,8 @@
 mod app;
 mod bridge_host;
 mod clipboard;
+#[cfg(feature = "live-page")]
+mod live_page;
 mod messages;
 mod scheme;
 mod watch;
@@ -53,6 +55,10 @@ fn mac_menu(h: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
 }
 
 fn main() {
+    #[cfg_attr(not(feature = "live-page"), allow(unused_mut))]
+    let mut context = tauri::generate_context!();
+    #[cfg(feature = "live-page")]
+    live_page::install(&mut context);
     let builder = tauri::Builder::default();
     #[cfg(target_os = "macos")]
     let builder = builder.menu(mac_menu).on_menu_event(|h, e| {
@@ -98,7 +104,7 @@ fn main() {
                 _ => {}
             }
         })
-        .build(tauri::generate_context!());
+        .build(context);
     let tauri = match built {
         Ok(t) => t,
         Err(e) => {

@@ -68,7 +68,7 @@ closer to the real extension with `PEN_PROD=1 node start.mjs <folder>` (a produc
 | `picturecheck.mjs [pictures]` | Lint's look at pictures: finds bands, cut-off glows, light rims and too few pixels, and leaves good ones alone; with picture files it says what it finds in each. No browser | none | 17 PASS |
 | `pictures-dom.mjs` | Pasting and dropping pictures (jsdom), and the script that reads the Windows clipboard, on its own data. No browser | none | 28 PASS |
 | `apphost-dom.mjs` | The editor inside the Superpencil app: messages to and from Rust (played by the script), order, undo, Save as, the file menu, the theme, dropped designs; and that VS Code notices none of it (jsdom). No browser | none | 71 PASS |
-| `start-dom.mjs` | The app's loading screen, title film, introduction, start page and settings, with and without a graphics card, its sounds and the window's own buttons (jsdom; Rust, WebGL and the sound card played by the script). Five parts run side by side. No browser | none | 140 PASS |
+| `start-dom.mjs` | The app's loading screen, title film, introduction, start page, projects and settings, with and without a graphics card, its sounds and the window's own buttons (jsdom; Rust, WebGL and the sound card played by the script). Six parts run side by side. No browser | none | all PASS |
 | `bridge-rust.mjs` | The built MCP server against the app's Rust bridge. Needs cargo | none | 28 PASS |
 | `history-rust.mjs` | Version history written by the extension's code and by Rust, at the same time. Needs cargo | none | all passed |
 | `app-preview.mjs` | Writes those screens as plain pages to `dist/app-preview/`, to import with `import_html` and look at; `--paint` leaves room for the shader's paint | none | files |

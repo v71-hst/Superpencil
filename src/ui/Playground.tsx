@@ -119,7 +119,7 @@ function Table() {
             <Redo2 strokeWidth={1.75} />
           </button>
         </div>
-        <span className="tb-space" />
+        <span className="tb-space" data-tauri-drag-region="" />
         <button className="tb-present pg-use" title="Ctrl+Enter" onClick={take}>
           <Check strokeWidth={2.5} />
           <span>{target ? 'Update layer' : 'Use in design'}</span>

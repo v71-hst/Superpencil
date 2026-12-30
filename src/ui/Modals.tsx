@@ -287,7 +287,7 @@ const SHORTCUTS: [string, [string, string][]][] = [
   ],
 ];
 const APP_SHORTCUTS: [string, string][] = [
-  ['New design', 'Ctrl N'],
+  ['New project; in a project, new design', 'Ctrl N'],
   ['Settings', 'Ctrl ,'],
 ];
 

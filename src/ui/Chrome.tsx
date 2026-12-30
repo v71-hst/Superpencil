@@ -92,7 +92,8 @@ export function TopBar() {
       <div className="tb-pill fixed">
         <Tools />
       </div>
-      <span className="tb-space" />
+      {/* In the app on Windows this is where the window is moved (app/frame.ts); elsewhere it does nothing. */}
+      <span className="tb-space" data-tauri-drag-region="" />
       {locked && (
         <div className="tb-pill">
           <LockChip />

@@ -1,14 +1,18 @@
-// The start page: what a window without a design shows. It is a canvas: recent designs lie on it as frames do, each in its
-// own shape with a label above it, and opening one goes into it. Something new starts in the panel on the left.
+// The start page: what a window without a design shows. It is a canvas: projects and recent designs lie on it as frames do,
+// each design in its own shape with a label above it, and opening one goes into it. A project shows its own designs and what
+// it is for in the same place. Something new starts in the panel on the left.
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ChevronRight, LayoutTemplate, Monitor, Play, Plus, Search, Settings2, Smartphone, Tablet, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, FileInput, Folder, LayoutTemplate, Monitor, Play, Plus, Search, Settings2, Smartphone, Tablet, X } from 'lucide-react';
+import { NEW } from '../editor/fileMenu';
 import { ROBLOX_DEVICES, type RobloxDevice } from '../editor/robloxScreens';
 import { useLoading } from './Loading';
 import { openSettings } from './Settings';
 import { EASE, clamp, layRows, type Tile } from './motion';
+import { designCount } from './Projects';
 import { bucketPicture, emptyBucketPicture, examplePicture, introPicture } from './pictures';
 import { calm, useStage } from './stage';
-import { forgetRecent, newDesign, openDesign, recentPicture, refreshAppState, useAppState, type AppState, type Recent } from './state';
+import { GRIP } from './frame';
+import { SHOW_PROJECT, askProject, forgetProject, forgetRecent, newDesign, openDesign, openProject, readProject, recentPicture, refreshAppState, revealProject, useAppState, type AppState, type Project, type Recent } from './state';
 import example from './art/example.json'; // a design like any other: rename it to .spen to change it
 
 // ---------- what can be started ----------
@@ -16,7 +20,7 @@ import example from './art/example.json'; // a design like any other: rename it 
 export const EXAMPLE = 'Tackle shop';
 const said = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-export const newBlank = () => newDesign({ name: 'Untitled' });
+export const newBlank = (dir?: string) => newDesign({ name: 'Untitled', dir });
 export const newFromExample = () => newDesign({ name: EXAMPLE, text: JSON.stringify(example, null, 2) });
 
 /** A design with one empty screen of that device, the same frame as "Roblox screen" in the editor makes. */
@@ -228,13 +232,30 @@ function useRoom(box: React.RefObject<HTMLElement>) {
 
 // ---------- the page ----------
 
+/** Another window asked for the start page at a project (state.ts showStart). `null`: nobody did. */
+function wantedProject(): string | null {
+  try {
+    const m = JSON.parse(localStorage.getItem(SHOW_PROJECT) ?? 'null');
+    if (!m || Date.now() - m.t > 15_000) return null;
+    localStorage.removeItem(SHOW_PROJECT);
+    return String(m.project ?? '');
+  } catch {
+    return null;
+  }
+}
+
 export function Start() {
   const state = useAppState(s => s.state);
   const [problem, setProblem] = useState('');
   const [find, setFind] = useState('');
   const busy = useRef(false);
   const page = useRef<HTMLDivElement>(null);
-  const recents = state?.recents ?? [];
+  const projects = state?.projects ?? [];
+  const [at, setAt] = useState<string>(() => wantedProject() ?? '');
+  const project = projects.find(p => p.path === at);
+  const [inside, setInside] = useState<{ path: string; designs: Recent[] } | null>(null);
+  const loaded = !!project && inside?.path === project.path;
+  const recents = project ? (loaded ? inside.designs : []) : (state?.recents ?? []);
   const mac = state?.platform === 'macos';
   const key = (k: string) => (mac ? `⌘${k}` : `Ctrl ${k}`);
   useAssembly(page);
@@ -256,10 +277,31 @@ export function Start() {
     }
     busy.current = false;
   };
-  const blank = () => run(newBlank, 'The design was not made.');
+  /** Goes to a project; its designs come with the answer. */
+  const show = (path: string) => {
+    setFind('');
+    setProblem('');
+    setAt(path);
+    page.current?.querySelector('.start-main')?.scrollTo?.(0, 0);
+  };
+  const enterProject = (path?: string) =>
+    run(async () => {
+      const p = await openProject(path);
+      if (!p) return;
+      setInside({ path: p.path, designs: p.designs });
+      show(p.path);
+    }, 'The project was not opened.');
+  const makeProject = () =>
+    askProject({
+      done: p => {
+        setInside({ path: p.path, designs: [] });
+        show(p.path);
+      },
+    });
+  const blank = () => run(() => newBlank(project?.path), 'The design was not made.');
   const open = () => run(() => openDesign(), 'The design was not opened.');
   const openExample = () => run(newFromExample, 'The example was not opened.');
-  const screen = (s: (typeof SIZES)[number]) => run(() => newDesign({ name: s.file, text: screenDesign(device(s.id)) }), 'The design was not made.');
+  const screen = (s: (typeof SIZES)[number]) => run(() => newDesign({ name: s.file, text: screenDesign(device(s.id)), dir: project?.path }), 'The design was not made.');
   const watch = () => useStage.setState({ replay: true });
   const enter = (r: Recent, card: HTMLElement) =>
     run(async () => {
@@ -274,15 +316,52 @@ export function Start() {
       }
     }, `${r.name} was not opened.`);
 
-  const list = useMemo(() => {
-    const words = find.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    return recents.filter(r => words.every(w => `${r.name} ${r.dir}`.toLowerCase().includes(w)));
-  }, [recents, find]);
+  const words = find.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const fits = (text: string) => words.every(w => text.toLowerCase().includes(w));
+  const list = useMemo(() => recents.filter(r => fits(`${r.name} ${r.dir}`)), [recents, find]);
+  const shownProjects = project ? [] : projects.filter(p => fits(`${p.name} ${p.game} ${p.path}`));
+
+  // A project's designs may be made, moved and changed by other windows and programs.
+  useEffect(() => {
+    if (!at) return;
+    let here = true;
+    const look = () =>
+      readProject(at).then(
+        p => here && setInside({ path: at, designs: p.designs }),
+        e => {
+          if (!here) return;
+          setProblem(said(e));
+          setAt('');
+          void refreshAppState().catch(() => undefined);
+        },
+      );
+    void look();
+    window.addEventListener('focus', look);
+    return () => {
+      here = false;
+      window.removeEventListener('focus', look);
+    };
+  }, [at]);
+  const made = useRef(blank);
+  made.current = project ? blank : async () => makeProject();
+  useEffect(() => {
+    const something = () => useStage.getState().phase === 'off' && !document.querySelector('[role="dialog"], .modal') && void made.current();
+    const asked = (e: StorageEvent) => {
+      const path = e.key === SHOW_PROJECT && e.newValue ? wantedProject() : null;
+      if (path !== null) show(path);
+    };
+    window.addEventListener(NEW, something);
+    window.addEventListener('storage', asked);
+    return () => {
+      window.removeEventListener(NEW, something);
+      window.removeEventListener('storage', asked);
+    };
+  }, []);
 
   // The newest design is chosen from the start: Enter goes on with it.
   const cards = () => [...(page.current?.querySelectorAll<HTMLElement>('.frame-open') ?? [])];
   const showing = useStage(s => s.phase !== 'off');
-  const first = recents[0]?.path;
+  const first = (project ? undefined : projects[0]?.path) ?? recents[0]?.path;
   useEffect(() => {
     if (!first || showing || (document.activeElement && document.activeElement !== document.body)) return;
     cards()[0]?.focus({ preventScroll: true });
@@ -310,9 +389,11 @@ export function Start() {
       else el!.blur();
       return;
     }
+    if (e.key === 'Escape' && project) return show('');
     if (e.key === 'Delete' && at >= 0) {
-      const r = list.find(x => x.path === all[at].dataset.path);
-      if (r) void forget(r);
+      const path = all[at].dataset.path, r = list.find(x => x.path === path), p = shownProjects.find(x => x.path === path);
+      if (p) void leave(p);
+      else if (r && !project) void forget(r);
       return;
     }
     const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -2, ArrowDown: 2 }[e.key];
@@ -347,44 +428,79 @@ export function Start() {
     }
   };
 
+  const leave = async (p: Project) => {
+    setProblem('');
+    try {
+      await forgetProject(p.path);
+      setTimeout(() => cards()[0]?.focus(), 0);
+    } catch (e) {
+      setProblem(`${p.name} is still in the list. ${said(e)}`);
+    }
+  };
+
   const chats = state && chatLine(state.chats);
-  const none = !!state && !recents.length;
+  const none = !!state && !project && !recents.length && !projects.length;
+  const searchable = recents.length > 0 || (!project && projects.length > 0);
   return (
     <div className="start" ref={page}>
       <main className="start-main">
         <div className="start-world">
-          {none && <FirstTime screen={screen} example={openExample} watch={watch} />}
-          {recents.length > 0 && <h1 className="unseen">Recent designs</h1>}
-          {recents.length > 0 &&
-            (list.length ? (
-              <Designs list={list} open={enter} forget={forget} />
-            ) : (
-              <p className="start-none">
-                No design matches “{find.trim()}”.{' '}
-                <button className="app-link" onClick={() => setFind('')}>
-                  Show all
-                </button>
-              </p>
-            ))}
+          {none && <FirstTime make={makeProject} example={openExample} watch={watch} />}
+          {project && <h1 className="unseen">Designs in {project.name}</h1>}
+          {project && loaded && !recents.length && <EmptyProject screen={screen} />}
+          {shownProjects.length > 0 && (
+            <ul className="projects">
+              {shownProjects.map(p => (
+                <ProjectCard key={p.path} p={p} open={() => enterProject(p.path)} forget={() => leave(p)} />
+              ))}
+            </ul>
+          )}
+          {!project && list.length > 0 && <h1 className={projects.length ? 'start-part' : 'unseen'}>Recent designs</h1>}
+          {list.length > 0 && <Designs list={list} open={enter} forget={project ? undefined : forget} />}
+          {!!words.length && searchable && !list.length && !shownProjects.length && (
+            <p className="start-none">
+              Nothing matches “{find.trim()}”.{' '}
+              <button className="app-link" onClick={() => setFind('')}>
+                Show all
+              </button>
+            </p>
+          )}
         </div>
       </main>
 
+      <div className="win-strip" {...GRIP} />
       <aside className="start-side glass" data-piece="side">
         <div className="start-top">
           <div className="start-title" data-tauri-drag-region="deep">
-            <Bucket />
-            <span>Superpencil</span>
-            <h2>Designs</h2>
+            {project ? (
+              <button className="app-link project-back" onClick={() => show('')}>
+                <ChevronLeft /> All projects
+              </button>
+            ) : (
+              <Bucket />
+            )}
+            <span>{project ? project.game || 'Project' : 'Superpencil'}</span>
+            <h2 className={project && project.name.length > 14 ? 'long' : ''}>{project ? project.name : 'Projects'}</h2>
           </div>
+          {project && (
+            <div className="project-about">
+              {project.description && <p>{project.description}</p>}
+              <button className="app-link" onClick={() => askProject({ edit: project })}>
+                {project.game && project.description ? 'Edit details' : 'Add the game and a description'}
+              </button>
+            </div>
+          )}
           <div className="start-begin">
-            <button className="start-big primary" onClick={blank}>
-              New design <kbd>{key('N')}</kbd>
+            <button className="start-big primary" onClick={project ? blank : makeProject}>
+              {project ? 'New design' : 'New project'} <kbd>{key('N')}</kbd>
             </button>
-            <button className="start-big" onClick={open}>
-              Open… <kbd>{key('O')}</kbd>
-            </button>
+            {!project && (
+              <button className="start-big" onClick={() => enterProject()}>
+                Open project…
+              </button>
+            )}
           </div>
-          {!none && (
+          {project && (
             <div className="start-group">
               <h3>Start with a screen</h3>
               <div className="start-rows">
@@ -399,14 +515,25 @@ export function Start() {
               </div>
             </div>
           )}
-          <div className="start-rows">
-            <button className="start-row" onClick={openExample}>
-              <LayoutTemplate /> Open the example <ChevronRight className="end" />
-            </button>
-            <button className="start-row" onClick={watch}>
-              <Play /> Watch the intro <ChevronRight className="end" />
-            </button>
-          </div>
+          {project ? (
+            <div className="start-rows">
+              <button className="start-row" onClick={() => run(() => revealProject(project.path), 'The folder was not opened.')}>
+                <Folder /> Show the folder <ChevronRight className="end" />
+              </button>
+            </div>
+          ) : (
+            <div className="start-rows">
+              <button className="start-row" onClick={open}>
+                <FileInput /> Open a design… <span>{key('O')}</span>
+              </button>
+              <button className="start-row" onClick={openExample}>
+                <LayoutTemplate /> Open the example <ChevronRight className="end" />
+              </button>
+              <button className="start-row" onClick={watch}>
+                <Play /> Watch the intro <ChevronRight className="end" />
+              </button>
+            </div>
+          )}
         </div>
         {chats && (
           <div className="start-chat">
@@ -422,10 +549,10 @@ export function Start() {
       </aside>
 
       <div className="start-find glass" data-piece="top">
-        {recents.length > 0 && (
+        {searchable && (
           <label>
             <Search />
-            <input value={find} placeholder="Search designs" aria-label="Search recent designs" spellCheck={false} onChange={e => setFind(e.target.value)} />
+            <input value={find} placeholder={project ? 'Search this project' : 'Search'} aria-label={project ? 'Search this project' : 'Search projects and recent designs'} spellCheck={false} onChange={e => setFind(e.target.value)} />
             <kbd>{key('K')}</kbd>
           </label>
         )}
@@ -446,7 +573,7 @@ export function Start() {
   );
 }
 
-function Designs({ list, open, forget }: { list: Recent[]; open: (r: Recent, card: HTMLElement) => void; forget: (r: Recent) => void }) {
+function Designs({ list, open, forget }: { list: Recent[]; open: (r: Recent, card: HTMLElement) => void; forget?: (r: Recent) => void }) {
   const box = useRef<HTMLUListElement>(null);
   const room = useRoom(box);
   const [shapes, setShapes] = useState(storedShapes);
@@ -457,7 +584,7 @@ function Designs({ list, open, forget }: { list: Recent[]; open: (r: Recent, car
     setShapes(before => {
       const now = { ...before, [path]: +ratio.toFixed(3) };
       try {
-        const known = new Set(useAppState.getState().state?.recents.map(r => r.path));
+        const known = new Set([...list, ...(useAppState.getState().state?.recents ?? [])].map(r => r.path));
         localStorage.setItem(SHAPES, JSON.stringify(Object.fromEntries(Object.entries(now).filter(([p]) => known.has(p)))));
       } catch {
         /* learned again the next time */
@@ -468,7 +595,7 @@ function Designs({ list, open, forget }: { list: Recent[]; open: (r: Recent, car
   return (
     <ul className="frames" ref={box} style={{ height }}>
       {list.map((r, i) => (
-        <Frame key={r.path} r={r} at={tiles[i]} learn={learn} open={card => open(r, card)} forget={() => forget(r)} />
+        <Frame key={r.path} r={r} at={tiles[i]} learn={learn} open={card => open(r, card)} forget={forget && (() => forget(r))} />
       ))}
     </ul>
   );
@@ -476,7 +603,7 @@ function Designs({ list, open, forget }: { list: Recent[]; open: (r: Recent, car
 
 const placed = (t: Tile): React.CSSProperties => ({ left: t.x, top: t.y - 26, width: t.w, height: t.h + 26 });
 
-function Frame({ r, at, learn, open, forget }: { r: Recent; at: Tile; learn: (path: string, ratio: number) => void; open: (card: HTMLElement) => void; forget: () => void }) {
+function Frame({ r, at, learn, open, forget }: { r: Recent; at: Tile; learn: (path: string, ratio: number) => void; open: (card: HTMLElement) => void; forget?: () => void }) {
   const box = useRef<HTMLSpanElement>(null);
   const picture = usePicture(r, box);
   const ext = r.name.match(/\.s?pen$/i)?.[0] ?? '';
@@ -514,21 +641,57 @@ function Frame({ r, at, learn, open, forget }: { r: Recent; at: Tile; learn: (pa
       <button className="frame-open frame-body" data-path={r.path} title={r.path} onClick={e => open(e.currentTarget)}>
         {about}
       </button>
-      <button className="frame-forget icon-btn" title="Remove from list" aria-label={`Remove ${name} from the list`} onClick={forget}>
+      {forget && (
+        <button className="frame-forget icon-btn" title="Remove from list" aria-label={`Remove ${name} from the list`} onClick={forget}>
+          <X />
+        </button>
+      )}
+    </li>
+  );
+}
+
+/** A project: the design in it that was changed last, its name, the game, and how much is in it. */
+function ProjectCard({ p, open, forget }: { p: Project; open: () => void; forget: () => void }) {
+  const box = useRef<HTMLSpanElement>(null);
+  const picture = usePicture(p.newest ?? { path: p.path, name: '', dir: '', t: 0, exists: false }, box);
+  const words = (
+    <span className="project-words">
+      <b>{p.name}</b>
+      {p.game && <span>{p.game}</span>}
+      <small>{p.exists ? `${designCount(p.count)}${p.t ? ` · ${when(p.t)}` : ''}` : 'Moved or deleted'}</small>
+    </span>
+  );
+  return (
+    <li className={'project glass' + (p.exists ? '' : ' missing')} data-piece>
+      {p.exists ? (
+        <button className="frame-open project-open" data-path={p.path} title={p.description ? `${p.description}\n\n${p.path}` : p.path} onClick={open}>
+          <span className="project-picture" ref={box}>
+            {picture ? <img src={picture} alt="" draggable={false} /> : <Mark size={44} />}
+          </span>
+          {words}
+        </button>
+      ) : (
+        <div className="project-open" title={p.path}>
+          <span className="project-picture" />
+          {words}
+        </div>
+      )}
+      <button className="frame-forget icon-btn" title="Remove from list (the folder stays)" aria-label={`Remove ${p.name} from the list`} onClick={forget}>
         <X />
       </button>
     </li>
   );
 }
 
-/** Nothing opened yet: empty screens to start on, and the example. */
-function FirstTime({ screen, example, watch }: { screen: (s: (typeof SIZES)[number]) => void; example: () => void; watch: () => void }) {
-  const label = (name: string, more: string) => (
-    <span className="start-label">
-      <span className="frame-name">{name}</span>
-      <span className="frame-when">{more}</span>
-    </span>
-  );
+const label = (name: string, more: string) => (
+  <span className="start-label">
+    <span className="frame-name">{name}</span>
+    <span className="frame-when">{more}</span>
+  </span>
+);
+
+/** Nothing in the project yet: empty screens to start on. */
+function EmptyProject({ screen }: { screen: (s: (typeof SIZES)[number]) => void }) {
   return (
     <div className="first">
       {SIZES.map((s, i) => {
@@ -554,6 +717,28 @@ function FirstTime({ screen, example, watch }: { screen: (s: (typeof SIZES)[numb
           </button>
         );
       })}
+    </div>
+  );
+}
+
+/** Nothing opened yet: the first project, the example and the film. */
+function FirstTime({ make, example, watch }: { make: () => void; example: () => void; watch: () => void }) {
+  return (
+    <div className="first">
+      <button className="frame-open frame-body first-screen pc" data-piece onClick={make}>
+        {label('New project', 'A folder for the screens of one game')}
+        <span className="frame-picture" style={{ aspectRatio: '16 / 10' }}>
+          <span className="first-words">
+            <b>
+              Your first project
+              <br />
+              goes here
+            </b>
+            Click to give it a name.
+          </span>
+          <Handles />
+        </span>
+      </button>
       <button className="frame-open frame-body first-example" data-piece onClick={example}>
         {label(EXAMPLE, 'The example, yours to take apart')}
         <span className="frame-picture">

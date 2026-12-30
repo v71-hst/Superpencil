@@ -30,6 +30,8 @@ export const appState = (o = {}) => ({
   platform: 'windows',
   memoryGb: 16,
   recents: [],
+  projects: [],
+  projectsFolder: 'C:\\Users\\Kim\\Documents\\Superpencil',
   settings: {},
   chats: { node: true, claudeCode: 'available', claudeDesktop: 'available', codex: 'missing' },
   ...o,
@@ -130,7 +132,7 @@ export async function openPage({ app = appState(), theme = 'dark', calm = false,
   const out = path.join(os.tmpdir(), `superpen-app-${process.pid}.mjs`);
   await build({
     stdin: {
-      contents: ['app/Start.tsx', 'app/Settings.tsx', 'app/Onboarding.tsx', 'app/Loading.tsx', 'app/stage.ts', 'app/state.ts', 'app/motion.ts', 'app/sound.ts', 'app/frame.ts', 'editor/store.ts', 'editor/host.ts', 'editor/smoothZoom.ts'].map(f => `export * from './${f}';`).join('\n') +
+      contents: ['app/Start.tsx', 'app/Projects.tsx', 'app/Settings.tsx', 'app/Onboarding.tsx', 'app/Loading.tsx', 'app/stage.ts', 'app/state.ts', 'app/motion.ts', 'app/sound.ts', 'app/frame.ts', 'editor/store.ts', 'editor/host.ts', 'editor/smoothZoom.ts'].map(f => `export * from './${f}';`).join('\n') +
         "\nexport { App } from './App.tsx'; export { createRoot } from 'react-dom/client'; export { act } from 'react-dom/test-utils'; export { createElement, Fragment } from 'react';",
       resolveDir: path.join(root, 'src'),
       loader: 'ts',
@@ -155,13 +157,13 @@ export async function openPage({ app = appState(), theme = 'dark', calm = false,
   page.pointer = (el, type, x, y, o = {}) => doing(() => el.dispatchEvent(Object.assign(new w.MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, ...o }), { pointerId: 1 })), 1);
   page.type = (el, text) =>
     doing(() => {
-      Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, 'value').set.call(el, text);
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set.call(el, text);
       el.dispatchEvent(new w.Event('input', { bubbles: true }));
     });
   /** What boot.tsx puts on the page, without the canvas engine. */
   page.mount = async () => {
     page.root = page.m.createRoot(w.document.getElementById('root'));
-    await doing(() => page.root.render(h(Fragment, null, h(page.m.App), h(page.m.Settings), h(page.m.Onboarding))), 20);
+    await doing(() => page.root.render(h(Fragment, null, h(page.m.App), h(page.m.Settings), h(page.m.ProjectDialog), h(page.m.Onboarding))), 20);
   };
   page.until = async (f, ms = 3000) => {
     for (const end = Date.now() + ms; !f() && Date.now() < end; ) await page.settle(15);

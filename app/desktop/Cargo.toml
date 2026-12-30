@@ -5,6 +5,10 @@ version.workspace = true
 edition.workspace = true
 publish.workspace = true
 
+[features]
+# The owner's copy only: the page can come from a folder (superpencil_core::live_page), and the app runs what lies there.
+live-page = []
+
 [build-dependencies]
 tauri-build = { version = "2.8", features = [] }
 

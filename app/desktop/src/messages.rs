@@ -5,7 +5,7 @@ use crate::clipboard;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::sync::{atomic::Ordering, Arc};
-use superpencil_core::{assets, assets::Wrote, connect, fetch_page, files, history, now_ms, pen_home, sounds};
+use superpencil_core::{assets, assets::Wrote, connect, fetch_page, files, history, now_ms, pen_home, projects, sounds};
 use tauri_plugin_dialog::{DialogExt, FilePath};
 use tauri_plugin_opener as opener;
 
@@ -97,13 +97,29 @@ pub fn handle(app: &Arc<App>, w: &Arc<Win>, m: Value) {
             drop(style);
             return reply(w, &m, Ok(answer));
         }
-        "appState" | "openDesign" | "newDesign" | "recentPicture" | "sounds" | "connect" | "fetchPage" | "clipboardImage" | "clipboardPictures" => {
+        "appState" | "openDesign" | "newDesign" | "newProject" | "openProject" | "project" | "saveProject" | "forgetProject" | "revealProject" | "pickFolder" | "openStart" | "recentPicture" | "sounds" | "connect" | "fetchPage" | "clipboardImage" | "clipboardPictures" => {
             let (app, w) = (app.clone(), w.clone());
             std::thread::spawn(move || {
                 let answer = match kind.as_str() {
                     "appState" => Ok(app.state()),
                     "openDesign" => open_design(&app, &w, &m),
                     "newDesign" => new_design(&app, &w, &m),
+                    "newProject" => new_project(&app, &m),
+                    "openProject" => open_project(&app, &w, &m),
+                    "project" => projects::page(Path::new(text(&m, "path"))),
+                    "saveProject" => listed(&app, &m).and_then(|dir| projects::save(&dir, &m)).map(|_| true.into()),
+                    "forgetProject" => {
+                        let mut store = lock(&app.store);
+                        store.forget_project(Path::new(text(&m, "path")));
+                        app.write_store(&store);
+                        Ok(true.into())
+                    }
+                    "revealProject" => listed(&app, &m).and_then(|dir| opener::open_path(dir, None::<&str>).map_err(|e| e.to_string())).map(|_| true.into()),
+                    "pickFolder" => Ok(match ask_folder(&app, &w, "Where should the project go?", &existing(Path::new(text(&m, "at")))) {
+                        Some(p) => json!({ "path": p.to_string_lossy() }),
+                        None => json!({ "cancelled": true }),
+                    }),
+                    "openStart" => app.show_start().map(|_| true.into()),
                     "recentPicture" => Ok(history::latest_picture(Path::new(text(&m, "path")), &history::history_root()).into()),
                     "sounds" => Ok(sounds::own_sounds(&pen_home().join("sounds"), &m["have"])),
                     "connect" => connect_chat(&app, text(&m, "to")),
@@ -271,14 +287,13 @@ fn open_design(app: &Arc<App>, w: &Arc<Win>, m: &Value) -> Answer {
 
 /// A name nobody has yet: "Untitled.spen", "Untitled 2.spen", …
 fn free_name(dir: &Path, name: &str) -> PathBuf {
-    let clean: String = name.chars().map(|c| if c.is_control() || r#"\/:*?"<>|"#.contains(c) { ' ' } else { c }).collect();
-    let clean = clean.trim().trim_end_matches('.');
-    let clean = if clean.is_empty() { "Untitled" } else { clean };
+    let clean = projects::file_name(name, "Untitled");
     (1..1000).map(|i| dir.join(if i == 1 { format!("{clean}.spen") } else { format!("{clean} {i}.spen") })).find(|p| !p.exists()).unwrap_or_else(|| dir.join(format!("{clean}.spen")))
 }
 
 fn new_design(app: &Arc<App>, w: &Arc<Win>, m: &Value) -> Answer {
-    let Some(path) = ask_design(app, w, "Where should the new design go?", &free_name(&usual_folder(app, w), text(m, "name"))) else {
+    let dir = Some(PathBuf::from(text(m, "dir"))).filter(|d| d.is_dir()).unwrap_or_else(|| usual_folder(app, w));
+    let Some(path) = ask_design(app, w, "Where should the new design go?", &free_name(&dir, text(m, "name"))) else {
         return Ok(json!({ "cancelled": true }));
     };
     if app.showing(&path).is_some() {
@@ -286,6 +301,42 @@ fn new_design(app: &Arc<App>, w: &Arc<Win>, m: &Value) -> Answer {
     }
     files::save_whole(&path, m["text"].as_str().unwrap_or(files::EMPTY_DESIGN).as_bytes())?;
     app.open(&path, Some(w), true).map(|_| json!({ "ok": true }))
+}
+
+// ---------- projects ----------
+
+/// The folder itself, or the nearest one above it that is there.
+fn existing(at: &Path) -> PathBuf {
+    at.ancestors().find(|d| d.is_dir()).map(Path::to_path_buf).unwrap_or_default()
+}
+/// Only a folder that the user opened as a project is written to or shown.
+fn listed(app: &App, m: &Value) -> Result<PathBuf, String> {
+    let dir = PathBuf::from(text(m, "path"));
+    let known = lock(&app.store).projects.iter().any(|r| files::same_path(Path::new(&r.path), &dir));
+    if known && dir.is_dir() { Ok(dir) } else { Err("The project's folder is not there any more.".into()) }
+}
+fn list_project(app: &App, dir: &Path) {
+    let mut store = lock(&app.store);
+    store.project_opened(dir, now_ms());
+    app.write_store(&store);
+}
+fn new_project(app: &App, m: &Value) -> Answer {
+    let at = Some(PathBuf::from(text(m, "at"))).filter(|p| p.is_absolute()).unwrap_or_else(|| app.projects_folder());
+    let dir = projects::create(&at, m)?;
+    list_project(app, &dir);
+    projects::page(&dir)
+}
+fn open_project(app: &App, w: &Win, m: &Value) -> Answer {
+    let dir = match m["path"].as_str() {
+        Some(p) => PathBuf::from(p),
+        None => match ask_folder(app, w, "Open a project: choose its folder", &existing(&app.projects_folder())) {
+            Some(p) => p,
+            None => return Ok(json!({ "cancelled": true })),
+        },
+    };
+    let page = projects::page(&dir)?;
+    list_project(app, &dir);
+    Ok(page)
 }
 
 fn connect_chat(app: &App, to: &str) -> Answer {

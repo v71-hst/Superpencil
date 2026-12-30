@@ -4,8 +4,8 @@
 
 # Superpencil
 
-**Superpencil** is a VS Code extension for designing UI. Open a `.spen` file (or a pen.dev `.pen` file) and you get a
-full visual editor in a tab: layers, components, auto layout, variables and themes, prototypes, vector editing,
+**Superpencil** is an app for designing UI, for Windows, macOS and Linux. Open a `.spen` file (or a pen.dev `.pen` file)
+and you get a full visual editor: layers, components, auto layout, variables and themes, prototypes, vector editing,
 shaders and scripts.
 It also includes an MCP server, so Claude Code, Codex or any MCP agent can read your designs and edit them while you
 watch.
@@ -24,15 +24,34 @@ watch.
 - **Plain files.** `.spen` is JSON next to your code. It holds exactly what pen.dev's `.pen` holds, so both open
   directly and convert either way without losing anything.
 
-**Contents:** [Install](#install-2-minutes) · [Use it with Claude or Codex](#use-it-with-claude-or-codex-optional) ·
+**Contents:** [Install](#install) · [VS Code extension](#the-vs-code-extension) · [Use it with Claude or Codex](#use-it-with-claude-or-codex-optional) ·
 [Features](#features) · [Big files](#big-files) · [Troubleshooting](#troubleshooting) · [What's new](#whats-new) ·
 [Building from source](#building-from-source)
 
 ---
 
-## Install (2 minutes)
+## Install
 
-You need **VS Code 1.90 or newer**.
+1. Download the newest app from the [releases page](https://github.com/v71-hst/Superpencil/releases):
+
+   | Your computer | File |
+   |---|---|
+   | Windows 10 or 11 | `Superpencil_…_x64-setup.exe` |
+   | Mac with an Apple chip | `Superpencil_…_aarch64.dmg` |
+   | Mac with an Intel chip | `Superpencil_…_x64.dmg` |
+   | Linux | `Superpencil_…_amd64.AppImage` or `.deb` |
+
+2. Open it and follow the introduction: it also connects your AI chat. After that, **New project** makes a folder for the
+   screens of one game, with a name and a description, and **Open project…** opens a folder you already have.
+
+The app is not signed yet, so the first start warns you. Windows: **More info → Run anyway**. macOS: **System Settings →
+Privacy & Security → Open Anyway**. To update, install the newer version over the old one; your designs are plain files
+and stay where they are.
+
+## The VS Code extension
+
+It works as before and stays at version 2.1.3; new things are made for the app. Both can be installed on one computer and
+open the same files. You need **VS Code 1.90 or newer**.
 
 1. Download [`release/superpen.vsix`](release/superpen.vsix) from this repo (open it on GitHub → **Download raw file**).
 2. In VS Code open the Extensions view (**Ctrl+Shift+X**), click the **`…`** menu at the top → **Install from VSIX…**,
@@ -56,6 +75,9 @@ formats and AI.
 ---
 
 ## Use it with Claude or Codex (optional)
+
+**In the app:** Settings → AI chats connects Claude Code, the Claude app or Codex with one click (Node.js 18 or newer is
+needed). The [plugin](plugin/README.md) does the same from inside Claude Code and Codex. **In VS Code:**
 
 1. Install [Claude Code](https://claude.com/claude-code): the VS Code extension or the terminal version, either works.
 2. In VS Code: **Ctrl+Shift+P → "Superpencil: Register MCP Server with Claude Code"** (you are also asked once on
@@ -298,6 +320,20 @@ just say "polish this" or "review this screen".
 
 ## What's new
 
+### 3.0.0
+- **Superpencil is an app now**, for Windows, macOS and Linux. No VS Code needed. Each design has its own window, designs
+  open with a double click, and files, version history and AI chats are shared with the extension.
+- **Projects**: a folder for the screens of one game, with a name, the game it is for and a description. The start page
+  shows them with a picture, how many designs are in each and when you last used it. Your AI chat reads the game and the
+  description, so it knows what it is designing for.
+- **A new opening**: white paint pours in and becomes the bucket, then three steps set the theme and connect your AI chat.
+  With sound; *Watch the intro* plays all of it again.
+- **Its own title bar** on Windows, as part of the editor's top row.
+- **AI chats with one click**: Claude Code, the Claude app and Codex, in Settings. There is a plugin for Claude Code and
+  Codex too.
+- **Fixed**: colours and styles from some imported SVG files.
+- The VS Code extension stays available at 2.1.3.
+
 ### 2.1.3
 - **Outlines on text**: the design panel has an *Outline* section for text. It goes around the letters, on their edge or
   inside them, in a colour or a gradient, and shadows fall from letters and outline together. In Roblox it becomes a
@@ -535,7 +571,8 @@ Needs Node.js 18+.
 
 ```
 npm install
-npm run package        # builds and writes release/superpen.vsix
+npm run app:build      # the app and its installer; needs Rust, see docs/RELEASE_APP.md
+npm run package        # the VS Code extension: builds and writes release/superpen.vsix
 npm start [folder]     # optional: run the editor in a browser against a folder of .spen/.pen files (defaults to ./examples)
 ```
 
@@ -548,6 +585,8 @@ Project layout:
   `layout/` the layout engine it uses; `render/` paint helpers, the WebGL shader engine (fallback) and scripts;
   `export/` HTML and SVG export; `editor/` state, file
   sync and the agent handler; `import/` Figma and HTML import; `ui/` panels.
+- `app/` – the app's Rust side: `core/` (files, history, projects, the bridge for AI chats) and `desktop/` (windows, Tauri).
+  `src/app/` is what only the app has: start page, introduction, settings. See [APP.md](docs/APP.md).
 - `extension/` – the VS Code extension (custom editor, per-window MCP bridge with locking), the MCP server, and
   `skills/`, the design skills as Markdown.
 - `tests/` – browser-driven test suites and measuring scripts ([tests/README.md](tests/README.md)).

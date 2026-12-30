@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{mpsc, Arc, Mutex, MutexGuard, OnceLock};
 use std::time::Duration;
-use superpencil_core::{bridge::Bridge, connect, files, files::AppStore, history, history::DesignHistory, now_ms, pen_home};
+use superpencil_core::{bridge::Bridge, connect, files, files::AppStore, history, history::DesignHistory, now_ms, pen_home, projects};
 use tauri::{ipc::Channel, path::BaseDirectory, AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind, MessageDialogResult};
 
@@ -167,6 +167,8 @@ impl App {
         self.shown.load(Ordering::SeqCst)
     }
     pub fn focused(&self) {
+        #[cfg(feature = "live-page")]
+        crate::live_page::look(self);
         if let Some(b) = self.bridge() {
             b.focused();
         }
@@ -517,7 +519,24 @@ impl App {
     fn remember(&self, path: &Path) {
         let mut store = lock(&self.store);
         store.opened(path, now_ms());
+        if let Some(project) = projects::of(path).or_else(|| store.project_of(path)) {
+            store.project_opened(&project, now_ms());
+        }
         self.write_store(&store);
+    }
+
+    /// Where a new project goes unless the user says otherwise: beside the last one.
+    pub fn projects_folder(&self) -> PathBuf {
+        let last = lock(&self.store).projects.first().and_then(|r| Path::new(&r.path).parent().map(Path::to_path_buf));
+        last.filter(|d| d.is_dir()).unwrap_or_else(|| self.handle.path().document_dir().unwrap_or_default().join("Superpencil"))
+    }
+    /// The start page, in a window of its own unless there is one already.
+    pub fn show_start(self: &Arc<Self>) -> Result<(), String> {
+        match self.wins().into_iter().find(|w| w.design().is_none() && !w.closing.load(Ordering::SeqCst)) {
+            Some(w) => self.bring_up(&w),
+            None => drop(self.new_window(None, true)?),
+        }
+        Ok(())
     }
 
     // ---------- AI chats ----------
@@ -540,11 +559,18 @@ impl App {
         let chats = connect::state(&connect::Places::of_this_computer(), node.as_deref());
         // Looking whether recent files are still there can wait for a network drive: not while others need the store.
         let store = lock(&self.store).clone();
+        #[cfg(feature = "live-page")]
+        let page = crate::live_page::page().map(|p| p.made);
+        #[cfg(not(feature = "live-page"))]
+        let page: Option<i64> = None;
         json!({
             "version": self.handle.package_info().version.to_string(),
+            "page": page,
             "platform": std::env::consts::OS,
             "memoryGb": memory_gb(),
             "recents": store.recents_json(),
+            "projects": projects::list(&store),
+            "projectsFolder": self.projects_folder().to_string_lossy(),
             "settings": store.settings,
             "chats": chats,
         })

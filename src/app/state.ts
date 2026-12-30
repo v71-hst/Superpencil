@@ -7,18 +7,30 @@ import { useStore } from '../editor/store';
 
 export type ChatState = 'connected' | 'available' | 'missing';
 export type Recent = { path: string; name: string; dir: string; t: number; exists: boolean };
+/** A folder of designs; `newest` is the design in it that was changed last. */
+export type Project = { path: string; name: string; game: string; description: string; t: number; exists: boolean; count: number; newest: Recent | null };
+export type ProjectPage = Project & { designs: Recent[] };
 export type AppState = {
   version: string;
+  /** The owner's copy: when the page in ~/.pen-editor/app-page was built, while that one is shown (docs/APP.md). */
+  page?: number | null;
   platform: 'windows' | 'macos' | 'linux';
   memoryGb: number;
   recents: Recent[];
+  projects: Project[];
+  /** Where a new project goes unless the user says otherwise. */
+  projectsFolder: string;
   /** Set by the page, only stored by Rust. `theme` ('dark' | 'light' | 'system') and `onboarded` are among them. */
   settings: Record<string, any>;
   chats: { node: boolean; claudeCode: ChatState; claudeDesktop: ChatState; codex: ChatState };
 };
 
+/** What the project dialog is open for: a new project, or one that is there. */
+export type AskedProject = { edit?: Project; done?: (p: Project) => void };
+export const askProject = (a: AskedProject) => useAppState.setState({ projectDialog: a });
+
 /** `start`: this window has no design, so it shows the start page (false until Rust has said so). */
-export const useAppState = create<{ state: AppState | null; settingsOpen: boolean; start: boolean }>(() => ({ state: null, settingsOpen: false, start: false }));
+export const useAppState = create<{ state: AppState | null; settingsOpen: boolean; start: boolean; projectDialog: AskedProject | null }>(() => ({ state: null, settingsOpen: false, start: false, projectDialog: null }));
 
 async function ask<T>(type: string, payload: Record<string, any> = {}): Promise<T> {
   const r = await request<any>(type, payload);
@@ -52,14 +64,72 @@ export async function openDesign(path?: string): Promise<boolean> {
   return opened(await ask('openDesign', path ? { path } : {}));
 }
 
-/** Asks where to keep a new design (empty, or `text`), writes it there and opens it. False when the user closed the dialog. */
-export async function newDesign(opts: { text?: string; name?: string } = {}): Promise<boolean> {
+/** Asks where to keep a new design (empty, or `text`; `dir` is the folder offered), writes it there and opens it. False when the user closed the dialog. */
+export async function newDesign(opts: { text?: string; name?: string; dir?: string } = {}): Promise<boolean> {
   return opened(await ask('newDesign', opts));
 }
 
 export async function forgetRecent(path: string): Promise<void> {
   await ask('forgetRecent', { path });
   useAppState.setState(s => ({ state: s.state && { ...s.state, recents: s.state.recents.filter(r => r.path !== path) } }));
+}
+
+// ---------- projects ----------
+
+const known = (list: Project[] | undefined, p: Project) => [p, ...(list ?? []).filter(x => x.path !== p.path)];
+const listed = (p: Project) => useAppState.setState(s => ({ state: s.state && { ...s.state, projects: known(s.state.projects, p) } }));
+
+/** Makes the folder (in `at`, or where the last one is) and what it says about itself. */
+export async function newProject(p: { name: string; game: string; description: string; at?: string }): Promise<ProjectPage> {
+  const page = await ask<ProjectPage>('newProject', p);
+  listed(page);
+  tellOtherWindows();
+  return page;
+}
+/** Any folder can be opened as a project; without a path the system asks which. Null when that dialog was closed. */
+export async function openProject(path?: string): Promise<ProjectPage | null> {
+  const r = await ask<any>('openProject', path ? { path } : {});
+  if (!opened(r)) return null;
+  listed(r);
+  tellOtherWindows();
+  return r;
+}
+/** What is in the project now. */
+export const readProject = (path: string) => ask<ProjectPage>('project', { path });
+export async function saveProject(path: string, says: { name: string; game: string; description: string }): Promise<Project> {
+  await ask('saveProject', { path, ...says });
+  const p = { ...useAppState.getState().state!.projects.find(x => x.path === path)!, path, ...says };
+  useAppState.setState(s => ({ state: s.state && { ...s.state, projects: s.state.projects.map(x => (x.path === path ? p : x)) } }));
+  tellOtherWindows();
+  return p;
+}
+export async function forgetProject(path: string): Promise<void> {
+  await ask('forgetProject', { path });
+  useAppState.setState(s => ({ state: s.state && { ...s.state, projects: s.state.projects.filter(p => p.path !== path) } }));
+  tellOtherWindows();
+}
+export const revealProject = (path: string) => ask('revealProject', { path });
+export async function pickFolder(at: string): Promise<string | null> {
+  const r = await ask<any>('pickFolder', { at });
+  return opened(r) ? String(r.path) : null;
+}
+
+/** The project a design is in: the nearest folder above it that is one. */
+export function projectOf(design: string | undefined): Project | undefined {
+  const plain = (p: string) => p.replace(/[\\/]+/g, '/').toLowerCase();
+  const all = useAppState.getState().state?.projects ?? [], at = design && plain(design);
+  return at ? all.filter(p => at.startsWith(plain(p.path).replace(/\/$/, '') + '/')).sort((a, b) => b.path.length - a.path.length)[0] : undefined;
+}
+
+/** The start page of another window, at a project or at all of them. It is told through this key, once. */
+export const SHOW_PROJECT = 'pen.showProject';
+export async function showStart(project = ''): Promise<void> {
+  try {
+    localStorage.setItem(SHOW_PROJECT, JSON.stringify({ project, t: Date.now() }));
+  } catch {
+    /* it shows all of them */
+  }
+  await ask('openStart');
 }
 
 /** A `data:` picture of that design, or null when there is none. */

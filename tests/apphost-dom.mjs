@@ -119,7 +119,8 @@ await act(async () => { say({ type: 'start', state: app }); await wait(300); });
 ok('start: no design, the state is known', !s().doc && m.useAppState.getState().start && m.useAppState.getState().state?.version === '3.0.0');
 ok('start: something is shown', $('#root').textContent.trim().length > 0, errors);
 ok('the theme is the user\'s choice', s().uiTheme === 'light' && document.documentElement.className === 'light');
-ok('Ctrl+O and Ctrl+N work on the start page', (await press('o', { ctrlKey: true })).defaultPrevented && (await press('n', { ctrlKey: true })).defaultPrevented && (await until(() => types().includes('newDesign'))) && !('path' in last('openDesign')));
+ok('Ctrl+O and Ctrl+N work on the start page', (await press('o', { ctrlKey: true })).defaultPrevented && (await press('n', { ctrlKey: true })).defaultPrevented && (await until(() => m.useAppState.getState().projectDialog)) && !types().includes('newDesign') && !('path' in last('openDesign')));
+m.useAppState.setState({ projectDialog: null });
 ok('a closed dialog is no error', (await m.openDesign()) === false && (await m.openDesign('C:\\x.spen')) === true);
 ok('an error is the sentence', (await m.openDesign('C:\\bad.spen').catch(e => e.message)) === 'The file is not there any more.');
 const drop = async files => act(async () => { const e = new w.Event('drop', { bubbles: true, cancelable: true }); e.dataTransfer = { files, types: ['Files'], items: [] }; $('#root > div').dispatchEvent(e); await wait(30); return e; });
@@ -213,7 +214,7 @@ ok('and undo still has its steps', s().past.length === steps + 1);
 // ---- the file menu
 await click($('button.tb-file'));
 const labels = $$('.menu-item').map(x => x.querySelector('span').textContent);
-ok('the file menu', same(labels, ['New design…', 'Open…', 'Open recent', 'Save', 'Save as…', 'Save a copy as .pen (pen.dev)…', 'Save a copy as .spen (Superpencil)…', 'Show in Explorer', 'Version history', 'Settings']), labels);
+ok('the file menu', same(labels, ['New design…', 'Open…', 'Open recent', 'All projects', 'Save', 'Save as…', 'Save a copy as .pen (pen.dev)…', 'Save a copy as .spen (Superpencil)…', 'Show in Explorer', 'Version history', 'Settings']), labels);
 await click(item('Open recent'));
 ok('recent designs that are still there', !!item('old.spen') && !!item('a.spen') && !item('gone.spen'));
 await click(item('old.spen'));

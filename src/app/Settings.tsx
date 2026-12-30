@@ -276,6 +276,7 @@ function Dialog() {
                 Releases on GitHub
               </button>
             </Row>
+            {!!state?.page && <p className="set-help">Page from {new Date(state.page).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}, loaded from ~/.pen-editor/app-page.</p>}
             {!hasDoc && (
               <button
                 className="app-link"

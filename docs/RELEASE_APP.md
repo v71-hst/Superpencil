@@ -15,6 +15,9 @@ npm run app:build     # the page, the MCP server, then the program and its insta
 The installers land in `app/target/release/bundle` (`nsis`, `dmg`, `appimage`, `deb`). Each system builds only its own.
 The first build downloads NSIS and Microsoft's WebView2 setup into Tauri's cache folder.
 
+The owner's copy, which can take its page from a folder (docs/APP.md), is `npm run app:build -- --features live-page`. It is never
+given to others, and installing a release over it ends that.
+
 ## Version number
 
 It is `version` in `package.json`, for the app and the extension. `app/desktop/tauri.conf.json` reads it from there; the

@@ -6,7 +6,8 @@ export const GUIDE = `# .pen format and editing guide (Superpencil MCP)
 
 ## Workflow
 1. list_open_files → select_file (takes the edit lock for this chat; opens the file if needed).
-2. get_editor_state / get_tree to orient yourself; selection to see what the user picked.
+2. get_editor_state / get_tree to orient yourself; selection to see what the user picked. When it names a project, its game and
+   description say what the design is for: follow them.
 3. apply_operations to edit (atomic batch = one undo step for the user).
 4. screenshot the frame you changed and lint_design, then fix anything that looks wrong.
 5. file (action "save") when done if the user wants it saved; file (action "release") if another chat needs it.

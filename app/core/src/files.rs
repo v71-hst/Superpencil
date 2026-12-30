@@ -11,6 +11,7 @@ use std::time::{Duration, Instant};
 
 pub const EMPTY_DESIGN: &str = "{\n  \"version\": \"2.21\",\n  \"children\": []\n}";
 const MAX_RECENTS: usize = 30;
+const MAX_PROJECTS: usize = 60;
 const MAX_EXPORT_FOLDERS: usize = 100;
 /// Windows and macOS take "Shop.spen" and "shop.spen" for the same file.
 pub(crate) const ANY_CASE: bool = cfg!(any(windows, target_os = "macos"));
@@ -127,6 +128,8 @@ pub struct Recent {
 #[serde(default, rename_all = "camelCase")]
 pub struct AppStore {
     pub recents: Vec<Recent>,
+    /// folders (projects.rs)
+    pub projects: Vec<Recent>,
     pub settings: Map<String, Value>,
     /// design path -> folder it exports into
     pub export_folders: Map<String, Value>,
@@ -158,17 +161,18 @@ impl AppStore {
         let mut s = Self::default();
         for (k, v) in all {
             match (k.as_str(), v) {
-                ("recents", Value::Array(list)) => {
+                (k @ ("recents" | "projects"), Value::Array(list)) => {
+                    let to = if k == "recents" { &mut s.recents } else { &mut s.projects };
                     for r in list {
                         match serde_json::from_value(r) {
-                            Ok(r) => s.recents.push(r),
+                            Ok(r) => to.push(r),
                             Err(_) => *damaged = true,
                         }
                     }
                 }
                 ("settings", Value::Object(m)) => s.settings = m,
                 ("exportFolders", Value::Object(m)) => s.export_folders = m,
-                ("recents" | "settings" | "exportFolders", _) => *damaged = true,
+                ("recents" | "projects" | "settings" | "exportFolders", _) => *damaged = true,
                 (_, v) => {
                     s.other.insert(k, v);
                 }
@@ -192,6 +196,21 @@ impl AppStore {
     pub fn forget(&mut self, p: &Path) {
         let key = path_key(p);
         self.recents.retain(|r| path_key(Path::new(&r.path)) != key);
+    }
+
+    /// Puts a project first, one entry each.
+    pub fn project_opened(&mut self, dir: &Path, t: i64) {
+        self.forget_project(dir);
+        self.projects.insert(0, Recent { path: normal(dir).to_string_lossy().into_owned(), t });
+        self.projects.truncate(MAX_PROJECTS);
+    }
+    pub fn forget_project(&mut self, dir: &Path) {
+        let key = path_key(dir);
+        self.projects.retain(|r| path_key(Path::new(&r.path)) != key);
+    }
+    /// The listed project a design lies in, the nearest one.
+    pub fn project_of(&self, design: &Path) -> Option<PathBuf> {
+        normal(design).ancestors().skip(1).find(|d| self.projects.iter().any(|r| path_key(Path::new(&r.path)) == path_key(d))).map(Path::to_path_buf)
     }
 
     pub fn export_folder(&self, design: &Path) -> Option<PathBuf> {
@@ -369,6 +388,11 @@ pub(crate) fn patiently<T>(mut f: impl FnMut() -> io::Result<T>) -> io::Result<T
 }
 
 /// UTF-8, or UTF-16 with its mark (Windows PowerShell writes that); None when it is not text.
+/// A small text file, whatever its encoding. `None` when it cannot be read.
+pub(crate) fn read_text(p: &Path) -> Option<String> {
+    patiently(|| fs::read(p)).ok().and_then(decode_text)
+}
+
 fn decode_text(mut bytes: Vec<u8>) -> Option<String> {
     let wide = |f: fn([u8; 2]) -> u16| {
         let units = bytes[2..].chunks(2).map(|c| Some(f(c.try_into().ok()?))).collect::<Option<Vec<_>>>()?;
@@ -385,7 +409,7 @@ fn decode_text(mut bytes: Vec<u8>) -> Option<String> {
 
 // ---------- paths ----------
 
-fn name_of(p: &Path) -> String {
+pub(crate) fn name_of(p: &Path) -> String {
     p.file_name().unwrap_or(p.as_os_str()).to_string_lossy().into_owned()
 }
 

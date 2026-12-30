@@ -7,6 +7,7 @@ import { skiaStatus } from '../skia/SkiaLayer';
 import { ErrorBoundary } from '../ui/ErrorBoundary';
 import { Loading, hideLoading, loadingFailed, useLoading } from './Loading';
 import { Onboarding } from './Onboarding';
+import { ProjectDialog } from './Projects';
 import { Settings } from './Settings';
 import { useAppState } from './state';
 // Inter, which designs use unless they say otherwise: from the app's own files (index.html gets it from Google).
@@ -79,6 +80,9 @@ export function boot() {
       <App />
       <ErrorBoundary name="settings of the app">
         <Settings />
+      </ErrorBoundary>
+      <ErrorBoundary name="project">
+        <ProjectDialog />
       </ErrorBoundary>
       <ErrorBoundary name="introduction">
         <Onboarding />

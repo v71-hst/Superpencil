@@ -37,14 +37,24 @@ Only in the app. Requests (`request(type, payload)`, answered with `response`; a
 |---|---|---|
 | `appState` | | `AppState` below |
 | `openDesign` | `{ path? }` | without a path: the system dialog. `{ ok: true }`, `{ cancelled: true }` or `{ error }` |
-| `newDesign` | `{ text?, name? }` | asks where to put it (save dialog), writes `text` (default an empty design), opens it; answers as above |
+| `newDesign` | `{ text?, name?, dir? }` | asks where to put it (save dialog, in `dir` if given), writes `text` (default an empty design), opens it; answers as above |
+| `newProject` | `{ name, game, description, at? }` | makes a folder in `at` (default `projectsFolder`) with a `superpencil.json`; `ProjectPage` |
+| `openProject` | `{ path? }` | any folder; without a path: the system dialog. `ProjectPage` or `{ cancelled: true }`; puts it first in the list |
+| `project` | `{ path }` | `ProjectPage`, and nothing changes |
+| `saveProject` | `{ path, name, game, description }` | `true` |
+| `forgetProject`, `revealProject` | `{ path }` | `true` |
+| `pickFolder` | `{ at }` | `{ path }` or `{ cancelled: true }` |
+| `openStart` | | `true`; the start page, in a window of its own unless there is one (which project: localStorage `pen.showProject`) |
 | `forgetRecent` | `{ path }` | `true` |
 | `recentPicture` | `{ path }` | a `data:` picture of that design (from its version history) or `null` |
 | `sounds` | `{ have: { name: stamp } }` | `{ name: { stamp, data? } }`: the files in `~/.pen-editor/sounds`; `data` (base64) only for a stamp the page does not have |
 | `connect` | `{ to: 'claude-code' \| 'claude-desktop' \| 'codex' }` | `{ ok: true, message }` or `{ error }` |
 | `setSetting` | `{ key, value }` | `true`; kept in `AppState.settings` (JSON values, set by the page, Rust only stores them) |
 
-`AppState = { version, platform: 'windows'|'macos'|'linux', memoryGb, recents: { path, name, dir, t, exists }[],
+`Project = { path, name, game, description, t, exists, count, newest }`, `newest` like one of `recents` or `null`; `ProjectPage` also
+has `designs`, a list like `recents`, the newest first.
+
+`AppState = { version, page, projects: Project[], projectsFolder, platform: 'windows'|'macos'|'linux', memoryGb, recents: { path, name, dir, t, exists }[],
 settings: Record<string, any>, chats: { node: boolean, claudeCode: 'connected'|'available'|'missing', claudeDesktop: same,
 codex: same } }`. `settings.onboarded === true` once the onboarding was finished or skipped.
 
@@ -55,6 +65,23 @@ the design is another file now). `load` also has `path` (the full path, for the 
 
 Undo: in VS Code Ctrl+Z belongs to VS Code; in the app the editor's own undo works, as in the browser build.
 Pictures beside a design are served by Rust under `baseUri` (scheme `design`).
+
+## Projects
+
+A project is a folder. `superpencil.json` in it says `name`, `game` and `description` (other keys are kept), so it travels with
+the designs; a folder without that file can be opened as a project too, and the file is written once something is said about
+it. `app/core/src/projects.rs` does all of it. Opening a design puts its project first in the list. `get_editor_state` tells AI
+chats the project's name, game and description (`projectNote` in `src/editor/agent.ts`). On the start page Ctrl+N is a new
+project, inside a project a new design.
+
+## The page from a folder (the owner's copy)
+
+`tauri build --features live-page` makes a program that takes its page from `~/.pen-editor/app-page` when the one there is newer
+than the program itself. `npm run app:page` builds the page and puts it there; start pages show it when the app comes to the
+front, open designs once they are opened again. So a change in `src/` or `app.html` needs no installer; one in `app/` or the MCP
+server does. `-- --back` goes one build back, `-- --off` to the page inside the program. Settings > About says when the page is
+from the folder. A page that needs something new of Rust: raise `HOST` in `app/core/src/live_page.rs`.
+**Never put this feature into what others get**: the program runs whatever lies in that folder. The workflow builds without it.
 
 ## Sounds
 
@@ -68,7 +95,9 @@ there. The files carry their own loudness; the app plays them as they are.
 ## The window's own title bar (Windows)
 
 There is none of the system (`decorations(false)` in `app.rs`). `src/app/frame.ts` puts three buttons in the top right corner
-above everything and marks what moves the window with `data-tauri-drag-region`. `html[data-frame]` is set where this is so; the
+above everything and marks what moves the window with `data-tauri-drag-region`. Only the top 10 px
+(`.win-edge`) may lie over the page: `App.tsx` is one layer at level 0, so anything higher put on `body` covers the top row's buttons.
+Pages mark their own free space (`.win-strip`, `.tb-space`). `html[data-frame]` is set where this is so; the
 start page, the introduction and the editor's top row then keep `--win-w` free on the right. macOS and Linux keep the system's.
 Windows' snap menu does not open from the maximize button any more; Win+Z, Win+arrows and dragging to an edge work.
 

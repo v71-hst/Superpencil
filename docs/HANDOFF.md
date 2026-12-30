@@ -1,10 +1,10 @@
-# Hand-over: Superpencil 2.1.3, December 2026
+# Hand-over: Superpencil 3.0.0, December 2026
 
 For a Claude Code session in the cloud (claude.ai/code or the Claude app) picking this project up from a session on
 the owner's Windows PC. Read this first, then `docs/SKIA_REWORK.md` (its status log is the running hand-over between
 sessions) and `tests/README.md`.
 
-## The standalone app (2026-12-30, branch `standalone-app`)
+## The standalone app (2026-12-30, on `main` since 3.0.0)
 
 The app is the product now; the VS Code extension stays as a finished release and must keep building. Read `docs/APP.md`
 first (shape and messages), then `docs/RELEASE_APP.md` (building and releasing).
@@ -23,6 +23,8 @@ first (shape and messages), then `docs/RELEASE_APP.md` (building and releasing).
 - "Watch the intro" and Settings > "Show the introduction again" both play the film and then all three steps.
 - Sounds can be swapped in an installed app, and the window has its own title bar on Windows: `docs/APP.md`, "Sounds" and "The
   window's own title bar".
+- PROJECTS (3.0.0): `src/app/Projects.tsx`, `Start.tsx`, `app/core/src/projects.rs`; `docs/APP.md`, "Projects". The owner's copy loads its
+  page from a folder: `docs/APP.md`, "The page from a folder".
 - Build the page from a path with an upper-case drive letter (`C:\...`); from `c:\...` Vite stops with "No matching HTML proxy
   module found".
 - `plugin/` and `.claude-plugin/marketplace.json`: the plugin for Claude Code and Codex, which is also how T3 Code gets it.
@@ -36,7 +38,7 @@ first (shape and messages), then `docs/RELEASE_APP.md` (building and releasing).
 
 A VS Code extension that edits `.spen` / `.pen` design files (pen.dev's JSON format) in a visual editor, plus an MCP
 server so Claude Code and Codex chats can read and edit designs. The owner designs Roblox game UI with it and shares it
-with a friend. Repository: `v71-hst/Superpencil`. Version **2.1.3** (outlines on text, dashed lines) is the current one; the owner makes the GitHub release by hand.
+with a friend. Repository: `v71-hst/Superpencil`. Version **3.0.0** (the app, projects) is the current one, the extension stays at 2.1.3 (`release/superpen.vsix`); the owner makes the GitHub release by hand.
 
 - Editor: React + zustand in `src/`, canvas drawn by Skia (CanvasKit, WebAssembly) in `src/skia/`. There is no other
   renderer.

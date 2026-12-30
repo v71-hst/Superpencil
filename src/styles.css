@@ -1021,6 +1021,10 @@ html[data-frame] {
 html[data-frame] .topbar {
   right: calc(var(--gap) + var(--win-w) + 8px);
 }
+html[data-frame] .topbar .tb-space {
+  align-self: stretch;
+  pointer-events: auto;
+}
 html[data-frame] .topbar::after {
   content: '';
   position: absolute;

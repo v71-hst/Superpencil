@@ -37,10 +37,17 @@ import { scriptState } from './scriptHost';
 import { makeUrlResolver } from './fileio';
 import { agentRequestDone, restoreVersion } from './history';
 import { runBenchmark } from './benchmark';
+import { projectOf } from '../app/state';
 import { DEFAULTS, layerName, planFiles } from './exportAll';
 import { makePicture, sizer } from './exportRun';
 
 /** Things the agent should know after any call: review mode, and comments from the user waiting for an answer. */
+/** What the design is for, when it is in a project of the app. */
+function projectNote(design: string | undefined) {
+  const p = projectOf(design);
+  return p ? { project: { name: p.name, ...(p.game ? { game: p.game } : {}), ...(p.description ? { description: p.description } : {}) } } : {};
+}
+
 function agentNotes(): string[] {
   const notes: string[] = [];
   const r = reviewStatus();
@@ -229,6 +236,7 @@ async function answer(method: string, params: any): Promise<any> {
       const comps = [...tree.byKey.values()].filter(n => n.isComponent && !n.inInstance);
       return {
         file: s.file?.name,
+        ...projectNote(s.file?.place),
         version: doc.version,
         topLevel: tree.roots.map(n => describe(n) + (hiddenFrameIds(doc).has(n.key) ? ' [in hidden section]' : '')),
         sections: sectionsOf(doc).map(x => `${x.name} #${x.id}: ${x.frames.length} frames${x.hidden ? ' (hidden)' : ''}`),
