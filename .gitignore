@@ -13,3 +13,4 @@ dev/
 app/target/
 app/desktop/gen/
 release/*.exe
+release/**/*.exe
