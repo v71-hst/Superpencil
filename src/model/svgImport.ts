@@ -355,7 +355,10 @@ export function svgToNodes(markup: string, opts: SvgImportOptions = {}): SvgImpo
     return [node];
   };
 
-  const children = [...svg.children].flatMap(c => walk(c, { fill: svg.getAttribute('fill') ?? '#000000' }, root, 1, 0));
+  // What the outer element says holds for everything in it: icon sets such as Lucide set their line there.
+  const given = ownStyle(svg, rules), outer: Style = { fill: '#000000' };
+  for (const p of INHERITED) if (given[p] !== undefined) outer[p] = given[p];
+  const children = [...svg.children].flatMap(c => walk(c, outer, root, 1, 0));
   // Group children are positioned relative to the group's origin (0,0 here), so coordinates stay valid.
   const node: PenNode = {
     type: 'frame',

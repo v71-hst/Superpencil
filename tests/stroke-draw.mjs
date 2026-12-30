@@ -149,6 +149,8 @@ ok('HTML: under gradient letters it is a copy that is not read out', (h.match(/H
 {
   // It reads colours with a canvas, which this page does not have; the ones here are already written out.
   globalThis.document.createElement = () => ({ getContext: () => ({ fillStyle: '' }) });
+  const icon = svgToNodes('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="#00ff00" stroke-width="2" stroke-linecap="round"><path d="m9 18 6-6-6-6"/><path d="M1 1h4" stroke="#ff0000"/></svg>').node.children;
+  ok('an icon whose line is set on the outer svg keeps it', icon.length === 2 && icon[0].stroke === '#00FF00' && icon[0].strokeWidth === 4 && icon[0].strokeLinecap === 'round' && !icon[0].fill && icon[1].stroke === '#FF0000', icon);
   const made = svgToNodes('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 20" width="200" height="40"><g stroke-dasharray="6 3"><path d="M0 10L100 10" stroke="#000000" stroke-width="2"/></g><path d="M0 15L100 15" stroke="#000000"/></svg>');
   const flat = n => [n, ...(n.children ?? []).flatMap(flat)];
   const paths = flat(made.node).filter(n => n.type === 'path');

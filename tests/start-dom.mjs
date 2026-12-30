@@ -1,27 +1,20 @@
-// The app's own screens: start page, introduction, settings, loading screen and the title sequence (src/app), in a
+// The app's own screens: start page, introduction, settings, loading screen and the film (src/app), in a
 // simulated page (jsdom) with Rust played by the script. No browser and no app is started. Each part has a page of its own.
-// Usage: node start-dom.mjs [start | first | calm | film]
-import { spawnSync } from 'node:child_process';
-import fs from 'node:fs';
-import path from 'node:path';
+// Usage: node start-dom.mjs [start | first | calm | sums]
+import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { checker } from './bundle.mjs';
-import { appState, openPage, recent, wait } from './apppage.mjs';
+import { appState, fakeGl, openPage, recent, wait } from './apppage.mjs';
 
 const part = process.argv[2], me = fileURLToPath(import.meta.url);
 if (!part) {
-  const all = ['start', 'first', 'calm', 'film'].map(p => spawnSync(process.execPath, [me, p], { stdio: 'inherit' }).status);
+  // Side by side, each part's lines together.
+  const run = part => new Promise(end => { let said = ''; const c = spawn(process.execPath, [me, part]); for (const o of [c.stdout, c.stderr]) o.on('data', d => (said += d)); c.on('close', code => (process.stdout.write(`${part}\n${said}`), end(code))); });
+  const all = await Promise.all(['start', 'first', 'calm', 'sums'].map(run));
   process.exit(all.some(Boolean) ? 1 : 0);
 }
 const { ok, same, done } = checker();
 const active = () => document.activeElement;
-
-/** A canvas that remembers how often it was painted. */
-function paper() {
-  const seen = { fills: 0, clips: 0 };
-  const g = { addColorStop() {} };
-  return { seen, ctx: new Proxy({}, { get: (o, k) => (k in o ? o[k] : k === 'measureText' ? t => ({ width: t.length * 10 }) : /Gradient/.test(String(k)) ? () => g : () => void (k === 'fillRect' ? seen.fills++ : k === 'clip' && seen.clips++)), set: (o, k, v) => ((o[k] = v), true) }) };
-}
 
 if (part === 'start') {
   const watched = [];
@@ -37,7 +30,7 @@ if (part === 'start') {
   ok('introduced before: no introduction', !$('.intro') && !$('.app-stage'));
   ok('every recent design is there', $$('.frame').length === 10, $$('.frame').length);
   ok('the newest is chosen, so Enter opens it', active() === $$('.frame-open')[0]);
-  ok('name without ending, .pen is said, folder, when', $$('.frame-name')[0].textContent === 'shop' && $$('.frame-name')[1].textContent === 'old.pen' && $('.frame-dir').textContent === '…\\Designs\\Harbour' && $$('.frame-about')[0].textContent.endsWith('30 min ago') && $$('.frame-about')[1].textContent.endsWith('Yesterday') === (new Date(Date.now() - 30 * 3.6e6).getDate() === new Date(Date.now() - 24 * 3.6e6).getDate()), $$('.frame-about').slice(0, 2).map(x => x.textContent));
+  ok('name without ending, .pen is said, folder, when', $$('.frame-name')[0].textContent === 'shop' && $$('.frame-name')[1].textContent === 'old.pen' && $('.frame-dir').textContent === '…\\Designs\\Harbour' && $$('.frame-when')[0].textContent === '30 min ago' && ($$('.frame-when')[1].textContent === 'Yesterday') === (new Date(Date.now() - 30 * 3.6e6).getDate() === new Date(Date.now() - 24 * 3.6e6).getDate()), $$('.frame-when').slice(0, 2).map(x => x.textContent));
 
   // pictures
   ok('no picture is asked for before its card is near', p.asked('recentPicture').length === 0 && watched.length === 9, watched.length);
@@ -46,6 +39,17 @@ if (part === 'start') {
   await p.act(async () => { watched.slice(0, 4).forEach(x => x.see()); await wait(100); });
   ok('then one after the other', p.asked('recentPicture').length === 4 && most === 1, [p.asked('recentPicture').length, most]);
   ok('the picture is shown, without one the mark', $$('.frame-picture')[0].querySelector('img')?.src.startsWith('data:') && !!$$('.frame-picture')[1].querySelector('.app-mark'));
+
+  // the shapes
+  const places = () => $$('.frame').map(f => ['left', 'top', 'width', 'height'].map(k => parseFloat(f.style[k])));
+  const before = places();
+  const img = $$('.frame-picture img')[0];
+  Object.defineProperty(img, 'naturalWidth', { value: 600 }), Object.defineProperty(img, 'naturalHeight', { value: 600 });
+  await p.act(async () => { img.dispatchEvent(new w.Event('load')); await wait(); });
+  ok('a design lies there in its own shape, once its picture is known', Math.abs(places()[0][2] / (places()[0][3] - 26) - 1) < 0.01 && before[0][2] / (before[0][3] - 26) > 1.5, [before[0], places()[0]]);
+  ok('and it is remembered', JSON.parse(w.localStorage.getItem('pen.shapes'))['C:\\Designs\\Harbour\\shop.spen'] === 1);
+  const at = places();
+  ok('none lies on another', at.every((a, i) => at.every((b, j) => i === j || a[0] + a[2] <= b[0] + 1 || b[0] + b[2] <= a[0] + 1 || a[1] + a[3] <= b[1] + 1 || b[1] + b[3] <= a[1] + 1)), at);
 
   // a missing one
   const gone = $('.frame.missing');
@@ -69,11 +73,13 @@ if (part === 'start') {
   ok('the message can be closed', !$('[role=alert]'));
 
   // search
+  await p.key('k', { ctrlKey: true });
+  ok('Ctrl K goes to the search', active() === $('.start-find input'));
   const find = $('.start-find input');
   await p.type(find, 'old quests');
   ok('search looks at names and folders', same($$('.frame-name').map(x => x.textContent), ['old.pen']));
   await p.type(find, 'zzz');
-  ok('nothing found is said, with a way back', $('.start-none')?.textContent.includes('No recent design matches “zzz”'));
+  ok('nothing found is said, with a way back', $('.start-none')?.textContent.includes('No design matches “zzz”'));
   find.focus();
   await p.key('Escape');
   ok('Escape empties the search', find.value === '' && $$('.frame').length === 9);
@@ -83,9 +89,11 @@ if (part === 'start') {
   await p.type(find, '');
 
   // opening
-  p.answers.openDesign = async () => { await wait(230); return { ok: true }; };
+  p.answers.openDesign = async () => { await wait(560); return { ok: true }; };
   const opening = p.click($$('.frame-open')[0]);
   await wait(200);
+  ok('it goes into the design first: no loading screen for a quick one', !m.useLoading.getState().opening);
+  await wait(300);
   ok('a design that takes a moment: its name on the loading screen', m.useLoading.getState().opening === 'shop.spen');
   await opening;
   await p.settle(100);
@@ -97,7 +105,7 @@ if (part === 'start') {
   // new
   await p.click(p.byText('New design'));
   ok('New: an empty design, the message is gone', same(p.asked('newDesign').pop(), { ...p.asked('newDesign').pop(), name: 'Untitled' }) && p.asked('newDesign').pop().text === undefined && !$('[role=alert]'));
-  await p.click(p.byText('Roblox on a phone'));
+  await p.click(p.byText('Phone'));
   const phone = p.asked('newDesign').pop(), doc = JSON.parse(phone.text);
   ok('a screen: one frame of that size', phone.name === 'Phone screen' && doc.children.length === 1 && doc.children[0].width === 874 && doc.children[0].height === 402 && doc.children[0].robloxDevice === 'iphone-16-pro');
   await p.click(p.byText('Open the example'));
@@ -163,158 +171,197 @@ if (part === 'start') {
   // empty, and the end
   p.app = { ...p.app, recents: [] };
   await p.act(async () => { await m.refreshAppState(); await wait(); });
-  ok('nothing yet: what to do, and the example', $('.first')?.textContent.includes('No designs yet') && !!$('.first-example img') && !$('.start-find'));
+  ok('nothing yet: what to do, and the example', $('.first')?.textContent.includes('Your first design') && $$('.first-screen').length === 3 && !!$('.first-example img') && !$('.start-find input') && !!$('.start-find [aria-label=Settings]'));
+  await p.click($('.first-screen.tablet'));
+  ok('an empty screen is clicked: a design with that screen', JSON.parse(p.asked('newDesign').pop().text).children[0].robloxDevice === 'ipad-10');
+  await p.click($('.first-example'));
+  ok('and the example', p.asked('newDesign').pop().name === 'Tackle shop');
   ok('nothing was fetched and nothing went wrong', p.fetched.length === 0 && p.errors.length === 0, [p.fetched, p.errors]);
 }
 
 if (part === 'first') {
-  const sheet = paper();
-  const p = await openPage({ app: appState({ recents: [recent('a.spen', 1)] }), ctx2d: sheet.ctx });
+  const gl = fakeGl();
+  const p = await openPage({ app: appState({ recents: [recent('a.spen', 1)] }), gl });
   const { $, $$, w, m } = p;
-  p.answers.connect = a => { p.app = { ...p.app, chats: { ...p.app.chats, claudeCode: 'connected' } }; return { message: 'Start a new session.' }; };
-  const stage = () => m.stageInfo();
+  const stage = () => m.stageInfo(), drawn = () => gl.drawn[gl.drawn.length - 1] ?? {};
   // main.tsx starts the film before the editor is there.
-  m.playFilm('dark');
+  m.playFilm();
   await p.mount();
   await p.settle(150);
-  ok('the film plays before the editor is ready', stage().phase === 'film' && stage().clock > 0.05 && sheet.seen.fills > 2 && !$('.intro'));
-  ok('Skip is there from the start', $('.film-skip')?.textContent === 'Skip');
-  p.say({ type: 'start', state: p.app });
-  await p.settle(60);
-  ok('ready: the film goes on, the start page waits under it', stage().phase === 'film' && !!$('.start') && !$('.intro'));
+  ok('the film plays before the editor is ready', stage().phase === 'film' && stage().clock > 0.05 && drawn().at > 0.05 && !$('.intro'), stage());
+  ok('its name and its button are real ones', $('.film-name').getAttribute('aria-label') === 'Superpencil' && $('.film-start').textContent === 'Start' && active() === $('.film-start'));
   await p.key('Shift');
-  ok('Shift alone skips nothing', stage().phase === 'film');
+  ok('Shift alone skips nothing', stage().clock < 2);
   const e = await p.key('a');
+  ok('any other key goes to the end, and does nothing else', stage().clock === 5 && stage().phase === 'film' && e.defaultPrevented);
+  await p.settle(60);
+  ok('there it waits, name and word to be read', stage().phase === 'film' && $('.film-name span').style.transform === 'translateY(0%)' && $('.film-start span').style.opacity === '1' && drawn().at === 5, [$('.film-name span').style.transform, $('.film-start span').style.opacity, drawn()]);
+  await p.click($('.film-start'));
+  ok('Start before the editor is there: it says so and waits', stage().phase === 'film' && $('.film-start').textContent === 'One moment…' && !$('.intro'));
+  p.say({ type: 'start', state: p.app });
   await p.until(() => $('.intro'));
-  ok('any other key goes to the first step, and does nothing else', stage().phase === 'stage' && $('.intro') && e.defaultPrevented && !$('.film-skip') && w.localStorage.getItem('pen.intro') === '1');
-  const title = () => $('.scene:not(.gone) h1').textContent;
-  ok('first step, its title has the focus', title() === 'This is your canvas' && active().tagName === 'H1');
+  ok('then the first step comes by itself', stage().phase === 'stage' && !!$('.start') && w.localStorage.getItem('pen.intro') === '1');
+  const title = () => $('.step:not(.gone) h1').textContent, count = () => $('.intro-count').textContent;
+  ok('first step, its title has the focus', title() === 'Dark or light' && count() === '1 of 3' && active().tagName === 'H1');
 
-  // the canvas
-  const lure = () => $('.lure'), tasks = () => $$('.tasks li').map(x => x.className.includes('done'));
-  ok('three things to try, none done', same(tasks(), [false, false, false]));
-  await p.pointer(lure(), 'pointerdown', 100, 100);
-  ok('held', lure().className.includes('held'));
-  await p.pointer(lure(), 'pointermove', 120, 100);
-  ok('far from its place nothing snaps', !$('.guides'));
-  // from (0, 236) to (286, 76) at the zoom of a window without a size, 0.4
-  await p.pointer(lure(), 'pointermove', 100 + 270 * 0.4, 100 - 150 * 0.4);
-  ok('near its place: guides', !!$('.guides'));
-  await p.pointer(lure(), 'pointerup', 208, 40);
-  await p.until(() => tasks()[0]);
-  ok('let go there, it hangs, with sparks', tasks()[0] && $('.tag.alive') && lure().style.transform.includes('286px, 76px') && stage().effects >= 2, [tasks(), stage()]);
-  const wheel = o => p.act(async () => { $('.play').dispatchEvent(Object.assign(new w.WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: 100, clientX: 10, clientY: 10, ...o }))); await wait(60); });
-  await wheel({});
-  ok('the wheel moves', same(tasks(), [true, false, true]) && /translate\(.*-?\d/.test($('.play-world').style.transform));
-  await wheel({ ctrlKey: true, deltaY: -100 });
-  ok('Ctrl and the wheel zoom', same(tasks(), [true, true, true]));
-  await p.click(p.byText('Wheel zooms'));
-  ok('the choice is the real setting, and the words follow', m.zoomSettings().wheelZooms && $('.tasks').textContent.includes('Turn the wheel to zoom'));
-  await p.click(p.byText('Wheel moves'));
+  // dark or light
+  await p.until(() => stage().split > 0.49, 3000);
+  ok('the paint runs in and stops half way', stage().split > 0.49 && stage().split <= 0.5 && $('.room.light').style.clipPath.startsWith('path("M'), [stage(), $('.room.light').style.clipPath?.slice(0, 40)]);
+  await p.until(() => !$('.film-name'));
+  ok('what is left of the film is gone', !$('.film') && !!$('.app-stage'));
+  await p.pointer(w.document.body, 'pointermove', 640, 300);
+  await p.settle(120);
+  ok('the edge leans towards the pointer', gl.drawn.some(d => d.split && Math.abs(d.lean[0]) > 0.5));
+  await p.click(p.byText('Light', '.pill button'));
+  ok('Light: the setting is set, the words in the corners follow', w.document.documentElement.className === 'light' && p.app.settings.theme === 'light' && p.byText('Light', '.pill button').getAttribute('aria-pressed') === 'true' && $('.intro').dataset.paint === 'light');
+  await p.until(() => stage().split === 1);
+  ok('and the paint runs over all of it', stage().split === 1);
+  await p.settle(100);
+  ok('then it rests', !stage().running, stage());
+  await p.click(p.byText('Like Windows'));
+  await p.until(() => stage().split === 0);
+  ok('Like Windows: what the system says', p.app.settings.theme === 'system' && w.document.documentElement.className === 'dark' && stage().split === 0);
 
   // sound
   const sound = () => $('.intro-top .icon-btn');
   await p.click(sound());
   ok('sound off is kept', p.app.settings.sound === false && sound().getAttribute('aria-label') === 'Turn sound on');
 
-  // the theme
-  $('.scene:not(.gone) h1').focus();
-  await p.key('Enter');
-  ok('Enter: the next step; the one before leaves', title() === 'Dark or light' && !!$('.scene.gone[inert]') && $('.pen-line').getAttribute('aria-label') === 'Step 2 of 4: Theme');
-  await p.settle(300);
-  ok('then it is gone', !$('.scene.gone') && $$('.scene').length === 1);
-  await p.settle(700);
-  const clips = sheet.seen.clips;
-  await p.click($('.tile.light'), { clientX: 700, clientY: 300 });
-  ok('light: the stage is flooded, the setting is set', stage().effects === 1 && w.document.documentElement.className === 'light' && p.app.settings.theme === 'light' && $('.tile.light').getAttribute('aria-pressed') === 'true', stage());
-  await p.settle(200);
-  ok('drawn as a circle that grows', sheet.seen.clips > clips);
-  await p.settle(1200);
-  ok('afterwards the canvas rests', !stage().running && stage().effects === 0, stage());
-  await p.click(p.byText('Back'));
-  ok('Back', title() === 'This is your canvas');
-  await p.click(p.byText('Next'));
-  await p.click(p.byText('Next'));
-
   // chats
-  ok('chats, as they are', title() === 'Bring your AI chat' && $$('.chat-node').length === 3 && $$('.chat-node button').length === 2 && stage().links === 0);
-  await p.settle(900);
-  await p.click($('.chat-node button'));
-  await p.until(() => stage().links === 1);
-  ok('connected: a line is drawn to it', stage().links === 1 && !$('.chat-node.lit'));
-  await p.until(() => $('.chat-node.lit'), 2500);
-  ok('it lights up when the line lands', !!$('.chat-node.connected.lit') && $('.chat-node.lit').textContent.includes('Start a new session.'));
+  $('.step:not(.gone) h1').focus();
+  await p.key('Enter');
+  ok('Enter: the next step; the one before leaves', title() === 'Let yourAI chat in' && count() === '2 of 3' && !!$('.step.gone[inert]'), title());
+  await p.until(() => !$('.step.gone'));
+  ok('then it is gone', $$('.step').length === 1 && !$('.room'));
+  const row = name => $$('.chat-row').find(r => r.querySelector('b').textContent === name);
+  ok('chats, as they are', $$('.chat-row').length === 4 && $$('.chat-row button').length === 2 && row('Codex').textContent.includes('Not on this computer') && row('T3 Code').textContent.includes('Needs Claude Code or Codex') && stage().covers.every(c => c === 0));
+  p.answers.connect = async () => { await wait(300); return { error: 'Its settings file could not be read. Nothing was changed.' }; };
+  const trying = p.click(row('Claude Code').querySelector('button'));
+  await wait(200);
+  ok('while it connects, the paint reaches for it', row('Claude Code').textContent.includes('Connecting…') && stage().arms[0] > 0.05 && stage().covers[0] === 0, stage().arms);
+  await trying;
+  await p.until(() => stage().arms[0] === 0);
+  ok('it fails: the paint goes back, the row says why', stage().arms[0] === 0 && row('Claude Code').querySelector('[role=alert]').textContent.includes('Nothing was changed') && !$('.chat-row.painted'));
+  p.answers.connect = () => { p.app = { ...p.app, chats: { ...p.app.chats, claudeCode: 'connected' } }; return { message: 'Start a new session.' }; };
+  await p.click(row('Claude Code').querySelector('button'));
+  await p.until(() => $$('.chat-row.painted').length === 2, 4000);
+  ok('connected: covered, and T3 Code through it', row('Claude Code').className.includes('painted') && row('T3 Code').textContent.includes('Works through Claude Code') && row('T3 Code').className.includes('painted') && row('Claude Code').textContent.includes('Start a new session.'));
+  await p.until(() => stage().covers[1] === 1);
+  ok('the second by paint running down from the first', stage().arms[1] === 0 && drawn().drip[3] === 1, [stage().arms, drawn().drip]);
   p.app = { ...p.app, chats: { ...p.app.chats, node: false } };
   await p.act(async () => { await m.refreshAppState(); await wait(20); });
-  await p.until(() => stage().links === 0);
-  ok('Node.js missing: said here too, nothing pretends to work', !!$('.scene .node-missing') && stage().links === 0 && $$('.chat-node button').every(b => b.disabled), [stage().links, !!$('.scene .node-missing'), $$('.chat-node button').map(b => b.disabled)]);
+  await p.until(() => stage().covers.every(c => c === 0));
+  ok('Node.js missing: said here too, nothing pretends to work', !!$('.step .node-missing') && stage().covers.every(c => c === 0) && !$('.chat-row button') && !$('.chat-row.painted') && row('Claude Code').textContent.includes('Needs Node.js'));
   p.app = { ...p.app, chats: { ...p.app.chats, node: true } };
   await p.act(async () => { await m.refreshAppState(); await wait(20); });
 
-  // the last step
+  // the canvas
   await p.click(p.byText('Next'));
-  ok('the last step', title() === 'Make something' && $$('.start-card').length === 3 && !!p.byText('Go to the start page'));
-  await p.click(p.byText('New design', '.start-card'));
-  ok('a closed dialog changes nothing', p.asked('newDesign').length === 1 && !!$('.intro') && p.app.settings.onboarded === undefined);
-  p.answers.openDesign = () => ({ error: 'That file is not a design.' });
-  await p.click(p.byText('Open a design', '.start-card'));
-  await p.settle();
-  ok('a problem is said beside the buttons', $('.intro-problem')?.textContent === 'That file is not a design.');
+  await p.until(() => !$('.step.gone'));
+  const full = () => $$('.key').map(k => k.className.includes('painted')), world = () => $('.play-world').style.transform;
+  ok('the last step: two keys to try', title() === 'Grab thecanvas' && $$('.key').length === 2 && same(full(), [false, false]) && $$('.key')[1].textContent === 'Ctrl' && !!p.byText('Start designing'));
+  await p.pointer($('.intro'), 'pointerdown', 100, 100);
+  await p.pointer(w, 'pointermove', 200, 100);
+  await p.pointer(w, 'pointerup', 200, 100);
+  ok('dragging alone moves nothing: Space shakes its head', !world().includes('100px') && !!$('.key .again'), world());
+  const space = type => p.act(async () => { w.document.body.dispatchEvent(new w.KeyboardEvent(type, { code: 'Space', key: ' ', bubbles: true, cancelable: true })); await wait(5); });
+  await space('keydown');
+  ok('Space: a hand', $('.intro').className.includes('grab'));
+  await p.pointer($('.intro'), 'pointerdown', 100, 100);
+  await p.pointer(w, 'pointermove', 300, 160);
+  ok('it moves with the pointer, and the key fills', world().startsWith('translate(200px, 60px)') && stage().fills.length === 2 && !full()[0], world());
+  await p.pointer(w, 'pointermove', 20, 160);
+  await p.pointer(w, 'pointerup', 20, 160);
+  await space('keyup');
+  ok('after a while it is full', full()[0] && !$('.intro').className.includes('grab'));
+  const wheel = o => p.act(async () => { $('.intro').dispatchEvent(Object.assign(new w.WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: 100, clientX: 10, clientY: 10, ...o }))); await wait(60); });
+  await wheel({});
+  ok('the wheel alone moves, as on the real canvas', !full()[1] && stage().fills[1] === 0);
+  for (let i = 0; i < 12 && !full()[1]; i++) await wheel({ ctrlKey: true, deltaY: -100 });
+  ok('Ctrl and the wheel zoom, and its key fills', full()[1] && /scale\([1-9]\.\d/.test(world()), world());
+  await p.act(async () => { m.setZoomSettings({ wheelZooms: true }); await wait(); });
+  ok('for those whose wheel zooms the key says so', $$('.key')[1].textContent === 'Wheel');
+  await p.act(async () => { m.setZoomSettings({ wheelZooms: false }); await wait(); });
+  await p.click(p.byText('Back'));
+  ok('Back', title() === 'Let yourAI chat in');
+  await p.click(p.byText('Next'));
+
+  // the end
   const flown = [];
   w.Element.prototype.animate = function () { flown.push(this); return {}; };
-  await p.click(p.byText('Go to the start page'));
+  await p.click(p.byText('Start designing'));
   await p.until(() => !$('.intro'));
-  ok('the end: remembered, and the start page flies together', p.app.settings.onboarded === true && flown.length === $$('[data-piece]').length && flown.length > 6, flown.length);
-  await p.settle(700);
-  ok('the canvas is gone, the first design has the focus', !$('.app-stage') && stage().phase === 'off' && !stage().running && active() === $('.frame-open'), active()?.className);
+  ok('the end: remembered, and the start page puts itself together', p.app.settings.onboarded === true && flown.length === $$('[data-piece]').length && flown.length === 3, flown.length);
+  await p.settle(800);
+  ok('the paint is gone, the first design has the focus', !$('.app-stage') && stage().phase === 'off' && !stage().running && active() === $('.frame-open'), active()?.className);
 
-  // again, and out with Escape
+  // the film alone
+  await p.click(p.byText('Watch the intro'));
+  ok('Watch the intro: the film from its beginning', stage().phase === 'film' && stage().clock < 1 && !$('.intro'));
+  await p.act(async () => { w.document.body.dispatchEvent(new w.MouseEvent('pointerdown', { bubbles: true, cancelable: true })); await wait(40); });
+  ok('a click goes to its end too', stage().clock === 5);
+  await p.click($('.film-start'));
+  await p.until(() => stage().phase === 'off');
+  ok('Start: back to the start page, without the introduction', !$('.intro') && !!$('.start'));
+  await p.until(() => !$('.app-stage'));
+
+  // all of it again, and out with Escape
   await p.act(async () => { m.openSettings(); await wait(); });
   await p.click(p.byText('Show the introduction again'));
   ok('again from the settings: from the film on', stage().phase === 'film' && !$('.app-settings'));
-  await p.act(async () => { w.document.body.dispatchEvent(new w.MouseEvent('pointerdown', { bubbles: true, cancelable: true })); await wait(60); });
+  await p.key('x');
+  await p.click($('.film-start'));
   await p.until(() => $('.intro'));
-  ok('a click skips the film too', !!$('.intro'));
+  ok('with the steps after it', title() === 'Dark or light');
   await p.key('Escape');
   await p.until(() => !$('.intro'));
   ok('Escape leaves the introduction', !$('.intro') && !!$('.start'));
-  await p.settle(700);
+  await p.until(() => !$('.app-stage'));
 
   // a design arrives in the middle of it
-  await p.act(async () => { m.useStage.setState({ replay: true }); await wait(40); });
+  await p.act(async () => { m.useStage.setState({ replay: 'all' }); await wait(40); });
   await p.act(async () => { p.say({ type: 'load', text: JSON.stringify({ version: '2.25', children: [] }), path: 'C:\\d\\a.spen', fileName: 'a.spen', baseUri: 'http://design.localhost/' }); await wait(60); });
-  await p.settle(700);
-  ok('a design ends the show at once', !!m.useStore.getState().doc && stage().phase === 'off' && !$('.app-stage') && !$('.intro') && !$('.film-skip'), [stage(), p.errors]);
+  await p.settle(800);
+  ok('a design ends the show at once', !!m.useStore.getState().doc && stage().phase === 'off' && !$('.app-stage') && !$('.intro') && !$('.film'), [stage(), p.errors]);
   ok('nothing went wrong', p.errors.length === 0, p.errors);
 }
 
 if (part === 'calm') {
-  const sheet = paper();
-  const p = await openPage({ app: appState(), calm: true, ctx2d: sheet.ctx });
+  const p = await openPage({ app: appState(), calm: true, gl: fakeGl() });
   const { $, m } = p;
-  m.playFilm('dark');
+  m.playFilm();
   await p.mount();
   p.say({ type: 'start', state: p.app });
-  await p.until(() => $('.intro'), 4000);
-  ok('less movement: the title fades and gives way to the introduction', !!$('.intro'));
-  await p.click(p.byText('Next'));
   await p.settle(60);
-  await p.click($('.tile.dark'), { clientX: 5, clientY: 5 });
-  await p.click($('.tile.light'), { clientX: 5, clientY: 5 });
-  ok('no flood, no sparks', m.stageInfo().effects === 0 && p.app.settings.theme === 'light');
+  ok('less movement: the film is its last picture', m.stageInfo().clock === 5 && $('.film-start span').style.opacity === '1' && !$('.intro'));
+  await p.click($('.film-start'));
+  await p.until(() => $('.intro'));
+  await p.settle(60);
+  ok('the paint is where it belongs at once', m.stageInfo().split === 0.5, m.stageInfo());
+  await p.click(p.byText('Light', '.pill button'));
+  ok('also when it is chosen', m.stageInfo().split === 1 && p.app.settings.theme === 'light');
+  await p.settle(60);
+  ok('and nothing goes on moving', !m.stageInfo().running);
   let flown = 0;
   p.w.Element.prototype.animate = () => void flown++;
   await p.click(p.byText('Skip'));
   await p.until(() => !$('.intro'));
   ok('Skip: straight to the start page, nothing flies', p.app.settings.onboarded === true && flown === 0 && !!$('.start'));
 
-  // no canvas at all: no show, but everything else
-  p.ctx2d = null;
-  await p.settle(700);
+  // nothing to paint with: everything is there all the same
+  p.gl = null;
   p.calm = false;
-  await p.act(async () => { m.useStage.setState({ replay: true }); await wait(60); });
-  await p.until(() => $('.intro'));
-  ok('without a canvas the introduction comes all the same', !!$('.intro'));
+  await p.until(() => !$('.app-stage'));
+  await p.act(async () => { m.useStage.setState({ replay: 'all' }); await wait(60); });
+  ok('without WebGL the film is a picture with a button', !!$('.film-back.flat') && m.stageInfo().clock === 5 && $('.film-start span').style.opacity === '1');
+  await p.click($('.film-start'));
+  await p.until(() => $('.intro.flat'));
+  await p.until(() => m.stageInfo().split === 0.5);
+  ok('the introduction comes too, dark and light half and half', !!$('.intro.flat') && $('.room.light').style.clipPath.startsWith('path("M'));
+  await p.click(p.byText('Next'));
+  await p.click(p.byText('Connect', '.chat-row button'));
+  await p.until(() => $('.chat-row.painted'), 4000);
+  ok('a connected chat is marked', !!$('.chat-row.painted'));
   await p.click(p.byText('Skip'));
 
   // the loading screen
@@ -329,50 +376,37 @@ if (part === 'calm') {
   ok('nothing went wrong', p.errors.length === 0, p.errors);
 }
 
-if (part === 'film') {
+if (part === 'sums') {
   const { fakePage, load } = await import('./bundle.mjs');
-  const { installPath2D, makeCanvas } = await import('./canvas2d.mjs');
   fakePage();
-  globalThis.fetch = async f => new Response(fs.readFileSync(f));
-  const m = await load('skia/kit.ts', 'app/film.ts'), ck = await m.loadKit();
-  installPath2D(ck);
-  const font = fs.readFileSync(path.join(path.dirname(me), '..', 'node_modules/@fontsource/inter/files/inter-latin-800-normal.woff2'));
-  const { FILM, HITS, SHOW } = m;
+  const { FILM, PAINT, SHADERS, clamp, ease, edgeAt, layRows, out, paintedPart } = await load('app/motion.ts', 'app/paint.ts');
+  ok('the film is 5 seconds long, its moments in order', FILM.end === 5 && same([FILM.land, FILM.gather, FILM.name, FILM.drop, FILM.button, FILM.word], [FILM.land, FILM.gather, FILM.name, FILM.drop, FILM.button, FILM.word].sort((a, b) => a - b)));
+  ok('the name is up before the film ends', FILM.name + 10 * FILM.letter + FILM.rise < FILM.button);
+  ok('curves begin at 0 and end at 1', [ease, out].every(f => f(1, 2, 0) === 0 && f(1, 2, 1) === 0 && f(1, 2, 2) === 1 && f(1, 2, 9) === 1) && clamp(-1) === 0);
+  ok('nothing in the introduction takes a second', Object.values(PAINT).every(s => s < 1));
 
-  ok('the title is 3.5 to 5 seconds long', m.FILM_LENGTH > 3.5 && m.FILM_LENGTH < 5, m.FILM_LENGTH);
-  ok('pauses of 60 to 90 ms, during which the film stands still', HITS.every(([at, rest]) => rest >= 0.06 && rest <= 0.09 && m.filmTime(m.clockAt(at) + rest * 0.2) === at && Math.abs(m.filmTime(m.clockAt(at) + rest * 0.9) - at) < 1e-9));
-  let before = -1, forward = true;
-  for (let c = 0; c < 5; c += 0.01) { const t = m.filmTime(c); if (t < before) forward = false; before = t; }
-  ok('the film never runs backwards, and ends', forward && m.filmTime(m.FILM_LENGTH) >= FILM.end - 1e-9);
-  const top = Math.max(...Array.from({ length: 100 }, (_, i) => m.spring(i / 100)));
-  ok('springs go a little too far and come to rest', top > 1.05 && top < 1.2 && Math.abs(m.spring(1.5) - 1) < 0.01, top);
-  ok('the spring for CSS starts at 0 and ends at 1', /^linear\(0, .*, 1\)$/.test(m.SPRING) && !m.SPRING.includes('NaN'));
-  ok('dots stay 18 to 36 px apart at any zoom', [0.05, 0.3, 1, 1.7, 9, 60].every(k => m.dotStep(k) >= 18 && m.dotStep(k) <= 36));
+  // The edge is worked out twice: here for the page, in the shader for the paint. Both must say the same.
+  const glsl = SHADERS.split, line = glsl.match(/float middle\(\) \{ return (.*?); \}[\s\S]*?float edge\(float y\) \{\s*float q = (.*?);\s*return (.*?);/);
+  const js = x => x.replace(/\bsin\(/g, 'Math.sin(').replace(/\bexp\(/g, 'Math.exp(').replace(/u_px\.x \/ u_k/g, 'wide').replace(/u_lean\.x/g, 'by').replace(/u_lean\.y/g, 'at').replace(/u_split/g, 'split').replace(/u_wave/g, 'wave');
+  const shader = new Function('y', 'wide', 'split', 'wave', 'by', 'at', `const middle = () => ${js(line[1])}; const q = ${js(line[2])}; return ${js(line[3])};`);
+  ok('the page and the paint have the same edge', [[0, 0.5, 0], [300, 0.2, 0.3], [700, 0.9, -0.2], [999, 1, 0.1]].every(([y, s, v]) => Math.abs(shader(y, 1600, s, v, 40, 300) - edgeAt(y, 1600, s, v, { by: 40, at: 300 })) < 1e-9));
+  const none = { by: 70, at: 500 };
+  ok('all dark: no paint to be seen; all light: no dark left, at any shape of window', [700, 1000, 1333, 1600, 3500].every(wide => Array.from({ length: 101 }, (_, i) => i * 10).every(y => edgeAt(y, wide, 0, 0.26, { by: -70, at: y }) > wide + 40 && edgeAt(y, wide, 1, -0.26, none) < -64)));
+  ok('the painted part is one closed shape', /^M[\d.-]+ [\d.-]+(L[\d.-]+ [\d.-]+)+Z$/.test(paintedPart(1200, 760, 0.5, 0, none)));
+  ok('every shader has a main and no number without its point', Object.values(SHADERS).every(s => s.includes('void main()') && !/[-+*/(,] ?\d+(?![\d.\]])\s*[-+*/),;]/.test(s.replace(/int i = 0; i < 2|i == 0|\[\d\]|1e-5|\/\/.*/g, ''))), Object.entries(SHADERS).map(([k, s]) => [k, s.replace(/int i = 0; i < 2|i == 0|\[\d\]|1e-5|\/\/.*/g, '').match(/.{0,20}[-+*/(,] ?\d+(?![\d.\]])\s*[-+*/),;].{0,10}/)?.[0]]));
 
-  const W = 480, H = 300;
-  const light = px => { let s = 0; for (let i = 0; i < px.length; i += 4) s += 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2]; return s / (px.length / 4) / 255; };
-  const picture = (draw, w = W, h = H) => { const k = makeCanvas(ck, w, h, font); draw(k.ctx); return k.pixels(); };
-  const film = (t, theme) => picture(x => m.drawFilm(x, W, H, t, theme));
-  const diff = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]); return s / a.length / 255; };
-  for (const theme of ['dark', 'light']) {
-    const seen = [];
-    for (let t = 0; t <= FILM.end + 1e-6; t += 1 / 30) seen.push(light(film(t, theme)));
-    const low = Math.min(...seen), high = Math.max(...seen), jump = Math.max(...seen.slice(1).map((v, i) => Math.abs(v - seen[i])));
-    ok(`${theme}: no moment flashes (whole window between ${low.toFixed(2)} and ${high.toFixed(2)}, at most ${jump.toFixed(3)} from one frame to the next)`, high - low < 0.3 && jump < 0.05, seen.map((v, i) => [(i / 30).toFixed(2), +v.toFixed(3)]).filter((_, i) => Math.abs(seen[i] - seen[i - 1]) > 0.02).join(' '));
+  // Rows of designs
+  const r = layRows([1.78, 0.78, 1.72, 1, 3], 1168, 441, 260);
+  ok('the design: a large one and an upright one in the first row', Math.abs(r.tiles[0].h - 440) < 12 && r.tiles[1].y === r.tiles[0].y && r.tiles[2].y > r.tiles[1].y, r.tiles);
+  const rnd = (seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647)(7);
+  let bad = 0;
+  for (let i = 0; i < 400; i++) {
+    const width = 300 + rnd() * 2600, ratios = Array.from({ length: 1 + Math.floor(rnd() * 24) }, () => 0.74 + rnd() * 2.26), { tiles, height } = layRows(ratios, width, 440, 260);
+    const ends = tiles.every(t => t.x >= 0 && t.x + t.w <= width + 0.5 && t.y + t.h <= height + 0.5 && t.h > 40);
+    const free = tiles.every((a, j) => j === 0 || tiles[j - 1].y !== a.y || tiles[j - 1].x + tiles[j - 1].w <= a.x + 0.01);
+    if (tiles.length !== ratios.length || !ends || !free) bad++;
   }
-  ok('the same moment gives the same picture', diff(film(2.6, 'dark'), film(2.6, 'dark')) === 0);
-  const beats = [0.1, 0.8, 1.4, 1.9, 2.2, 2.5, 3.2, 3.9];
-  ok('something happens in every part of it', beats.slice(1).every((t, i) => diff(film(t, 'dark'), film(beats[i], 'dark')) > 0.0015), beats.slice(1).map((t, i) => +diff(film(t, 'dark'), film(beats[i], 'dark')).toFixed(4)));
-  const base = { t: 0, theme: 'dark', at: 0, speed: 0, px: 0, py: 0, effects: [], links: [], view: { x: 0, y: 0, k: 1 } };
-  const scene = s => picture(x => m.drawStage(x, W, H, { ...base, ...s }));
-  ok('its last picture is the empty stage: no cut', diff(film(FILM.end, 'dark'), scene({})) < 0.012, diff(film(FILM.end, 'dark'), scene({})));
-  const flood = age => scene({ t: age, theme: 'light', effects: [{ kind: 'flood', born: 0, x: 100, y: 100, from: 'dark' }] });
-  ok('the flood begins in the old theme and ends in the new one', diff(flood(0.001), scene({})) < 0.01 && diff(flood(SHOW.flood - 0.001), scene({ theme: 'light' })) < 0.01 && light(flood(0.3)) > light(scene({})));
-  ok('a window as small as the app allows works', light(picture(x => m.drawFilm(x, 640, 480, 2.8, 'dark'), 640, 480)) > 0.02);
-  const t0 = performance.now(), n = { ops: 0 };
-  const count = new Proxy({}, { get: (o, k) => (k in o ? o[k] : k === 'measureText' ? () => ({ width: 10 }) : /Gradient/.test(String(k)) ? () => ({ addColorStop() {} }) : () => void n.ops++), set: (o, k, v) => ((o[k] = v), true) });
-  for (let i = 0; i < 260; i++) m.drawFilm(count, 1920, 1080, (i / 260) * FILM.end, 'dark');
-  const ms = (performance.now() - t0) / 260;
-  ok(`cheap to work out: ${ms.toFixed(2)} ms and ${Math.round(n.ops / 260)} drawing calls a frame at 1920 × 1080`, ms < 4 && n.ops / 260 < 12000);
+  ok('400 windows and lists: all there, inside, none on another', bad === 0, bad);
+  ok('nothing to lay', same(layRows([], 900, 440, 260), { tiles: [], height: 0 }));
 }
 done();

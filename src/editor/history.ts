@@ -3,7 +3,7 @@
 // disk (extension/history.ts, app/core history.rs): it already has the file's text, so nothing big is sent from here. In a browser the same
 // rules run here and the versions live in memory until the page is closed.
 import { useStore } from './store';
-import { flushEdits, hosted, post, request } from './host';
+import { flushEdits, hosted, inApp, post, request } from './host';
 import { parsePen, serialize, serverAvailable } from './fileio';
 import { currentTree } from './tree';
 import { HistorySession, same, sameAgain, thin, type Picture, type Reason, type Version, type VersionStore } from './historyCore';
@@ -209,8 +209,8 @@ export async function restoreVersion(id: string, change?: (put: () => void) => v
 
 // ---------- pictures ----------
 
-/** The longest side of a picture, in pixels. */
-const SIDE = 480;
+/** The longest side of a picture, in pixels. The app's start page shows them large. */
+const SIDE = 480, SIDE_IN_APP = 1200;
 /** The design has not changed for this long: a good moment. */
 const REST_MS = 2500;
 /** Behind see-through frames: neither white nor black text disappears on it. */
@@ -265,7 +265,7 @@ async function takePicture() {
   }
   busy = true;
   try {
-    const r = await renderNodeImage(node.key, { scale: 2, maxSize: SIDE, format: 'jpg', background: BEHIND, waitMs: 1200 });
+    const r = await renderNodeImage(node.key, { scale: 2, maxSize: inApp ? SIDE_IN_APP : SIDE, format: 'jpg', background: BEHIND, waitMs: 1200 });
     if (useStore.getState().doc !== doc) return; // changed meanwhile: the picture shows neither version
     flushEdits();
     historyClient().setPicture({ dataUrl: r.dataUrl, of: displayName(node.props) });

@@ -61,17 +61,17 @@ closer to the real extension with `PEN_PROD=1 node start.mjs <folder>` (a produc
 | `playground-dom.mjs` | SVG Playground used by hand in a simulated page (jsdom): library, handles, fields, undo, the canvas handles, the design panel. It cannot see what things look like. No browser | none | 48 PASS |
 | `ids-unit.mjs` | Inserted layers whose ids are taken: new ids, the rest of the batch follows, the chat is told. No browser | none | 14 PASS |
 | `textfill-draw.mjs` | Text with a gradient fill, drawn by Skia in node: the letters carry it and nothing is painted behind them. No browser | none | 4 PASS |
-| `stroke-draw.mjs [png]` | Dashed outlines and outlines of text, drawn by Skia in node, and in the HTML export, SVG import and Roblox export; with a file name it draws a sheet of them. No browser | none | 45 PASS |
+| `stroke-draw.mjs [png]` | Dashed outlines and outlines of text, drawn by Skia in node, and in the HTML export, SVG import and Roblox export; with a file name it draws a sheet of them. No browser | none | 46 PASS |
 | `strokepanel-dom.mjs [folder]` | The Stroke and Outline sections of the design panel used by hand in a simulated page (jsdom). No browser | none | 17 PASS |
 | `texture-draw.mjs [png]` | Texture fills: every kind is made, tiles without a seam, shading without bands, drawn by Skia in node, exported to HTML, SVG and Roblox. No browser | none | 35 PASS |
 | `texturepanel-dom.mjs [folder]` | Texture in the paint popover used by hand in a simulated page (jsdom). No browser | none | 17 PASS |
 | `picturecheck.mjs [pictures]` | Lint's look at pictures: finds bands, cut-off glows, light rims and too few pixels, and leaves good ones alone; with picture files it says what it finds in each. No browser | none | 17 PASS |
 | `pictures-dom.mjs` | Pasting and dropping pictures (jsdom), and the script that reads the Windows clipboard, on its own data. No browser | none | 28 PASS |
 | `apphost-dom.mjs` | The editor inside the Superpencil app: messages to and from Rust (played by the script), order, undo, Save as, the file menu, the theme, dropped designs; and that VS Code notices none of it (jsdom). No browser | none | 71 PASS |
-| `start-dom.mjs` | The app's loading screen, title sequence, introduction, start page and settings (jsdom, Rust played by the script). No browser | none | 105 PASS |
+| `start-dom.mjs` | The app's loading screen, title film, introduction, start page and settings, with and without a graphics card (jsdom, Rust and WebGL played by the script). Four parts run side by side. No browser | none | 121 PASS |
 | `bridge-rust.mjs` | The built MCP server against the app's Rust bridge. Needs cargo | none | 28 PASS |
 | `history-rust.mjs` | Version history written by the extension's code and by Rust, at the same time. Needs cargo | none | all passed |
-| `app-preview.mjs` | Writes pictures and pages of those screens to `dist/app-preview/`, to look at | none | files |
+| `app-preview.mjs` | Writes those screens as plain pages to `dist/app-preview/`, to import with `import_html` and look at; `--paint` leaves room for the shader's paint | none | files |
 | `roblox-draw.mjs` | The pictures the Roblox export needs, drawn by Skia in node: size, white copies, nothing cut off. No browser | none | 5 PASS |
 | `history-unit.mjs` | Version history: which versions are kept, what differs, the files on disk, the extension side with a stand-in for VS Code. No browser | none | 94 PASS |
 | `history.mjs <url>` | Version history in the editor: keeping, looking, restoring, undo | any design (dev server) | all PASS |

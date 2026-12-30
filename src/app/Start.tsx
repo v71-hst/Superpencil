@@ -1,12 +1,12 @@
-// The start page: what a window without a design shows. Start something on the left, go on with something on the right.
-// Recent designs lie there as frames do on the canvas: a label above each, a blue outline under the pointer, and the
-// chosen one has its corner handles.
+// The start page: what a window without a design shows. It is a canvas: recent designs lie on it as frames do, each in its
+// own shape with a label above it, and opening one goes into it. Something new starts in the panel on the left.
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { FolderOpen, Plus, Search, SlidersHorizontal, X } from 'lucide-react';
+import { ChevronRight, LayoutTemplate, Monitor, Play, Plus, Search, Settings2, Smartphone, Tablet, X } from 'lucide-react';
 import { ROBLOX_DEVICES, type RobloxDevice } from '../editor/robloxScreens';
 import { useLoading } from './Loading';
 import { openSettings } from './Settings';
-import { SPRING, SPRING_MS, dice } from './film';
+import { EASE, clamp, layRows, type Tile } from './motion';
+import { bucketPicture, emptyBucketPicture, examplePicture, introPicture } from './pictures';
 import { calm, useStage } from './stage';
 import { forgetRecent, newDesign, openDesign, recentPicture, refreshAppState, useAppState, type AppState, type Recent } from './state';
 import example from './art/example.json'; // a design like any other: rename it to .spen to change it
@@ -14,8 +14,6 @@ import example from './art/example.json'; // a design like any other: rename it 
 // ---------- what can be started ----------
 
 export const EXAMPLE = 'Tackle shop';
-// Written so that every bundler understands it (the tests bundle this file too).
-export const examplePicture = new URL('./art/example-shop.jpg', import.meta.url).href;
 const said = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export const newBlank = () => newDesign({ name: 'Untitled' });
@@ -28,16 +26,15 @@ export function screenDesign(dev: RobloxDevice): string {
 }
 
 const SIZES = [
-  { id: 'pc-1080', label: 'Roblox on a PC', file: 'PC screen' },
-  { id: 'ipad-10', label: 'Roblox on a tablet', file: 'Tablet screen' },
-  { id: 'iphone-16-pro', label: 'Roblox on a phone', file: 'Phone screen' },
+  { id: 'pc-1080', label: 'PC', file: 'PC screen', Icon: Monitor },
+  { id: 'ipad-10', label: 'Tablet', file: 'Tablet screen', Icon: Tablet },
+  { id: 'iphone-16-pro', label: 'Phone', file: 'Phone screen', Icon: Smartphone },
 ];
-/** The outlines beside the sizes are to scale: this many screen points to a pixel. */
-const POINTS_PER_PX = 74;
+const device = (id: string) => ROBLOX_DEVICES.find(d => d.id === id)!;
 
-/** Opens a design of the list in this window, with the loading screen if it takes more than a moment. */
+/** Opens a design of the list in this window, with the loading screen if it takes longer than going into it. */
 export async function openRecent(r: { path: string; name: string }): Promise<void> {
-  const t = setTimeout(() => useLoading.setState({ opening: r.name }), 150);
+  const t = setTimeout(() => useLoading.setState({ opening: r.name }), 450);
   const stop = () => {
     clearTimeout(t);
     useLoading.setState({ opening: null });
@@ -155,7 +152,15 @@ export const Handles = () => (
   </span>
 );
 
-/** At the end of the introduction the pieces of this page fly to their places from the middle of the window. */
+/** The bucket: white paint, in the light theme black enamel. */
+const Bucket = () => (
+  <span className="start-bucket" aria-hidden="true">
+    <img className="on-dark" src={bucketPicture} alt="" draggable={false} />
+    <img className="on-light" src={emptyBucketPicture} alt="" draggable={false} />
+  </span>
+);
+
+/** At the end of the introduction the page puts itself together: the panel from the left, the designs from below. */
 function useAssembly(page: React.RefObject<HTMLElement>) {
   const times = useStage(s => s.assembled);
   const seen = useRef(times);
@@ -163,25 +168,65 @@ function useAssembly(page: React.RefObject<HTMLElement>) {
     if (times === seen.current) return;
     seen.current = times;
     if (calm() || !page.current) return;
-    const roll = dice(5), cx = innerWidth / 2, cy = innerHeight / 2;
     page.current.querySelectorAll<HTMLElement>('[data-piece]').forEach((el, i) => {
-      const r = el.getBoundingClientRect();
-      const dx = cx - (r.left + r.width / 2), dy = cy - (r.top + r.height / 2), turn = (roll() - 0.5) * 50;
-      el.animate?.(
-        [
-          { transform: `translate(${dx * 0.92}px, ${dy * 0.92}px) rotate(${turn}deg) scale(0.15)`, opacity: 0 },
-          { opacity: 1, offset: 0.25 },
-          { transform: 'none', opacity: 1 },
-        ],
-        { duration: SPRING_MS + 250, delay: i * 34, easing: SPRING, fill: 'backwards' },
-      );
+      const from = el.dataset.piece === 'side' ? 'translateX(-110%)' : el.dataset.piece === 'top' ? 'translateY(-160%)' : 'translateY(90px) scale(0.94)';
+      el.animate?.([{ transform: from, opacity: 0 }, { opacity: 1, offset: 0.4 }, { transform: 'none', opacity: 1 }], { duration: 720, delay: 60 + Math.min(i, 9) * 55, easing: EASE, fill: 'backwards' });
     });
   }, [times]);
 }
 
-// ---------- the page ----------
+/** The camera goes into a design that is being opened, until it fills the window. The way back is for one that did not open. */
+const DIVE_MS = 420;
+function dive(page: HTMLElement | null, picture: Element | null | undefined): () => void {
+  const world = page?.querySelector<HTMLElement>('.start-world');
+  if (!page || !world || !picture || calm()) return () => undefined;
+  const r = picture.getBoundingClientRect(), w = world.getBoundingClientRect();
+  if (!r.width) return () => undefined;
+  const k = Math.max(innerWidth / r.width, innerHeight / r.height), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  page.classList.add('diving');
+  world.style.transformOrigin = `${cx - w.left}px ${cy - w.top}px`;
+  const flight = world.animate?.([{ transform: 'none' }, { transform: `translate(${innerWidth / 2 - cx}px, ${innerHeight / 2 - cy}px) scale(${k})` }], { duration: DIVE_MS, easing: 'cubic-bezier(0.5, 0, 0.15, 1)', fill: 'forwards' });
+  return () => {
+    page.classList.remove('diving');
+    if (!flight) return;
+    flight.reverse();
+    flight.onfinish = () => flight.cancel();
+  };
+}
 
-const MANY = 8;
+// ---------- the designs, lying on the canvas ----------
+
+/** Width to height of each design's picture, kept so that the page is right at once the next time. */
+const SHAPES = 'pen.shapes';
+function storedShapes(): Record<string, number> {
+  try {
+    const all = JSON.parse(localStorage.getItem(SHAPES) ?? '{}');
+    return all && typeof all === 'object' ? all : {};
+  } catch {
+    return {};
+  }
+}
+/** Very long ones are shown cut off. */
+const shown = (ratio: unknown) => clamp(typeof ratio === 'number' && ratio > 0 ? ratio : 1.6, 0.74, 3);
+
+/** The room for designs, in pixels. */
+function useRoom(box: React.RefObject<HTMLElement>) {
+  const [room, setRoom] = useState({ w: 0, h: 0 });
+  useLayoutEffect(() => {
+    const look = () => setRoom(r => (r.w === (box.current?.clientWidth ?? 0) && r.h === innerHeight ? r : { w: box.current?.clientWidth ?? 0, h: innerHeight }));
+    look();
+    const eye = new ResizeObserver(look);
+    if (box.current) eye.observe(box.current);
+    window.addEventListener('resize', look);
+    return () => {
+      eye.disconnect();
+      window.removeEventListener('resize', look);
+    };
+  }, []);
+  return { w: room.w || Math.max(300, innerWidth - 430), h: room.h || innerHeight };
+}
+
+// ---------- the page ----------
 
 export function Start() {
   const state = useAppState(s => s.state);
@@ -214,6 +259,20 @@ export function Start() {
   const blank = () => run(newBlank, 'The design was not made.');
   const open = () => run(() => openDesign(), 'The design was not opened.');
   const openExample = () => run(newFromExample, 'The example was not opened.');
+  const screen = (s: (typeof SIZES)[number]) => run(() => newDesign({ name: s.file, text: screenDesign(device(s.id)) }), 'The design was not made.');
+  const watch = () => useStage.setState({ replay: 'film' });
+  const enter = (r: Recent, card: HTMLElement) =>
+    run(async () => {
+      const back = dive(page.current, card.querySelector('.frame-picture'));
+      try {
+        await openRecent(r);
+        // Still here after a while: it was open in another window, which has come to the front.
+        setTimeout(back, 3000);
+      } catch (e) {
+        back();
+        throw e;
+      }
+    }, `${r.name} was not opened.`);
 
   const list = useMemo(() => {
     const words = find.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -225,21 +284,30 @@ export function Start() {
   const showing = useStage(s => s.phase !== 'off');
   const first = recents[0]?.path;
   useEffect(() => {
-    if (showing || (document.activeElement && document.activeElement !== document.body)) return;
+    if (!first || showing || (document.activeElement && document.activeElement !== document.body)) return;
     cards()[0]?.focus({ preventScroll: true });
   }, [first, showing]);
 
   /** Arrows go from frame to frame, also from outside the list; Delete takes one off the list. */
   const onKey = (e: KeyboardEvent) => {
-    if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('[role="dialog"], .modal')) return;
+    if (document.querySelector('[role="dialog"], .modal') || showing) return;
+    const search = page.current?.querySelector<HTMLInputElement>('.start-find input');
+    if ((mac ? e.metaKey : e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k' && search) {
+      e.preventDefault();
+      search.focus();
+      search.select();
+      return;
+    }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
     const all = cards();
     const el = document.activeElement as HTMLElement | null;
     const at = el ? all.indexOf(el) : -1;
     const typing = el?.tagName === 'INPUT';
     if (typing && (e.key === 'Escape' || e.key === 'Enter')) {
       e.preventDefault();
-      if (e.key === 'Escape') setFind('');
-      else all[0]?.click();
+      if (e.key === 'Enter') all[0]?.click();
+      else if (find) setFind('');
+      else el!.blur();
       return;
     }
     if (e.key === 'Delete' && at >= 0) {
@@ -251,14 +319,14 @@ export function Start() {
     if (!step || !all.length || (typing && e.key !== 'ArrowDown')) return;
     if (at < 0 && el && !typing && el !== document.body) return; // on another button: Tab goes on from there
     e.preventDefault();
-    const top = (c: HTMLElement) => c.getBoundingClientRect().top, row = top(all[0]);
-    const across = Math.max(1, all.filter(c => Math.abs(top(c) - row) < 4).length);
-    const to = at < 0 ? 0 : at + (Math.abs(step) === 2 ? (step / 2) * across : step);
-    if (to < 0) {
-      if (step === -2) page.current?.querySelector<HTMLElement>('.start-find input')?.focus();
-      return;
-    }
-    all[Math.min(to, all.length - 1)].focus();
+    if (at < 0) return all[0].focus();
+    if (Math.abs(step) === 1) return all[clamp(at + step, 0, all.length - 1)].focus();
+    // Up and down: in the next row, the one that is most nearly above or below.
+    const place = all.map(c => c.getBoundingClientRect()), here = place[at];
+    const beyond = place.map(r => Math.sign(step) * (r.top - here.top)).map(d => (d > 4 ? d : Infinity)), row = Math.min(...beyond);
+    if (row === Infinity) return void (step < 0 && search?.focus());
+    const off = (r: DOMRect) => Math.abs(r.left + r.width / 2 - here.left - here.width / 2);
+    all[place.reduce((best, r, i) => (Math.abs(beyond[i] - row) < 4 && (best < 0 || off(r) < off(place[best])) ? i : best), -1)].focus();
   };
   const keys = useRef(onKey);
   keys.current = onKey;
@@ -280,136 +348,170 @@ export function Start() {
   };
 
   const chats = state && chatLine(state.chats);
+  const none = !!state && !recents.length;
   return (
     <div className="start" ref={page}>
-      <div className="app-backdrop" aria-hidden="true" />
-      <aside className="start-side">
-        <div className="start-brand" data-piece>
-          <Mark size={30} />
-          Superpencil
-        </div>
-        <button className="app-btn primary" data-piece onClick={blank}>
-          <Plus /> New design <kbd>{key('N')}</kbd>
-        </button>
-        <button className="app-btn" data-piece onClick={open}>
-          <FolderOpen /> Open… <kbd>{key('O')}</kbd>
-        </button>
-
-        <h2 data-piece>Start with a screen</h2>
-        <div className="start-rows">
-          {SIZES.map(s => {
-            const dev = ROBLOX_DEVICES.find(d => d.id === s.id)!;
-            return (
-              <button key={s.id} className="start-row" data-piece title={dev.name} onClick={() => run(() => newDesign({ name: s.file, text: screenDesign(dev) }), 'The design was not made.')}>
-                <span className="start-size">
-                  <i style={{ width: Math.round(dev.w / POINTS_PER_PX), height: Math.round(dev.h / POINTS_PER_PX) }} />
-                </span>
-                <span>{s.label}</span>
-                <span className="meta">
-                  {dev.w} × {dev.h}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-        {recents.length > 0 && (
-          <button className="app-link" data-piece onClick={openExample}>
-            Open the example
-          </button>
-        )}
-
-        <div className="start-foot" data-piece>
-          {chats && (
-            <div className="start-chat">
-              <span>{chats.text}</span>
-              {!chats.connected && (
-                <button className="app-link" onClick={() => openSettings('chats')}>
-                  {state.chats.node ? 'Connect' : 'Set up'}
-                </button>
-              )}
-            </div>
-          )}
-          <button className="icon-btn" title={`Settings (${key(',')})`} aria-label="Settings" onClick={() => openSettings()}>
-            <SlidersHorizontal />
-          </button>
-        </div>
-      </aside>
-
       <main className="start-main">
-        {problem && (
-          <div className="app-problem" role="alert">
-            <span>{problem}</span>
-            <button className="icon-btn" aria-label="Close this message" onClick={() => setProblem('')}>
-              <X />
-            </button>
-          </div>
-        )}
-        {state && !recents.length && <FirstTime open={openExample} />}
-        {recents.length > 0 && (
-          <>
-            <div className="start-head">
-              <h1 data-piece>Recent designs</h1>
-              {recents.length > MANY && (
-                <label className="start-find">
-                  <Search />
-                  <input value={find} placeholder="Find by name or folder" aria-label="Find a recent design" onChange={e => setFind(e.target.value)} />
-                </label>
-              )}
-            </div>
-            {list.length ? (
-              <ul className="frames">
-                {list.map(r => (
-                  <Frame key={r.path} r={r} open={() => run(() => openRecent(r), `${r.name} was not opened.`)} forget={() => forget(r)} />
-                ))}
-              </ul>
+        <div className="start-world">
+          {none && <FirstTime screen={screen} example={openExample} watch={watch} />}
+          {recents.length > 0 && <h1 className="unseen">Recent designs</h1>}
+          {recents.length > 0 &&
+            (list.length ? (
+              <Designs list={list} open={enter} forget={forget} />
             ) : (
               <p className="start-none">
-                No recent design matches “{find.trim()}”.{' '}
+                No design matches “{find.trim()}”.{' '}
                 <button className="app-link" onClick={() => setFind('')}>
                   Show all
                 </button>
               </p>
-            )}
-          </>
-        )}
+            ))}
+        </div>
       </main>
+
+      <aside className="start-side glass" data-piece="side">
+        <div className="start-top">
+          <div className="start-title">
+            <Bucket />
+            <span>Superpencil</span>
+            <h2>Designs</h2>
+          </div>
+          <div className="start-begin">
+            <button className="start-big primary" onClick={blank}>
+              New design <kbd>{key('N')}</kbd>
+            </button>
+            <button className="start-big" onClick={open}>
+              Open… <kbd>{key('O')}</kbd>
+            </button>
+          </div>
+          {!none && (
+            <div className="start-group">
+              <h3>Start with a screen</h3>
+              <div className="start-rows">
+                {SIZES.map(s => (
+                  <button key={s.id} className="start-row" title={device(s.id).name} onClick={() => screen(s)}>
+                    <s.Icon /> {s.label}
+                    <span>
+                      {device(s.id).w} × {device(s.id).h}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          <div className="start-rows">
+            <button className="start-row" onClick={openExample}>
+              <LayoutTemplate /> Open the example <ChevronRight className="end" />
+            </button>
+            <button className="start-row" onClick={watch}>
+              <Play /> Watch the intro <ChevronRight className="end" />
+            </button>
+          </div>
+        </div>
+        {chats && (
+          <div className="start-chat">
+            <i className={chats.connected ? 'on' : ''} />
+            <span>{chats.text}</span>
+            {!chats.connected && (
+              <button className="app-link" onClick={() => openSettings('chats')}>
+                {state.chats.node ? 'Connect' : 'Set up'}
+              </button>
+            )}
+          </div>
+        )}
+      </aside>
+
+      <div className="start-find glass" data-piece="top">
+        {recents.length > 0 && (
+          <label>
+            <Search />
+            <input value={find} placeholder="Search designs" aria-label="Search recent designs" spellCheck={false} onChange={e => setFind(e.target.value)} />
+            <kbd>{key('K')}</kbd>
+          </label>
+        )}
+        <button className="icon-btn" title={`Settings (${key(',')})`} aria-label="Settings" onClick={() => openSettings()}>
+          <Settings2 />
+        </button>
+      </div>
+
+      {problem && (
+        <div className="app-problem glass" role="alert">
+          <span>{problem}</span>
+          <button className="icon-btn" aria-label="Close this message" onClick={() => setProblem('')}>
+            <X />
+          </button>
+        </div>
+      )}
     </div>
   );
 }
 
-function Frame({ r, open, forget }: { r: Recent; open: () => void; forget: () => void }) {
+function Designs({ list, open, forget }: { list: Recent[]; open: (r: Recent, card: HTMLElement) => void; forget: (r: Recent) => void }) {
+  const box = useRef<HTMLUListElement>(null);
+  const room = useRoom(box);
+  const [shapes, setShapes] = useState(storedShapes);
+  const { tiles, height } = useMemo(() => layRows(list.map(r => shown(shapes[r.path])), room.w, clamp(room.h * 0.44, 200, 560), clamp(room.h * 0.27, 150, 340)), [list, shapes, room.w, room.h]);
+  /** A picture has arrived: the design gets its shape. */
+  const learn = (path: string, ratio: number) => {
+    if (!ratio || Math.abs((shapes[path] ?? 0) - ratio) < 0.01) return;
+    setShapes(before => {
+      const now = { ...before, [path]: +ratio.toFixed(3) };
+      try {
+        const known = new Set(useAppState.getState().state?.recents.map(r => r.path));
+        localStorage.setItem(SHAPES, JSON.stringify(Object.fromEntries(Object.entries(now).filter(([p]) => known.has(p)))));
+      } catch {
+        /* learned again the next time */
+      }
+      return now;
+    });
+  };
+  return (
+    <ul className="frames" ref={box} style={{ height }}>
+      {list.map((r, i) => (
+        <Frame key={r.path} r={r} at={tiles[i]} learn={learn} open={card => open(r, card)} forget={() => forget(r)} />
+      ))}
+    </ul>
+  );
+}
+
+const placed = (t: Tile): React.CSSProperties => ({ left: t.x, top: t.y - 26, width: t.w, height: t.h + 26 });
+
+function Frame({ r, at, learn, open, forget }: { r: Recent; at: Tile; learn: (path: string, ratio: number) => void; open: (card: HTMLElement) => void; forget: () => void }) {
   const box = useRef<HTMLSpanElement>(null);
   const picture = usePicture(r, box);
   const ext = r.name.match(/\.s?pen$/i)?.[0] ?? '';
   const name = ext ? r.name.slice(0, -ext.length) : r.name;
   const about = (
     <>
-      <span className="frame-name">
-        {name}
-        {ext.toLowerCase() === '.pen' && <small>.pen</small>}
+      <span className="start-label">
+        <span className="frame-name">
+          {name}
+          {ext.toLowerCase() === '.pen' && <small>.pen</small>}
+        </span>
+        <span className="frame-dir">{shortDir(r.dir)}</span>
+        <span className="frame-when">{when(r.t)}</span>
       </span>
       <span className="frame-picture" ref={box}>
-        {picture ? <img src={picture} alt="" draggable={false} /> : r.exists ? <Mark size={34} /> : <span>Moved or deleted</span>}
+        {picture ? <img src={picture} alt="" draggable={false} onLoad={e => learn(r.path, e.currentTarget.naturalWidth / e.currentTarget.naturalHeight)} /> : r.exists ? <Mark size={Math.min(64, at.h * 0.3)} /> : null}
         {r.exists && <Handles />}
-      </span>
-      <span className="frame-about">
-        <span className="frame-dir">{shortDir(r.dir)}</span>
-        <span>{when(r.t)}</span>
       </span>
     </>
   );
   if (!r.exists)
     return (
-      <li className="frame missing" title={r.path} data-piece>
+      <li className="frame missing" title={r.path} style={placed(at)} data-piece>
         <div className="frame-body">{about}</div>
-        <button className="app-btn small" onClick={forget}>
-          Remove from list
-        </button>
+        <div className="frame-lost">
+          <span>Moved or deleted</span>
+          <button className="app-btn small" onClick={forget}>
+            Remove from list
+          </button>
+        </div>
       </li>
     );
   return (
-    <li className="frame" data-piece>
-      <button className="frame-open frame-body" data-path={r.path} title={r.path} onClick={open}>
+    <li className="frame" style={placed(at)} data-piece>
+      <button className="frame-open frame-body" data-path={r.path} title={r.path} onClick={e => open(e.currentTarget)}>
         {about}
       </button>
       <button className="frame-forget icon-btn" title="Remove from list" aria-label={`Remove ${name} from the list`} onClick={forget}>
@@ -419,26 +521,53 @@ function Frame({ r, open, forget }: { r: Recent; open: () => void; forget: () =>
   );
 }
 
-function FirstTime({ open }: { open: () => void }) {
+/** Nothing opened yet: empty screens to start on, and the example. */
+function FirstTime({ screen, example, watch }: { screen: (s: (typeof SIZES)[number]) => void; example: () => void; watch: () => void }) {
+  const label = (name: string, more: string) => (
+    <span className="start-label">
+      <span className="frame-name">{name}</span>
+      <span className="frame-when">{more}</span>
+    </span>
+  );
   return (
     <div className="first">
-      <div className="first-words" data-piece>
-        <h1>No designs yet</h1>
-        <p>What you make or open is listed here. You can also drop a .spen or .pen file on this window.</p>
-      </div>
-      <button className="frame-open frame-body first-example" data-piece onClick={open}>
-        <span className="frame-name">{EXAMPLE}</span>
+      {SIZES.map((s, i) => {
+        const d = device(s.id);
+        return (
+          <button key={s.id} className={`frame-open frame-body first-screen ${s.label.toLowerCase()}`} aria-label={`Start with an empty ${s.label} screen, ${d.w} by ${d.h}`} data-piece onClick={() => screen(s)}>
+            {label(s.label, `${d.w} × ${d.h}`)}
+            <span className="frame-picture" style={{ aspectRatio: `${d.w} / ${d.h}` }}>
+              {i ? (
+                <Plus />
+              ) : (
+                <span className="first-words">
+                  <b>
+                    Your first design
+                    <br />
+                    goes here
+                  </b>
+                  Click a screen to start on it.
+                </span>
+              )}
+              <Handles />
+            </span>
+          </button>
+        );
+      })}
+      <button className="frame-open frame-body first-example" data-piece onClick={example}>
+        {label(EXAMPLE, 'The example, yours to take apart')}
         <span className="frame-picture">
           <img src={examplePicture} alt="" draggable={false} />
           <Handles />
         </span>
       </button>
-      <div className="first-under" data-piece>
-        <p>An example to take apart: two screens of a fishing game. You choose where your copy goes.</p>
-        <button className="app-btn" onClick={open}>
-          Open the example
-        </button>
-      </div>
+      <button className="frame-open frame-body first-film" data-piece onClick={watch}>
+        {label('Watch the intro', '5 seconds')}
+        <span className="frame-picture">
+          <img src={introPicture} alt="" draggable={false} />
+          <Handles />
+        </span>
+      </button>
     </div>
   );
 }

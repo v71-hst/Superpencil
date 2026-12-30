@@ -1,68 +1,66 @@
-// The introduction on the first run: four scenes on one stage (stage.ts), which stays while the camera goes from one to
-// the next. Everything can be skipped, and every choice made here is the real setting. It begins inside the title
-// sequence, whose camera arrives in the first scene, and ends with the start page putting itself together.
+// The introduction on the first run, after the film: dark or light, the AI chats, the canvas. The paint is stage.ts's, on
+// a canvas between two layers of this page: `.intro-under` lies under the paint, `.intro` above it. Everything can be
+// skipped, and every choice made here is the real setting.
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { FolderOpen, Plus, Volume2, VolumeX } from 'lucide-react';
-import { isWheelNotch, setZoomSettings, useZoomSettings, zoomSettings } from '../editor/smoothZoom';
+import { Check, Volume2, VolumeX } from 'lucide-react';
+import { isWheelNotch, useZoomSettings, zoomSettings } from '../editor/smoothZoom';
 import { useStore } from '../editor/store';
-import { SHOW, SPRING, clamp } from './film';
-import { CHATS, ChatAnswer, Choice, NodeMissing, STATES, T3, keepFocus, useConnect, type ChatId } from './Settings';
+import { PAINT, clamp } from './motion';
+import { CHATS, ChatAnswer, NodeMissing, STATES, keepFocus, useConnect, type ChatId } from './Settings';
+import { editorDark, editorLight, examplePicture } from './pictures';
 import { armSound, endSound, play, setSound } from './sound';
-import { burst, calm, closeStage, effect, filmReady, goTo, openStage, playFilm, setLinks, setStageTheme, setView, useStage } from './stage';
-import { Handles, Mark, examplePicture, newBlank, newFromExample } from './Start';
-import { openDesign, setSetting, useAppState, type ThemeChoice } from './state';
+import { calm, closeStage, dropLight, dropRows, fillKey, filmReady, openStage, playFilm, runLight, setHalf, setKeys, setRows, setStageTheme, useStage, type Row } from './stage';
+import { setSetting, useAppState, type AppState, type ThemeChoice } from './state';
 
-type SceneProps = { here: boolean; next: () => void; made: (what: () => Promise<boolean>) => void };
-const SCENES: { name: string; Scene: (p: SceneProps) => React.ReactNode }[] = [
-  { name: 'Moving around', Scene: MoveScene },
-  { name: 'Theme', Scene: ThemeScene },
-  { name: 'AI chats', Scene: ChatScene },
-  { name: 'Start', Scene: StartScene },
-];
-/** How long a scene that is left stays on its way out (app.css, .scene.gone). */
-const LEAVE_MS = 260;
-const middle = (el: Element) => {
-  const r = el.getBoundingClientRect();
-  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-};
-/** Where the last click was: the new theme spreads from there. */
-let pressed: { x: number; y: number } | undefined;
+const STEPS = 3;
+/** How long a step that is left stays on its way out: the paint needs it. The words are gone sooner (app.css). */
+const LEAVE_MS = 650;
 
 export function Onboarding() {
   const state = useAppState(s => s.state);
   const start = useAppState(s => s.start);
   const doc = useStore(s => !!s.doc);
   const theme = useStore(s => s.uiTheme);
-  const { phase, arrived, replay } = useStage();
+  const { phase, replay } = useStage();
   const [open, setOpen] = useState(false);
   const [leaving, setLeaving] = useState(false);
-  const due = start && !doc && !!state && (replay || state.settings.onboarded !== true);
+  /** Set when the film was asked for by itself. */
+  const only = useRef(false);
 
-  // Begin: at the end of the film if it is running, else on the bare stage.
+  useEffect(() => setStageTheme(theme), [theme, open]);
+
   useLayoutEffect(() => {
     if (open || !start || doc || !state) return;
-    if (due) {
-      setOpen(true);
-      if (replay) {
-        useStage.setState({ replay: false });
-        playFilm(theme);
-      } else if (phase === 'off') openStage(theme);
+    if (replay) {
+      only.current = replay === 'film';
+      useStage.setState({ replay: false });
+      setSound(state.settings.sound !== false);
+      armSound(); // it was a click that asked for it
+      playFilm();
       filmReady();
-    } else if (phase === 'film' && !arrived) filmReady();
-    else if (phase !== 'off' && arrived) closeStage(true); // introduced before: from the title straight to the start page
-  }, [open, due, phase, arrived, start, doc, !state]);
+      if (!only.current) setOpen(true);
+    } else if (only.current || state.settings.onboarded === true) {
+      if (phase === 'film') filmReady();
+      else if (phase === 'stage') {
+        only.current = false;
+        closeStage(true); // from the film straight to the start page
+        endSound();
+      }
+    } else {
+      setOpen(true);
+      if (phase === 'off') openStage();
+      else filmReady();
+    }
+  }, [open, replay, phase, start, doc, !state]);
 
   // A design has come: there is something better to look at.
   useLayoutEffect(() => {
     if (!doc) return;
+    only.current = false;
     if (useStage.getState().phase !== 'off') closeStage(false);
-    if (open) {
-      setOpen(false);
-      endSound();
-    }
+    if (open) setOpen(false);
+    endSound();
   }, [doc]);
-
-  useEffect(() => setStageTheme(theme, pressed), [theme]);
 
   const finish = useCallback(() => {
     setLeaving(true);
@@ -76,240 +74,306 @@ export function Onboarding() {
         endSound();
         setTimeout(() => document.activeElement === document.body && document.querySelector<HTMLElement>('.start .frame-open')?.focus({ preventScroll: true }), 0);
       },
-      calm() ? 0 : SHOW.gather * 1000,
+      calm() ? 0 : 320,
     );
   }, []);
 
-  if (!open || !arrived) return null;
-  return <Intro leaving={leaving} finish={finish} />;
+  if (!open || (phase === 'film' && !leaving) || !state) return null;
+  return <Intro leaving={leaving} finish={finish} state={state} />;
 }
 
-function Intro({ leaving, finish }: { leaving: boolean; finish: () => void }) {
+type StepProps = { here: boolean; next: () => void; back: () => void; state: AppState };
+
+function Intro({ leaving, finish, state }: { leaving: boolean; finish: () => void; state: AppState }) {
   const [step, setStep] = useState(0);
   const [gone, setGone] = useState<number | null>(null);
-  const [problem, setProblem] = useState('');
-  const sound = useAppState(s => s.state?.settings.sound !== false);
-  const box = useRef<HTMLDivElement>(null);
-  const busy = useRef(false);
-  const last = step === SCENES.length - 1;
+  /** What the paint covers in the first step: nothing, half, everything. */
+  const [light, setLight] = useState(0.5);
+  const [grab, setGrab] = useState(false);
+  const flat = useStage(s => s.flat);
+  const sound = state.settings.sound !== false;
+  const box = useRef<HTMLDivElement>(null), under = useRef<HTMLDivElement>(null);
+  const there = (i: number) => i === step || i === gone;
 
   useEffect(() => setSound(sound), [sound]);
   useEffect(() => {
-    goTo(step);
-    box.current?.querySelector<HTMLElement>('.scene:not(.gone) h1')?.focus({ preventScroll: true });
+    box.current?.querySelector<HTMLElement>('.step:not(.gone) h1')?.focus({ preventScroll: true });
     if (gone === null) return;
     const t = setTimeout(() => setGone(null), LEAVE_MS);
     return () => clearTimeout(t);
   }, [step]);
 
   const go = (to: number) => {
-    if (to < 0 || to >= SCENES.length || to === step) return;
-    setProblem('');
+    if (to < 0 || to === step) return;
+    if (to >= STEPS) return finish();
     setGone(step);
     setStep(to);
     play('step');
   };
-  const next = () => (last ? finish() : go(step + 1));
-
-  /** Something was chosen that ends in a design. The introduction is over once there is one. */
-  const made = async (what: () => Promise<boolean>) => {
-    if (busy.current) return;
-    busy.current = true;
-    setProblem('');
-    try {
-      if (await what()) {
-        setSetting('onboarded', true).catch(() => undefined);
-        setTimeout(() => !useStore.getState().doc && finish(), 3000);
-      }
-    } catch (e) {
-      setProblem(e instanceof Error ? e.message : String(e));
-    }
-    busy.current = false;
-  };
-
   const onKey = (e: React.KeyboardEvent<HTMLElement>) => {
     keepFocus(e);
-    const on = e.target as HTMLElement;
     if (e.key === 'Escape') finish();
-    else if (e.key === 'Enter' && !on.closest('button')) next();
+    else if (e.key === 'Enter' && !(e.target as HTMLElement).closest('button')) go(step + 1);
     else return;
     e.preventDefault();
   };
 
+  const props = (i: number): StepProps => ({ here: i === step && !leaving, next: () => go(i + 1), back: () => go(i - 1), state });
+  const layer = 'intro-layer' + (leaving ? ' leaving' : '') + (flat ? ' flat' : '');
   return (
-    <div
-      className={'intro' + (leaving ? ' leaving' : '')}
-      role="dialog"
-      aria-modal="true"
-      aria-label="Introduction"
-      ref={box}
-      style={{ '--spring': SPRING } as React.CSSProperties}
-      onKeyDown={onKey}
-      onPointerDownCapture={e => {
-        pressed = { x: e.clientX, y: e.clientY };
-        armSound();
-      }}
-      onKeyDownCapture={armSound}
-    >
-      <div className="intro-top">
-        <button className="icon-btn" aria-pressed={!sound} title={sound ? 'Turn sound off' : 'Turn sound on'} aria-label={sound ? 'Turn sound off' : 'Turn sound on'} onClick={() => setSetting('sound', !sound).catch(() => undefined)}>
-          {sound ? <Volume2 /> : <VolumeX />}
-        </button>
-        <button className="app-btn small" onClick={finish}>
-          Skip
-        </button>
-      </div>
-
-      {SCENES.map(({ name, Scene }, i) =>
-        i === step || i === gone ? (
-          <div key={name} className={'scene' + (i === gone && i !== step ? ' gone' : '')} style={{ '--way': (i === step ? step - (gone ?? step - 1) : step - i) >= 0 ? 1 : -1 } as React.CSSProperties} aria-hidden={i !== step || undefined} {...(i !== step ? { inert: '' } : {})}>
-            <Scene here={i === step} next={next} made={made} />
+    <>
+      <div className={'intro-under ' + layer} ref={under} aria-hidden="true">
+        <div className="intro-dots" />
+        {there(2) && (
+          <div className={'play-view' + (step === 2 ? '' : ' gone')}>
+            <div className="play-world">
+              <span className="play-label">Tackle shop</span>
+              <img src={examplePicture} alt="" draggable={false} />
+            </div>
           </div>
-        ) : null,
-      )}
-
-      <div className="intro-foot">
-        <PenLine at={step} />
-        {problem && (
-          <span className="intro-problem" role="alert">
-            {problem}
-          </span>
         )}
-        <div className="intro-go">
-          {step > 0 && (
-            <button className="app-btn" onClick={() => go(step - 1)}>
-              Back
-            </button>
-          )}
-          <button className="app-btn primary glows" onClick={next}>
-            {last ? 'Go to the start page' : 'Next'}
+        {there(0) && <Room look="dark" here={step === 0} />}
+      </div>
+      <div
+        className={'intro ' + layer + (grab ? ' grab' : '')}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Introduction"
+        ref={box}
+        data-paint={step === 0 ? (light === 0.5 ? 'half' : light ? 'light' : 'dark') : undefined}
+        onKeyDown={onKey}
+        onPointerDownCapture={armSound}
+        onKeyDownCapture={armSound}
+      >
+        {there(0) && <ThemeStep key="theme" {...props(0)} light={light} setLight={setLight} />}
+        {there(1) && <ChatStep key="chats" {...props(1)} />}
+        {there(2) && <CanvasStep key="canvas" {...props(2)} front={box} under={under} setGrab={setGrab} />}
+        <span className="intro-count" aria-live="polite">
+          {step + 1} of {STEPS}
+        </span>
+        <div className="intro-top">
+          <button className="icon-btn" aria-pressed={!sound} title={sound ? 'Turn sound off' : 'Turn sound on'} aria-label={sound ? 'Turn sound off' : 'Turn sound on'} onClick={() => setSetting('sound', !sound).catch(() => undefined)}>
+            {sound ? <Volume2 /> : <VolumeX />}
+          </button>
+          <button className="intro-skip" onClick={finish}>
+            Skip
           </button>
         </div>
       </div>
-    </div>
-  );
-}
-
-/** How far you are: a line that the pen draws from point to point. */
-function PenLine({ at }: { at: number }) {
-  const n = SCENES.length - 1, wave = 'M10 16C30 2 54 2 74 16C94 30 118 30 138 16C158 2 182 2 202 16';
-  return (
-    <div className="pen-line" role="img" aria-label={`Step ${at + 1} of ${SCENES.length}: ${SCENES[at].name}`}>
-      <svg width="212" height="32" viewBox="0 0 212 32" aria-hidden="true">
-        <path className="pen-rest" d={wave} />
-        <path className="pen-done" d={wave} pathLength={n} strokeDasharray={`${n} ${n}`} style={{ strokeDashoffset: n - at }} />
-        {SCENES.map((s, i) => (
-          <rect key={s.name} className={i <= at ? 'on' : ''} x={10 + 64 * i - 4} y={12} width={8} height={8} />
-        ))}
-      </svg>
-      <i className="pen-head" style={{ offsetPath: `path('${wave}')`, offsetDistance: `${(at / n) * 100}%` } as React.CSSProperties} />
-      <span>{SCENES[at].name}</span>
-    </div>
-  );
-}
-
-const Words = ({ title, children }: { title: string; children: React.ReactNode }) => (
-  <div className="scene-words">
-    <h1 tabIndex={-1}>{title}</h1>
-    {children}
-  </div>
-);
-
-// ---------- 1: the canvas ----------
-
-/** Positions on the little canvas, in its own units: the paper tag, the outline on it, and where the lure lies at first. */
-const TAG = { x: 262, y: 0 }, SLOT = { x: 286, y: 76 }, LURE = { x: 0, y: 236 };
-const EXTENT = { w: 552, h: 384 };
-const REACH = 78;
-
-function Lure() {
-  return (
-    <svg viewBox="0 0 240 130" width="240" height="130" aria-hidden="true">
-      <g fill="none" stroke="#8fa3a8" strokeWidth="4" strokeLinecap="round">
-        <path d="M92 86V102C92 118 114 118 114 102V97M158 78V96C158 110 178 110 178 96V91" />
-        <circle cx="12" cy="56" r="6.5" strokeWidth="3.5" />
-      </g>
-      <path fill="#2f8c8a" d="M186 58C202 52 216 42 230 28C224 48 224 68 230 88C216 76 202 64 186 58ZM20 58C52 22 118 16 168 42C180 48 188 54 196 58C188 64 178 72 164 78C116 100 52 94 20 58Z" />
-      <path fill="#e9f2d0" d="M20 58C62 72 132 74 196 58C188 64 178 72 164 78C116 100 52 94 20 58Z" />
-      <path fill="none" stroke="#00000040" strokeWidth="4" strokeLinecap="round" d="M74 38C84 50 84 66 74 80" />
-      <path fill="#00000038" d="M100 46a6 6 0 1 0 12 0a6 6 0 1 0-12 0M125 42a5 5 0 1 0 10 0a5 5 0 1 0-10 0M146 49a4 4 0 1 0 8 0a4 4 0 1 0-8 0" />
-      <circle cx="50" cy="51" r="9" fill="#fff8e6" />
-      <circle cx="49" cy="51" r="4.5" fill="#12191c" />
-    </svg>
-  );
-}
-
-function MoveScene({ here }: SceneProps) {
-  const zoom = useZoomSettings();
-  const [done, setDone] = useState<{ hang?: true; zoom?: true; move?: true }>({});
-  const did = useCallback((what: 'hang' | 'zoom' | 'move') => {
-    setDone(d => {
-      if (d[what]) return d;
-      if (what !== 'hang') play('tick');
-      return { ...d, [what]: true };
-    });
-  }, []);
-  const [asked, setAsked] = useState(0);
-  /** `again`: how often the user should have looked here; each time the line shakes its head. */
-  const task = (what: 'hang' | 'zoom' | 'move', text: React.ReactNode, again = 0) => (
-    <li key={what + again} className={(done[what] ? 'done' : '') + (again ? ' again' : '')}>
-      <i />
-      <span>{text}</span>
-    </li>
-  );
-  return (
-    <>
-      <Words title="This is your canvas">
-        <p>Everything you draw lies on one like it. Take the lure and hang it on its tag.</p>
-        <ul className="tasks">
-          {task('hang', 'Drag the lure to the tag')}
-          {task('zoom', zoom.wheelZooms ? 'Turn the wheel to zoom' : <><kbd>Ctrl</kbd> and the wheel zoom</>)}
-          {task('move', <>{zoom.wheelZooms ? <><kbd>Ctrl</kbd> and the wheel</> : 'The wheel'}, or <kbd>Space</kbd> and dragging, move</>, asked)}
-        </ul>
-        <div className="scene-options">
-          <Choice
-            label="What the mouse wheel does"
-            value={zoom.wheelZooms ? 'zoom' : 'move'}
-            options={[
-              { value: 'move', label: 'Wheel moves' },
-              { value: 'zoom', label: 'Wheel zooms' },
-            ]}
-            onChange={v => setZoomSettings({ wheelZooms: v === 'zoom' })}
-          />
-          <Choice
-            label="How the canvas moves"
-            value={zoom.classic ? 'classic' : 'smooth'}
-            options={[
-              { value: 'smooth', label: 'Glides' },
-              { value: 'classic', label: 'Instant' },
-            ]}
-            onChange={v => setZoomSettings({ classic: v === 'classic' })}
-          />
-        </div>
-      </Words>
-      <Playground here={here} did={did} missed={() => setAsked(n => n + 1)} />
     </>
   );
 }
 
-function Playground({ here, did, missed }: { here: boolean; did: (what: 'hang' | 'zoom' | 'move') => void; missed: () => void }) {
-  const box = useRef<HTMLDivElement>(null);
-  const world = useRef<HTMLDivElement>(null);
-  const lure = useRef<HTMLButtonElement>(null);
-  const [near, setNear] = useState(false);
-  const [hung, setHung] = useState(false);
-  const [grab, setGrab] = useState(false);
-  const at = useRef({ ...LURE });
-  /** The view, where it is going, and where it began. */
-  const cam = useRef({ x: 0, y: 0, k: 1, tx: 0, ty: 0, tk: 1, x0: 0, y0: 0, k0: 1, raf: 0, last: 0 });
+const Step = ({ name, here, children }: { name: string; here: boolean; children: React.ReactNode }) => (
+  <div className={`step ${name}${here ? '' : ' gone'}`} aria-hidden={!here || undefined} {...(here ? {} : { inert: '' })}>
+    {children}
+  </div>
+);
+
+// ---------- 1: dark or light ----------
+
+const Room = React.forwardRef<HTMLDivElement, { look: 'dark' | 'light'; here: boolean }>(({ look, here }, ref) => (
+  <div className={`room ${look}${here ? '' : ' gone'}`} ref={ref} aria-hidden="true">
+    <img src={look === 'dark' ? editorDark : editorLight} alt="" draggable={false} />
+    <b>{look === 'dark' ? 'Dark' : 'Light'}</b>
+  </div>
+));
+
+function ThemeStep({ here, next, state, light, setLight }: StepProps & { light: number; setLight: (v: number) => void }) {
+  const chosen = state.settings.theme as ThemeChoice | undefined;
+  const now = useStore(s => s.uiTheme);
+  const half = useRef<HTMLDivElement>(null);
+  const [problem, setProblem] = useState('');
+
+  useLayoutEffect(() => {
+    setHalf(half.current);
+    setLight(0.5);
+    runLight(0.5, PAINT.half, 0.12);
+    return dropLight; // by now the page itself is that colour
+  }, []);
+  // Next: the rest of the room follows what was chosen.
+  useEffect(() => {
+    if (!here) runLight(useStore.getState().uiTheme === 'light' ? 1 : 0, 0.55);
+  }, [here]);
+
+  const choose = (v: ThemeChoice) => {
+    setSetting('theme', v).then(
+      () => setProblem(''),
+      e => setProblem(`This will be forgotten when you close the app. ${e instanceof Error ? e.message : e}`),
+    );
+    const to = useStore.getState().uiTheme === 'light' ? 1 : 0;
+    if (to !== light) play(to ? 'flood' : 'drain');
+    setLight(to);
+    runLight(to);
+  };
+  const options: { value: ThemeChoice; name: string }[] = [
+    { value: 'dark', name: 'Dark' },
+    { value: 'light', name: 'Light' },
+    { value: 'system', name: state.platform === 'windows' ? 'Like Windows' : state.platform === 'macos' ? 'Like macOS' : 'Like the system' },
+  ];
+  return (
+    <>
+      <Room look="light" here={here} ref={half} />
+      <Step name="theme" here={here}>
+        <h1 className="unseen" tabIndex={-1}>
+          Dark or light
+        </h1>
+        {problem && (
+          <p className="step-problem" role="alert">
+            {problem}
+          </p>
+        )}
+        <div className="pill">
+          <div role="group" aria-label="Theme">
+            {options.map(o => (
+              <button key={o.value} aria-pressed={(chosen ?? now) === o.value} onClick={() => choose(o.value)}>
+                {o.name}
+              </button>
+            ))}
+          </div>
+          <button className="go" onClick={next}>
+            Next
+          </button>
+        </div>
+      </Step>
+    </>
+  );
+}
+
+// ---------- 2: AI chats ----------
+
+type Line = { id: ChatId | 't3'; name: string; on: boolean; said: string; can: boolean };
+
+/** The rows, in the order of stage.ts: the second is reached through the first when that is connected. */
+function lines(chats: AppState['chats']): Line[] {
+  const of = (id: ChatId): Line => {
+    const c = CHATS.find(x => x.id === id)!, state = chats[c.key];
+    const on = chats.node && state === 'connected';
+    return { id, name: c.name, on, can: chats.node && state === 'available', said: state === 'missing' ? 'Not on this computer' : chats.node ? STATES[state] : 'Needs Node.js' };
+  };
+  const code = of('claude-code'), codex = of('codex'), through = code.on ? code : codex.on ? codex : null;
+  return [code, { id: 't3', name: 'T3 Code', on: !!through, can: false, said: through ? `Works through ${through.name}` : 'Needs Claude Code or Codex' }, of('claude-desktop'), codex];
+}
+
+function ChatStep({ here, next, back, state }: StepProps) {
+  const { busy, answer, connect } = useConnect();
+  const [held, setHeld] = useState<ChatId | null>(null);
+  const [painted, setPainted] = useState<Record<string, boolean>>({});
+  const [, moved] = useState(0);
+  const list = useRef<HTMLDivElement>(null);
+  const all = lines(state.chats);
+
+  // The paint is told where the rows are and how each of them stands, whenever something about it may have changed.
+  useLayoutEffect(() => {
+    if (!here || !list.current) return;
+    const rows = [...list.current.children].map((el, i): Row => {
+      const r = el.getBoundingClientRect(), l = all[i];
+      return { box: [r.left + r.width / 2, r.top + r.height / 2, r.width / 2, r.height / 2], state: l.on ? 'on' : l.id === busy || l.id === held ? 'reaching' : 'off', dim: !l.on && !l.can };
+    });
+    setRows(rows, all[0].on ? [0, 1] : null, i => {
+      setPainted(p => ({ ...p, [all[i].id]: true }));
+      play('land');
+    });
+  });
+  useEffect(() => {
+    if (!here) return dropRows();
+    const again = () => moved(n => n + 1);
+    const eye = new ResizeObserver(again);
+    eye.observe(list.current!);
+    window.addEventListener('resize', again);
+    return () => {
+      eye.disconnect();
+      window.removeEventListener('resize', again);
+    };
+  }, [here]);
+  useEffect(() => dropRows, []);
+  useEffect(() => {
+    if (!held) return;
+    const off = () => setHeld(null);
+    window.addEventListener('pointerup', off);
+    window.addEventListener('pointercancel', off);
+    return () => {
+      window.removeEventListener('pointerup', off);
+      window.removeEventListener('pointercancel', off);
+    };
+  }, [held]);
+
+  return (
+    <Step name="chats" here={here}>
+      <div className="words">
+        <h1 tabIndex={-1}>
+          Let your
+          <br />
+          AI chat in
+        </h1>
+        <p>It opens your designs, changes them while you watch, and looks at the result.</p>
+        {!state.chats.node && <NodeMissing />}
+      </div>
+      <div className="chat-rows" ref={list}>
+        {all.map(l => (
+          <div key={l.id} className={'chat-row' + (l.on && painted[l.id] ? ' painted' : '') + (!l.on && !l.can ? ' dim' : '')}>
+            <b>{l.name}</b>
+            {l.can ? (
+              <button className="soft-btn" disabled={!!busy} onPointerDown={() => setHeld(l.id as ChatId)} onClick={() => connect(l.id as ChatId)}>
+                {busy === l.id ? 'Connecting…' : 'Connect'}
+              </button>
+            ) : (
+              <span>
+                {l.said}
+                {l.on && <Check aria-hidden="true" />}
+              </span>
+            )}
+            {answer?.id === l.id && <ChatAnswer answer={answer} />}
+          </div>
+        ))}
+      </div>
+      <div className="step-foot">
+        <button className="soft-btn" onClick={back}>
+          Back
+        </button>
+        <button className="go" onClick={next}>
+          Next
+        </button>
+      </div>
+    </Step>
+  );
+}
+
+// ---------- 3: the canvas ----------
+
+const DOT = 24;
+
+function CanvasStep({ here, next, back, state, front, under, setGrab }: StepProps & { front: React.RefObject<HTMLDivElement>; under: React.RefObject<HTMLDivElement>; setGrab: (v: boolean) => void }) {
+  const wheelZooms = useZoomSettings().wheelZooms;
+  const space = useRef<HTMLDivElement>(null), ctrl = useRef<HTMLDivElement>(null);
+  const [done, setDone] = useState([false, false]);
+  const [asked, setAsked] = useState(0);
+  /** The view, and where it is going. */
+  const cam = useRef({ x: 0, y: 0, k: 1, tx: 0, ty: 0, tk: 1, raf: 0, last: 0 });
+  const filled = useRef([0, 0]);
+
+  /** Using a key fills it; full, it has been understood. */
+  const use = (i: number, more: number) => {
+    const f = filled.current, before = f[i];
+    if (before >= 1) return;
+    f[i] = Math.min(1, before + more);
+    fillKey(i, f[i]);
+    // the word turns as the paint passes under it, not when the key is full
+    if (f[i] >= 0.5) (i ? ctrl : space).current?.classList.add('inked');
+    if (f[i] < 1) return;
+    setDone(d => d.map((x, j) => x || j === i));
+    play('full');
+  };
 
   const show = () => {
-    const c = cam.current, r = box.current!.getBoundingClientRect();
-    world.current!.style.transform = `translate(${c.x}px, ${c.y}px) scale(${c.k})`;
-    if (!here || (c.x === c.x0 && c.y === c.y0 && c.k === c.k0)) return;
-    // The dots of the whole stage go along: the one in the middle of the window belongs to a place of this canvas.
-    const mx = innerWidth / 2 - r.left, my = innerHeight / 2 - r.top;
-    setView({ x: c.x + ((mx - c.x0) / c.k0) * c.k - mx, y: c.y + ((my - c.y0) / c.k0) * c.k - my, k: c.k / c.k0 });
+    const c = cam.current, world = under.current?.querySelector<HTMLElement>('.play-world'), dots = under.current?.querySelector<HTMLElement>('.intro-dots');
+    if (world) world.style.transform = `translate(${c.x}px, ${c.y}px) scale(${c.k})`;
+    if (!dots) return;
+    let step = DOT * c.k;
+    while (step < 16) step *= 2;
+    while (step > 40) step /= 2;
+    dots.style.backgroundSize = `${step}px ${step}px`;
+    dots.style.backgroundPosition = `${c.x}px ${c.y}px`;
   };
   const glide = (now: number) => {
     const c = cam.current, dt = c.last ? Math.min(0.05, (now - c.last) / 1000) : 0.016;
@@ -325,362 +389,139 @@ function Playground({ here, did, missed }: { here: boolean; did: (what: 'hang' |
   const move = () => {
     if (!cam.current.raf) cam.current.raf = requestAnimationFrame(glide);
   };
-  /** The lure's place; dragged fast, it leans back. */
-  const put = (lean = 0) => {
-    lure.current!.style.transform = `translate(${at.current.x}px, ${at.current.y}px) rotate(${lean}deg)`;
-  };
 
+  // The keys: where they are, for the paint.
   useLayoutEffect(() => {
-    const fit = () => {
-      const c = cam.current, r = box.current!.getBoundingClientRect();
-      const k = clamp(Math.min((r.width - 24) / EXTENT.w, (r.height - 24) / EXTENT.h), 0.4, 1.35) || 1;
-      c.k = c.tk = c.k0 = k;
-      c.x = c.tx = c.x0 = (r.width - EXTENT.w * k) / 2;
-      c.y = c.ty = c.y0 = (r.height - EXTENT.h * k) / 2;
-      show();
-    };
-    fit();
-    put();
-    window.addEventListener('resize', fit);
-    return () => {
-      window.removeEventListener('resize', fit);
-      cancelAnimationFrame(cam.current.raf);
-      setView(null);
-    };
-  }, []);
+    if (!here) return setKeys([]);
+    const place = () =>
+      setKeys(
+        [space, ctrl].map(k => {
+          const r = k.current!.getBoundingClientRect();
+          return [r.left + r.width / 2, r.top + r.height / 2, r.width / 2, r.height / 2];
+        }),
+      );
+    place();
+    window.addEventListener('resize', place);
+    return () => window.removeEventListener('resize', place);
+  }, [here, wheelZooms]);
+  // Leaving: the canvas goes back to where it was, under the next step.
   useEffect(() => {
     if (here) return;
-    cancelAnimationFrame(cam.current.raf);
-    setView(null);
+    Object.assign(cam.current, { tx: 0, ty: 0, tk: 1 });
+    move();
   }, [here]);
-
-  const hang = () => {
-    if (hung) return;
-    at.current = { ...SLOT };
-    setHung(true);
-    setNear(false);
-    put();
-    setTimeout(
-      () => {
-        if (!lure.current) return;
-        const m = middle(lure.current);
-        burst(m.x, m.y, true);
-        play('snap');
-        did('hang');
-      },
-      calm() ? 0 : 130,
-    );
-  };
+  useEffect(
+    () => () => {
+      cancelAnimationFrame(cam.current.raf);
+      Object.assign(cam.current, { x: 0, y: 0, k: 1 });
+      show();
+      setKeys([]);
+      setGrab(false);
+    },
+    [],
+  );
 
   // Wheel, and Space with dragging, as on the real canvas (ui/Canvas.tsx).
+  const spaced = useRef(false);
   useEffect(() => {
-    const el = box.current!;
+    const el = front.current;
+    if (!here || !el) return;
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
-      const c = cam.current, set = zoomSettings(), ctrl = e.ctrlKey || e.metaKey;
-      const zooms = !set.wheelZooms ? ctrl : ctrl ? e.shiftKey || !isWheelNotch(e) : !e.shiftKey;
+      const c = cam.current, set = zoomSettings(), mod = e.ctrlKey || e.metaKey;
+      const zooms = !set.wheelZooms ? mod : mod ? e.shiftKey || !isWheelNotch(e) : !e.shiftKey;
       const lines = e.deltaMode === 1 ? 33 : 1;
       if (zooms) {
         const notch = isWheelNotch(e) && !set.classic;
         const f = clamp(notch ? (1 + set.wheelStep) ** ((-e.deltaY * lines) / 100) : Math.exp(-e.deltaY * lines * 0.0035), 0.4, 2.5);
-        const r = el.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, to = clamp(c.tk * f, c.k0 * 0.4, c.k0 * 4);
-        c.tx = x - ((x - c.tx) / c.tk) * to, c.ty = y - ((y - c.ty) / c.tk) * to, c.tk = to;
-        did('zoom');
-      } else {
-        c.tx -= (e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX) * lines, c.ty -= (e.shiftKey && !e.deltaX ? 0 : e.deltaY) * lines;
-        did('move');
-      }
+        const to = clamp(c.tk * f, 0.3, 5);
+        c.tx = e.clientX - ((e.clientX - c.tx) / c.tk) * to, c.ty = e.clientY - ((e.clientY - c.ty) / c.tk) * to;
+        use(1, Math.abs(Math.log(to / c.tk)) / 0.75);
+        c.tk = to;
+      } else c.tx -= (e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX) * lines, c.ty -= (e.shiftKey && !e.deltaX ? 0 : e.deltaY) * lines;
       move();
     };
-    el.addEventListener('wheel', wheel, { passive: false });
-    return () => el.removeEventListener('wheel', wheel);
-  }, []);
-  const space = useRef(false);
-  useEffect(() => {
-    if (!here) return;
     const key = (e: KeyboardEvent) => {
       if (e.code !== 'Space') return;
       // On a button that was reached with Tab, Space presses it.
       if ((e.target as Element | null)?.closest?.('button:focus-visible')) return;
       e.preventDefault();
-      space.current = e.type === 'keydown';
-      setGrab(space.current);
+      if (e.repeat) return;
+      spaced.current = e.type === 'keydown';
+      setGrab(spaced.current);
     };
+    const down = (e: PointerEvent) => {
+      const pans = spaced.current || e.button === 1;
+      if ((e.target as Element).closest('button') || (!pans && e.button !== 0)) return;
+      e.preventDefault();
+      const c = cam.current;
+      let x = e.clientX, y = e.clientY, far = 0;
+      const on = (m: PointerEvent) => {
+        const dx = m.clientX - x, dy = m.clientY - y;
+        far += Math.hypot(dx, dy);
+        (x = m.clientX), (y = m.clientY);
+        if (!pans) return;
+        c.x = c.tx = c.tx + dx, c.y = c.ty = c.ty + dy;
+        show();
+        use(0, Math.hypot(dx, dy) / 420);
+      };
+      const off = () => {
+        window.removeEventListener('pointermove', on);
+        window.removeEventListener('pointerup', off);
+        window.removeEventListener('pointercancel', off);
+        if (!pans && far > 24) setAsked(n => n + 1); // dragging alone moves nothing: the key that is missing shakes its head
+      };
+      window.addEventListener('pointermove', on);
+      window.addEventListener('pointerup', off);
+      window.addEventListener('pointercancel', off);
+    };
+    el.addEventListener('wheel', wheel, { passive: false });
+    el.addEventListener('pointerdown', down);
     window.addEventListener('keydown', key);
     window.addEventListener('keyup', key);
     return () => {
+      el.removeEventListener('wheel', wheel);
+      el.removeEventListener('pointerdown', down);
       window.removeEventListener('keydown', key);
       window.removeEventListener('keyup', key);
+      spaced.current = false;
     };
   }, [here]);
 
-  const pan = (e: React.PointerEvent<HTMLElement>) => {
-    const pans = space.current || e.button === 1;
-    if (!pans && e.button !== 0) return;
-    e.preventDefault();
-    const c = cam.current, sx = e.clientX, sy = e.clientY, fx = c.tx, fy = c.ty, el = e.currentTarget;
-    let told = false;
-    el.setPointerCapture?.(e.pointerId);
-    const on = (m: PointerEvent) => {
-      if (pans) {
-        c.x = c.tx = fx + m.clientX - sx, c.y = c.ty = fy + m.clientY - sy;
-        show();
-        did('move');
-      } else if (!told && Math.hypot(m.clientX - sx, m.clientY - sy) > 24) {
-        told = true;
-        missed(); // dragging alone does not move the canvas: the line that says what does shakes its head
-      }
-    };
-    const off = () => {
-      el.removeEventListener('pointermove', on);
-      el.removeEventListener('pointerup', off);
-      el.removeEventListener('pointercancel', off);
-    };
-    el.addEventListener('pointermove', on);
-    el.addEventListener('pointerup', off);
-    el.addEventListener('pointercancel', off);
-  };
-
-  const drag = (e: React.PointerEvent<HTMLButtonElement>) => {
-    if (space.current || e.button !== 0) return; // that is panning
-    e.stopPropagation();
-    if (hung) return;
-    const el = e.currentTarget, sx = e.clientX, sy = e.clientY, from = { ...at.current };
-    let lx = sx, lean = 0, close = false;
-    el.setPointerCapture?.(e.pointerId);
-    el.classList.add('held');
-    const on = (m: PointerEvent) => {
-      const k = cam.current.k, x = from.x + (m.clientX - sx) / k, y = from.y + (m.clientY - sy) / k;
-      const far = Math.hypot(x - SLOT.x, y - SLOT.y), pull = far < REACH ? 0.55 * (1 - far / REACH) + 0.25 : 0;
-      at.current = { x: x + (SLOT.x - x) * pull, y: y + (SLOT.y - y) * pull };
-      lean = lean * 0.8 + clamp((m.clientX - lx) * 1.1, -16, 16) * 0.2;
-      lx = m.clientX;
-      close = far < REACH;
-      setNear(close);
-      put(calm() ? 0 : lean);
-    };
-    const off = () => {
-      el.removeEventListener('pointermove', on);
-      el.removeEventListener('pointerup', off);
-      el.removeEventListener('pointercancel', off);
-      el.classList.remove('held');
-      if (close) hang();
-      else put();
-    };
-    el.addEventListener('pointermove', on);
-    el.addEventListener('pointerup', off);
-    el.addEventListener('pointercancel', off);
-  };
-  const byKey = (e: React.KeyboardEvent) => {
-    const step = { ArrowLeft: [-16, 0], ArrowRight: [16, 0], ArrowUp: [0, -16], ArrowDown: [0, 16] }[e.key];
-    if (hung || !step) return;
-    e.preventDefault();
-    at.current = { x: at.current.x + step[0], y: at.current.y + step[1] };
-    if (Math.hypot(at.current.x - SLOT.x, at.current.y - SLOT.y) < REACH / 2) hang();
-    else put();
-  };
-
   return (
-    <div className={'play' + (grab ? ' grab' : '')} ref={box} onPointerDown={pan}>
-      <div className="play-world" ref={world}>
-        <div className={'tag' + (hung ? ' alive' : '')} style={{ left: TAG.x, top: TAG.y }}>
-          <span className="play-label">Item tag</span>
-          <svg width="288" height="362" viewBox="0 0 288 362" aria-hidden="true">
-            <path className="tag-paper" fillRule="evenodd" d="M40 0H248L288 40V362H0V40ZM144 24a12 12 0 1 0 0 24a12 12 0 1 0 0-24Z" />
-            {!hung && <path className="tag-slot" d="M44 134C76 98 142 92 192 118C204 124 212 130 220 134C230 128 242 118 254 104C248 124 248 144 254 164C242 152 230 142 220 134C212 140 202 148 188 154C140 176 76 170 44 134Z" />}
-          </svg>
-          <b>Harbour Pike</b>
-          <span className="tag-price">
-            <i /> 240
-          </span>
-        </div>
-        {near && <span className="guides" style={{ left: SLOT.x, top: SLOT.y }} aria-hidden="true" />}
-        <button ref={lure} className={'lure' + (hung ? ' hung' : '')} aria-label={hung ? 'The lure hangs on its tag' : 'Lure: drag it to the tag, or press Enter'} onPointerDown={drag} onKeyDown={byKey} onClick={e => e.detail === 0 && hang()}>
-          <Lure />
-          {!hung && <Handles />}
+    <Step name="canvas" here={here}>
+      <div className="words">
+        <h1 tabIndex={-1}>
+          Grab the
+          <br />
+          canvas
+        </h1>
+        <p>Try both. Each key fills with paint when you have got it.</p>
+        <ul className="keys">
+          <li>
+            <div className={'key wide' + (done[0] ? ' painted' : '')} ref={space}>
+              <span key={asked} className={asked ? 'again' : ''}>
+                Space
+              </span>
+            </div>
+            and drag to move
+          </li>
+          <li>
+            <div className={'key' + (done[1] ? ' painted' : '')} ref={ctrl}>
+              <span>{wheelZooms ? 'Wheel' : state.platform === 'macos' ? '⌘' : 'Ctrl'}</span>
+            </div>
+            {wheelZooms ? 'to zoom' : 'and scroll to zoom'}
+          </li>
+        </ul>
+      </div>
+      <div className="step-foot">
+        <button className="go" onClick={next}>
+          Start designing
+        </button>
+        <button className="soft-btn" onClick={back}>
+          Back
         </button>
       </div>
-    </div>
-  );
-}
-
-// ---------- 2: the theme ----------
-
-const THEMES: { value: ThemeChoice; name: string }[] = [
-  { value: 'dark', name: 'Dark' },
-  { value: 'light', name: 'Light' },
-  { value: 'system', name: 'Like the system' },
-];
-
-function ThemeScene() {
-  const chosen = useAppState(s => s.state?.settings.theme as ThemeChoice | undefined);
-  const now = useStore(s => s.uiTheme);
-  const [problem, setProblem] = useState('');
-  const choose = (v: ThemeChoice, e: React.MouseEvent<HTMLElement>) => {
-    const at = e.detail && e.clientX ? { x: e.clientX, y: e.clientY } : middle(e.currentTarget);
-    pressed = at;
-    const before = useStore.getState().uiTheme;
-    setSetting('theme', v).then(
-      () => setProblem(''),
-      err => setProblem(`This will be forgotten when you close the app. ${err instanceof Error ? err.message : err}`),
-    );
-    if (useStore.getState().uiTheme !== before) play('flood');
-    else effect({ kind: 'ripple', ...at, force: 0.7 });
-  };
-  return (
-    <>
-      <Words title="Dark or light">
-        <p>Only the editor changes. Your designs keep their own colours.</p>
-        {problem && (
-          <p className="chat-answer bad" role="alert">
-            {problem}
-          </p>
-        )}
-      </Words>
-      <div className="tiles" role="group" aria-label="Theme">
-        {THEMES.map(t => (
-          <button key={t.value} className={`tile ${t.value}`} aria-pressed={(chosen ?? now) === t.value} onClick={e => choose(t.value, e)}>
-            <span className="tile-name">{t.name}</span>
-            <span className="tile-picture" aria-hidden="true">
-              {t.value === 'system' ? (
-                <>
-                  <Mini look="dark" />
-                  <Mini look="light" />
-                </>
-              ) : (
-                <Mini look={t.value} />
-              )}
-              <Handles />
-            </span>
-          </button>
-        ))}
-      </div>
-    </>
-  );
-}
-
-/** The editor, very small: the bar, the layers, a design, and the panel. */
-const Mini = ({ look }: { look: 'dark' | 'light' }) => (
-  <span className={`mini ${look}`}>
-    <i className="mini-bar" />
-    <i className="mini-left" />
-    <img src={examplePicture} alt="" draggable={false} />
-    <i className="mini-right" />
-  </span>
-);
-
-// ---------- 3: AI chats ----------
-
-function ChatScene({ here }: SceneProps) {
-  const chats = useAppState(s => s.state?.chats);
-  const app = useRef<HTMLDivElement>(null);
-  const cards = useRef(new Map<ChatId, HTMLDivElement>());
-  const began = useRef(false);
-  const [lit, setLit] = useState<Partial<Record<ChatId, boolean>>>({});
-  const { busy, answer, connect } = useConnect();
-  const connected = CHATS.filter(c => chats?.[c.key] === 'connected').map(c => c.id).join();
-
-  const draw = () => {
-    if (!app.current || !chats?.node) return setLinks([]);
-    const a = app.current.getBoundingClientRect(), stacked = getComputedStyle(app.current).display === 'none';
-    if (stacked) return setLinks([]);
-    setLinks(
-      connected.split(',').filter(Boolean).map((id, i) => {
-        const r = cards.current.get(id as ChatId)!.getBoundingClientRect();
-        return {
-          id,
-          x1: a.right,
-          y1: a.top + a.height / 2,
-          x2: r.left,
-          y2: r.top + r.height / 2,
-          fresh: true,
-          delay: began.current ? 0 : 0.35 + i * 0.16,
-          landed: () => {
-            setLit(l => ({ ...l, [id]: true }));
-            burst(r.left, r.top + r.height / 2, began.current);
-            play('land');
-          },
-        };
-      }),
-    );
-  };
-  // Drawn once the scene has come to rest, and again when a chat is connected or the window changes.
-  useEffect(() => {
-    if (!here) return setLinks([]);
-    const t = setTimeout(
-      () => {
-        draw();
-        began.current = true;
-      },
-      began.current || calm() ? 0 : SHOW.travel * 1000,
-    );
-    const again = () => draw();
-    window.addEventListener('resize', again);
-    return () => {
-      clearTimeout(t);
-      window.removeEventListener('resize', again);
-    };
-  }, [here, connected, chats?.node, answer]);
-  useEffect(() => () => setLinks([]), []);
-
-  return (
-    <>
-      <Words title="Bring your AI chat">
-        <p>A connected chat opens your designs, changes them while you watch, and looks at the result. It uses the account you already have.</p>
-        <p className="aside">{T3}</p>
-        {chats && !chats.node && <NodeMissing />}
-      </Words>
-      <div className="wires">
-        <div className="wires-app" ref={app} aria-hidden="true">
-          <Mark size={44} />
-        </div>
-        <div className="wires-chats">
-          {CHATS.map(c => {
-            const state = chats?.[c.key] ?? 'missing';
-            return (
-              <div key={c.id} className={`chat-node ${state}${lit[c.id] ? ' lit' : ''}`} ref={el => void (el ? cards.current.set(c.id, el) : cards.current.delete(c.id))}>
-                <div className="chat-names">
-                  <b>{c.name}</b>
-                  <span>{state === 'available' ? c.what : STATES[state]}</span>
-                </div>
-                {state === 'available' && (
-                  <button className="app-btn small glows" disabled={!chats?.node || !!busy} onClick={() => connect(c.id)}>
-                    {busy === c.id ? 'Connecting…' : 'Connect'}
-                  </button>
-                )}
-                {answer?.id === c.id && <ChatAnswer answer={answer} />}
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    </>
-  );
-}
-
-// ---------- 4: go ----------
-
-function StartScene({ made }: SceneProps) {
-  return (
-    <>
-      <Words title="Make something">
-        <p>Start here, or go to the start page and look around first. The introduction can be seen again from the settings.</p>
-      </Words>
-      <div className="starts">
-        <button className="start-card example" onClick={() => made(newFromExample)}>
-          <span className="frame-name">Open the example</span>
-          <span className="frame-picture">
-            <img src={examplePicture} alt="" draggable={false} />
-            <Handles />
-          </span>
-        </button>
-        <button className="start-card" onClick={() => made(newBlank)}>
-          <Plus /> New design
-        </button>
-        <button className="start-card" onClick={() => made(() => openDesign())}>
-          <FolderOpen /> Open a design…
-        </button>
-      </div>
-    </>
+    </Step>
   );
 }

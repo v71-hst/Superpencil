@@ -1,5 +1,5 @@
 // The app's page (app.html). This file is small on purpose: something is on screen first, then the editor is fetched.
-// On the very first run that something is the title sequence, which starts here and waits for nobody; the editor loads
+// On the very first run that something is the film (stage.ts), which starts here and waits for nobody; the editor loads
 // underneath. If loading goes wrong, the loading screen says so instead of staying there.
 import titleFont from '@fontsource/inter/files/inter-latin-800-normal.woff2?url';
 import { loadingFailed } from './Loading';
@@ -27,7 +27,7 @@ function firstRun() {
   face.load().then(f => document.fonts.add(f), () => undefined);
   document.getElementById('loading')!.hidden = true;
   document.documentElement.classList.remove('first'); // from here on it is the loading screen like any other time
-  playFilm(document.documentElement.classList.contains('light') ? 'light' : 'dark');
+  playFilm();
 }
 
 firstRun();

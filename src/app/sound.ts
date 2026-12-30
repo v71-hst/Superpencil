@@ -56,18 +56,26 @@ function air(long: number, from: number, to: number, loud: number) {
 }
 
 const SOUNDS = {
+  // The film.
+  pour: () => (air(1.3, 180, 700, 0.5), [0.35, 0.62, 0.8].forEach((at, i) => note(150 + i * 40, at, 0.12, 0.2, 'sine', 300 + i * 60))),
+  splat: () => (note(110, 0, 0.26, 1, 'sine', 42), air(0.22, 1400, 300, 0.7)),
+  gather: () => (air(0.6, 300, 1300, 0.3), note(130, 0.1, 0.55, 0.35, 'sine', 262)),
+  name: () => [392, 523, 659, 784].forEach((hz, i) => note(hz, i * 0.09, 0.7, 0.16, 'triangle')),
+  drip: () => note(900, 0.1, 0.22, 0.25, 'sine', 420),
+  pop: () => (note(260, 0, 0.12, 0.7, 'sine', 520), note(1047, 0.05, 0.4, 0.2, 'triangle')),
+  start: () => (note(120, 0, 0.18, 0.8, 'sine', 60), air(0.9, 220, 1800, 0.55)),
+  // The introduction.
   /** Another step. */
   step: () => (air(0.32, 500, 1900, 0.35), note(660, 0.02, 0.09, 0.18)),
-  /** A thing done. */
-  tick: () => note(880, 0, 0.1, 0.35),
-  /** The lure finds its place. */
-  snap: () => (note(150, 0, 0.12, 0.9, 'sine', 70), note(659, 0.03, 0.22, 0.4, 'triangle'), note(988, 0.09, 0.32, 0.32, 'triangle')),
+  /** Paint runs over the room, or out of it. */
+  flood: () => (air(0.65, 260, 2600, 0.7), note(90, 0.05, 0.5, 0.5, 'sine', 180)),
+  drain: () => (air(0.65, 2200, 240, 0.6), note(180, 0.05, 0.5, 0.5, 'sine', 80)),
   /** A chat is connected. */
   land: () => (note(120, 0, 0.16, 0.8, 'sine', 60), note(523, 0.02, 0.3, 0.32, 'triangle'), note(784, 0.09, 0.42, 0.3, 'triangle')),
-  /** The theme runs over the stage. */
-  flood: () => air(0.65, 260, 2600, 0.7),
+  /** A key is full. */
+  full: () => (note(659, 0, 0.22, 0.35, 'triangle'), note(988, 0.07, 0.34, 0.3, 'triangle')),
   /** The end. */
-  release: () => (air(0.7, 900, 180, 0.7), note(90, 0.2, 0.5, 1, 'sine', 42), [392, 523, 659, 784].forEach((hz, i) => note(hz, 0.24 + i * 0.05, 0.75, 0.26, 'triangle'))),
+  release: () => (air(0.6, 900, 180, 0.6), note(90, 0.05, 0.5, 0.9, 'sine', 42), [392, 523, 659, 784].forEach((hz, i) => note(hz, 0.08 + i * 0.05, 0.75, 0.24, 'triangle'))),
 };
 export function play(name: keyof typeof SOUNDS) {
   if (!on || !ctx || !out) return;

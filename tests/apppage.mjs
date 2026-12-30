@@ -12,11 +12,12 @@ const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here
 export const HOUR = 3_600_000;
 export const wait = (ms = 5) => new Promise(r => setTimeout(r, ms));
 
-/** What Vite does for the app: files by address (the example's picture as a data: address), or left out. */
+/** What Vite does for the app: files by address (the pictures as data: addresses), or left out. */
 const files = {
   name: 'files',
   setup(b) {
-    b.onLoad({ filter: /app[\\/]Start\.tsx$/ }, a => ({ contents: fs.readFileSync(a.path, 'utf8').replace(/new URL\('(.+?\.jpg)', import\.meta\.url\)\.href/, (_, f) => `'data:image/jpeg;base64,${fs.readFileSync(path.join(path.dirname(a.path), f)).toString('base64')}'`), loader: 'tsx' }));
+    const kind = f => (f.endsWith('.webp') ? 'webp' : 'jpeg');
+    b.onLoad({ filter: /app[\\/]pictures\.ts$/ }, a => ({ contents: fs.readFileSync(a.path, 'utf8').replace(/new URL\('(.+?)', import\.meta\.url\)\.href/g, (_, f) => `'data:image/${kind(f)};base64,${fs.readFileSync(path.join(path.dirname(a.path), f)).toString('base64')}'`), loader: 'ts' }));
     b.onResolve({ filter: /\?(url|worker.*)$/ }, a => ({ path: a.path, namespace: 'none' }));
     b.onLoad({ filter: /.*/, namespace: 'none' }, a => ({ contents: a.path.endsWith('?url') ? `export default ${JSON.stringify(path.join(root, 'node_modules', a.path.slice(0, -4)))}` : 'export default class {}', loader: 'js' }));
     b.onResolve({ filter: /^canvaskit-wasm$/ }, () => ({ path: pathToFileURL(path.join(root, 'node_modules/canvaskit-wasm/bin/canvaskit.js')).href, external: true }));
@@ -34,8 +35,20 @@ export const appState = (o = {}) => ({
   ...o,
 });
 
-/** `ctx2d`: what canvases answer to getContext('2d') (null: there is none). `calm`: the system asks for less movement. */
-export async function openPage({ app = appState(), theme = 'dark', calm = false, ctx2d = null, size = [1200, 760] } = {}) {
+/** A WebGL that takes everything and remembers what was drawn: `drawn`, one list of uniforms for each program run. */
+export function fakeGl() {
+  const gl = { drawn: [], sources: [], drawingBufferWidth: 300, drawingBufferHeight: 200 };
+  let now = {};
+  const own = {
+    getExtension: () => null, getProgramParameter: () => true, isContextLost: () => false, createShader: () => ({}), createProgram: () => ({}), createBuffer: () => ({}),
+    shaderSource: (_, text) => void gl.sources.push(text), getUniformLocation: (p, u) => u.slice(2), useProgram: () => void (now = {}),
+    drawArrays: () => void gl.drawn.push(now),
+  };
+  return new Proxy(gl, { get: (o, k) => k in o ? o[k] : k in own ? own[k] : /^uniform/.test(String(k)) ? (u, ...v) => void (now[u] = v.length === 1 ? v[0] : v) : /^[A-Z_0-9]+$/.test(String(k)) ? k : () => undefined });
+}
+
+/** `gl`: what canvases answer to getContext('webgl') (null: there is none). `calm`: the system asks for less movement. */
+export async function openPage({ app = appState(), theme = 'dark', calm = false, gl = null, size = [1200, 760] } = {}) {
   const html = fs.readFileSync(path.join(root, 'app.html'), 'utf8').replace(/<script[\s\S]*?<\/script>/g, '').replace('class="dark"', `class="${theme}"`);
   const w = new JSDOM(html, { url: 'http://localhost/', pretendToBeVisual: true }).window;
   const set = (k, v) => Object.defineProperty(globalThis, k, { value: v, configurable: true, writable: true });
@@ -56,13 +69,13 @@ export async function openPage({ app = appState(), theme = 'dark', calm = false,
     page.fetched.push(String(url));
     throw new Error('no server');
   });
-  w.HTMLCanvasElement.prototype.getContext = kind => (kind === '2d' ? page.ctx2d : null);
+  w.HTMLCanvasElement.prototype.getContext = kind => (kind === 'webgl' ? page.gl : null);
   w.localStorage.setItem('pen.uiTheme', theme);
 
   const callbacks = new Map();
   let nextId = 1, index = 0, channel = null;
   const page = {
-    w, app, calm, ctx2d, got: [], fetched: [], errors: [],
+    w, app, calm, gl, got: [], fetched: [], errors: [],
     answers: {
       appState: () => page.app,
       setSetting: m => ((page.app.settings = { ...page.app.settings, [m.key]: m.value }), true),
@@ -100,7 +113,7 @@ export async function openPage({ app = appState(), theme = 'dark', calm = false,
   const out = path.join(os.tmpdir(), `superpen-app-${process.pid}.mjs`);
   await build({
     stdin: {
-      contents: ['app/Start.tsx', 'app/Settings.tsx', 'app/Onboarding.tsx', 'app/Loading.tsx', 'app/stage.ts', 'app/state.ts', 'app/film.ts', 'editor/store.ts', 'editor/host.ts', 'editor/smoothZoom.ts'].map(f => `export * from './${f}';`).join('\n') +
+      contents: ['app/Start.tsx', 'app/Settings.tsx', 'app/Onboarding.tsx', 'app/Loading.tsx', 'app/stage.ts', 'app/state.ts', 'app/motion.ts', 'editor/store.ts', 'editor/host.ts', 'editor/smoothZoom.ts'].map(f => `export * from './${f}';`).join('\n') +
         "\nexport { App } from './App.tsx'; export { createRoot } from 'react-dom/client'; export { act } from 'react-dom/test-utils'; export { createElement, Fragment } from 'react';",
       resolveDir: path.join(root, 'src'),
       loader: 'ts',

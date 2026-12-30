@@ -13,8 +13,15 @@ first (shape and messages), then `docs/RELEASE_APP.md` (building and releasing).
 - `app/core` does everything without a window (files, history, bridge for AI chats, connecting them), `app/desktop/src` the
   windows: `app.rs` (windows, saving, closing), `messages.rs` (what the page asks), `scheme.rs` (pictures beside a design),
   `watch.rs`, `clipboard.rs`, `bridge_host.rs`.
-- `src/app`: `film.ts` (title sequence, every picture a function of the time), `stage.ts`, `Onboarding.tsx`, `Start.tsx`,
-  `Settings.tsx`, `hostApi.ts` (the way to Rust), `state.ts`.
+- `src/app`: `Onboarding.tsx`, `Start.tsx`, `Settings.tsx`, `hostApi.ts` (the way to Rust), `state.ts`, and the paint below.
+- THE OPENING (designs: `docs/ui-redesign.spen`, row E). White paint is the one idea: it pours in, becomes the bucket, and
+  afterwards marks what is chosen or done. `paint.ts` has the shaders (pour, split, reach, keys) and `Painter`, one WebGL
+  canvas over the window; `motion.ts` the times and where the paint is at each (`FILM`, pure functions); `stage.ts` runs the
+  film, the introduction's paint and the canvas between its two layers (`.intro-under`, canvas, `.intro`). Without WebGL, or
+  when the shaders take over 4 s to compile, `flat` is on and CSS draws a plain version. Reduced motion skips the film.
+  Pictures: `pictures.ts` and `art/`. The film's and loading screen's CSS is in `app.html`, because it shows before the bundle.
+- Build the page from a path with an upper-case drive letter (`C:\...`); from `c:\...` Vite stops with "No matching HTML proxy
+  module found".
 - `plugin/` and `.claude-plugin/marketplace.json`: the plugin for Claude Code and Codex, which is also how T3 Code gets it.
 - Checked with cargo tests, node and jsdom only. **When this was written the app and its installer had never been started**:
   motion, sound, frame rates, dialogs, the page's security policy in WebView2 and the uninstaller are untried. Nothing was

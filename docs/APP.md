@@ -64,6 +64,6 @@ Pictures beside a design are served by Rust under `baseUri` (scheme `design`).
 - No `git` commands that change anything; no push. The main session commits.
 - Keep the extension building: `npx tsc --noEmit` and the node tests in `tests/` stay green.
 - Look: sleek, minimal, straight to the point. Neutral greys, one blue accent (`src/styles.css` variables). No sparkle icons, no
-  coloured badges, no gradients in the chrome, no filler text. The blue/magenta glow belongs only behind the canvas, the
-  loading screen and the start page's backdrop.
+  coloured badges, no gradients in the chrome, no filler text. The opening (film, introduction, start page) follows row E of
+  `docs/ui-redesign.spen`: glass panels, big titles, white paint for what is chosen or done, one blue button per screen.
 - Plain words in anything the user reads.
