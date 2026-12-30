@@ -1,17 +1,17 @@
-// Copy and paste between designs. Each design open in VS Code is its own webview, and a webview may not read the
-// system clipboard, so copied layers used to stay inside the tab they came from. Copies now go through VS Code's
-// clipboard (extension requests 'clipboardWrite' / 'clipboardRead'), which every tab shares.
+// Copy and paste between designs. Each design open in VS Code or the app is its own page, and that page may not read
+// the system clipboard, so copied layers used to stay inside the tab they came from. Copies now go through the host's
+// clipboard (requests 'clipboardWrite' / 'clipboardRead'), which every design shares.
 //
 // Layers depend on things outside themselves, which another design may not have. So a copy carries:
 // - the variables its layers use (added to the other design if it lacks them; its own values win),
 // - a detached version of every layer that contains component instances (used when the other design does not have
 //   that component: the instance arrives as plain layers instead of a broken reference),
-// - the source design's path (filled in by the extension), so pictures, shaders and scripts referenced by relative
+// - the source design's path (filled in by the host), so pictures, shaders and scripts referenced by relative
 //   paths can be copied next to the other design ('copyAssets').
 import type { PenDoc, PenNode } from '../model/types';
 import { materializeRef } from '../model/resolve';
 import { builderIndex } from './tree';
-import { inVsCode, request } from './host';
+import { hosted, request } from './host';
 import { useStore } from './store';
 
 export type CopyPayload = {
@@ -20,17 +20,17 @@ export type CopyPayload = {
   detached?: PenNode[];
   variables?: PenDoc['variables'];
   themes?: PenDoc['themes'];
-  /** Absolute path of the design copied from (VS Code only; added by the extension). */
+  /** Absolute path of the design copied from (added by the host, see host.ts). */
   source?: string;
 };
 
 /** Writes text to the clipboard every design can read. */
 export async function writeClipboard(text: string) {
-  if (inVsCode) {
+  if (hosted) {
     await request('clipboardWrite', { text });
     return;
   }
-  // Browser build: mark copied layers with this design's path (the extension does it in VS Code).
+  // Browser build: mark copied layers with this design's path (the host does it otherwise).
   try {
     const p = JSON.parse(text);
     const file = useStore.getState().file?.path;
@@ -41,9 +41,9 @@ export async function writeClipboard(text: string) {
   await navigator.clipboard.writeText(text);
 }
 
-/** Reads the shared clipboard; in VS Code also says whether the text was copied from this same design. */
+/** Reads the shared clipboard; with a host also says whether the text was copied from this same design. */
 export async function readClipboard(): Promise<{ text: string; sameFile: boolean; sourceDir?: string }> {
-  if (inVsCode) {
+  if (hosted) {
     const r: any = await request('clipboardRead', {});
     return { text: String(r?.text ?? ''), sameFile: r?.sameFile !== false, sourceDir: r?.sourceDir };
   }
@@ -128,6 +128,25 @@ export function assetPaths(nodes: PenNode[]): string[] {
   return [...out];
 }
 
+/**
+ * The open design was saved into another folder: copies what it points at from the old one, so its pictures, shaders,
+ * scripts and libraries are found there too. Something else of that name there: the copy gets another one, and so do
+ * the layers.
+ */
+export async function bringAssets(sourceDir: string): Promise<void> {
+  const doc = useStore.getState().doc;
+  if (!doc) return;
+  const paths = assetPaths([...doc.children, (doc.imports ?? {}) as any]);
+  if (!paths.length) return;
+  const r: any = await request('copyAssets', { sourceDir, paths });
+  const map: Record<string, string> = r?.map ?? {};
+  if (!Object.keys(map).length) return;
+  useStore.getState().edit(d => {
+    d.children = d.children.map(n => rewrite(n, map));
+    if (d.imports) d.imports = rewrite(d.imports, map);
+  });
+}
+
 function rewrite(v: any, map: Record<string, string>): any {
   if (typeof v === 'string') return map[v] ?? v;
   if (Array.isArray(v)) return v.map(x => rewrite(x, map));
@@ -189,7 +208,7 @@ export async function prepareForeignPaste(p: CopyPayload, sourceDir: string | un
   let out = nodes;
   let copied = 0;
   const wanted = assetPaths(nodes);
-  if (inVsCode && sourceDir && wanted.length) {
+  if (hosted && sourceDir && wanted.length) {
     const r: any = await request('copyAssets', { sourceDir, paths: wanted }).catch(() => null);
     const map: Record<string, string> = r?.map ?? {};
     copied = r?.copied ?? 0;

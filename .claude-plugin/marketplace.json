@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
+  "name": "superpencil",
+  "description": "Superpencil: let your AI chat read, edit and build UI designs.",
+  "owner": {
+    "name": "Superpencil",
+    "url": "https://github.com/v71-hst/Superpencil"
+  },
+  "plugins": [
+    {
+      "name": "superpencil",
+      "source": "./plugin",
+      "description": "Lets a chat see and edit the design that is open in Superpencil, and passes along the comments you send from the canvas.",
+      "category": "design"
+    }
+  ]
+}

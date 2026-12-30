@@ -2,7 +2,7 @@
 import type { PenDoc, PenNode } from '../model/types';
 import { htmlToNodes, looksLikeHtml } from '../import/html';
 import { figmaClipboard, importFigFile, importFigmaClipboard, isFigFile, type FigmaImport } from '../import/figma';
-import { inVsCode, request } from './host';
+import { hosted, request } from './host';
 import { removeBackground, type RemoveBgOptions } from './removeBg';
 import { SOFT } from '../render/pixels';
 import { saveAsset } from './fileio';
@@ -168,7 +168,7 @@ export async function copySelection(cut = false) {
       return { parent: keySource(k).kind === 'real' ? realParentId(k) : null, x: r ? Math.round(r.x) : 0, y: r ? Math.round(r.y) : 0 };
     });
   try {
-    // VS Code's clipboard in the extension (every open design can read it), the system clipboard in a browser.
+    // The host's clipboard in VS Code and the app (every open design can read it), the system clipboard in a browser.
     await writeClipboard(JSON.stringify({ ...buildPayload(nodes, useStore.getState().doc!), places }));
   } catch {
     /* clipboard permission denied: internal clipboard still works */
@@ -701,7 +701,7 @@ export async function importHtml(source: { html?: string; url?: string }, opts: 
   let html = source.html ?? '';
   let extra: { baseUrl?: string; styles?: Record<string, string> } = {};
   if (source.url) {
-    const page: any = inVsCode
+    const page: any = hosted
       ? await request('fetchPage', { url: source.url })
       : await fetch(`/api/fetch-page?url=${encodeURIComponent(source.url)}`)
           .then(r => r.json())

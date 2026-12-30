@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Superpencil</title>
+    <!-- The loading screen: on screen before any script or stylesheet has loaded, so all of it is here.
+         src/app/Loading.tsx hides it, and brings it back while a design opens. What is written outside the two
+         "motion" blocks is the finished picture, which is also what reduced motion shows. On the very first run
+         (html.first, set by theme.js) only the empty background shows, and the title sequence of stage.ts starts on it. -->
+    <style>
+      html { background: #0c0c0f; }
+      html.light { background: #f2f2f7; }
+      body { margin: 0; }
+      /* the title sequence and the stage of the introduction (src/app/stage.ts): over the start page, under dialogs (70) */
+      .app-stage { position: fixed; inset: 0; z-index: 61; width: 100vw; height: 100vh; transition: opacity 480ms ease-out; }
+      .app-stage.gone { opacity: 0; pointer-events: none; }
+      .film-skip {
+        position: fixed; z-index: 62; top: 18px; right: 22px; height: 32px; padding: 0 12px; border: 0; border-radius: 10px;
+        background: rgba(255, 255, 255, 0.1); color: #ffffff; font: 600 13px 'Segoe UI Variable Text', -apple-system, BlinkMacSystemFont, system-ui, 'Segoe UI', sans-serif;
+      }
+      html.light .film-skip { background: rgba(0, 0, 0, 0.07); color: #111114; }
+      #loading {
+        --bg: #0c0c0f; --ink: #ffffff; --line: #3d99ff; --dot: #3a3a41; --note: #bbbbc4;
+        --blue: 38, 96, 168; --pink: 150, 48, 168; --glow: 0.42;
+        position: fixed; inset: 0; z-index: 1000; overflow: hidden;
+        display: grid; place-content: center; justify-items: center;
+        background: var(--bg); color: var(--note);
+        font: 13px/20px 'Segoe UI Variable Text', -apple-system, BlinkMacSystemFont, system-ui, 'Segoe UI', sans-serif;
+        user-select: none; -webkit-user-select: none; cursor: default;
+      }
+      html.light #loading { --bg: #f2f2f7; --ink: #111114; --line: #1a73db; --dot: #c4c4cd; --note: #505058; --glow: 0.2; }
+      #loading[hidden] { display: none; }
+      html.first .ld-mark, html.first .ld-dots, html.first .ld-glow { display: none; }
+      #loading.done { opacity: 0; pointer-events: none; transition: opacity 200ms ease-out; }
+      .ld-dots, .ld-glow { position: absolute; inset: 0; }
+      .ld-dots {
+        background: radial-gradient(circle, var(--dot) 0.8px, transparent 1.4px) 50% 50% / 24px 24px;
+        -webkit-mask-image: radial-gradient(circle at 50% 50%, transparent 130px, #000 420px);
+        mask-image: radial-gradient(circle at 50% 50%, transparent 130px, #000 420px);
+      }
+      .ld-glow {
+        background:
+          radial-gradient(75% 90% at 0% 0%, rgba(var(--blue), var(--glow)), rgba(var(--blue), calc(var(--glow) * 0.45)) 35%, rgba(var(--blue), 0) 72%),
+          radial-gradient(70% 85% at 100% 100%, rgba(var(--pink), calc(var(--glow) * 0.75)), rgba(var(--pink), calc(var(--glow) * 0.3)) 38%, rgba(var(--pink), 0) 72%);
+      }
+      .ld-mark { position: relative; display: block; width: 208px; height: 212px; overflow: visible; }
+      .ld-ink { fill: var(--ink); }
+      .ld-bg { fill: var(--bg); }
+      .ld-ring { fill: none; stroke: var(--bg); stroke-width: 20; stroke-linecap: round; }
+      .ld-line { fill: none; stroke: var(--line); stroke-width: 6.5; stroke-dasharray: 1; }
+      .ld-tip .ld-line { stroke-dasharray: none; animation: none !important; }
+      .ld-arm { stroke: var(--line); stroke-width: 4.5; }
+      .ld-knob { fill: var(--line); }
+      .ld-point { fill: #ffffff; stroke: var(--line); stroke-width: 5.5; }
+      .ld-sketch { opacity: 0; }
+      .ld-note { position: relative; min-height: 20px; max-width: min(520px, calc(100vw - 48px)); margin: 20px 0 0; text-align: center; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+      .ld-note b { font-weight: 600; color: var(--ink); }
+      .ld-note button { display: block; margin: 14px auto 0; height: 34px; padding: 0 16px; border: 0; border-radius: 10px; background: #0a6cff; color: #fff; font: inherit; font-weight: 600; }
+      .ld-note button:focus-visible { outline: 2px solid #5cadff; outline-offset: 2px; }
+
+      /* motion: the mark is drawn (0.9 s) */
+      @media (prefers-reduced-motion: no-preference) {
+        .ld-line { animation: ld-draw 380ms cubic-bezier(0.45, 0, 0.2, 1) var(--at, 0ms) backwards; }
+        .ld-point, .ld-knob { transform-box: fill-box; transform-origin: center; animation: ld-pop 170ms cubic-bezier(0.2, 1.6, 0.4, 1) var(--at, 0ms) backwards; }
+        .ld-arms { transform-box: fill-box; transform-origin: center; animation: ld-reach 220ms cubic-bezier(0.2, 1.3, 0.3, 1) var(--at, 0ms) backwards; }
+        .ld-sketch { animation: ld-leave 200ms ease-in 700ms backwards; }
+        .ld-body { animation: ld-fill 260ms cubic-bezier(0.4, 0, 0.2, 1) 500ms backwards; }
+        .ld-tip { animation: ld-in 100ms linear 500ms backwards; }
+      }
+      /* motion: then somebody keeps adjusting the drip, and the light breathes; only things that cost no repaint of the page */
+      @media (prefers-reduced-motion: no-preference) {
+        .ld-drip { animation: ld-pull 2600ms cubic-bezier(0.5, 0, 0.3, 1) 950ms infinite alternate; }
+        .ld-mark { animation: ld-weight 260ms cubic-bezier(0.3, 0, 0.3, 1) 720ms; }
+        #loading.done .ld-mark { transform: scale(1.9); transition: transform 200ms cubic-bezier(0.6, 0, 0.9, 0.5); }
+        .ld-glow { animation: ld-breathe 5200ms ease-in-out infinite alternate; }
+      }
+      @keyframes ld-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+      @keyframes ld-pop { from { transform: scale(0); } }
+      @keyframes ld-reach { from { transform: scale(0); } }
+      @keyframes ld-leave { from { opacity: 1; } }
+      @keyframes ld-fill { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0 0 0 0); } }
+      @keyframes ld-in { from { opacity: 0; } }
+      @keyframes ld-pull { 0%, 12% { transform: translateY(0); } 88%, 100% { transform: translateY(46px); } }
+      @keyframes ld-weight { 30% { transform: scale(1.045, 0.96); } 65% { transform: scale(0.99, 1.012); } }
+      @keyframes ld-breathe { from { opacity: 0.78; } to { opacity: 1; } }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <div id="loading" role="status" aria-label="Superpencil is starting">
+      <div class="ld-glow"></div>
+      <div class="ld-dots"></div>
+      <svg class="ld-mark" viewBox="196 160 832 848" aria-hidden="true">
+        <!-- the icon (media/icon.svg) -->
+        <g class="ld-body">
+          <path class="ld-ink" d="M398 332A270 106 0 0 1 938 332L938 872A270 92 0 0 1 398 872Z" />
+          <path class="ld-bg" d="M398 612L432 601L506 573L573 536L583 540L579.2 567.1C556 583 524 600 482 617.6C456 628 428 638.5 398 649Z" />
+          <path class="ld-ink" d="M398 421.5C352 442 303 480 274 520C266 533 258.5 549 257 566C256 596 277 625 315 630C345 634 392 623 431 610C480 592 530 569 573 544L582.7 547.4L590 506L500 440Z" />
+          <path class="ld-bg" d="M398 480C380 491 364 502 350 513C334 525 320 541 317 556C316 565 320 570 326 570.5C350 571 378 566 398 557Z" />
+          <path class="ld-ring" d="M581 557.2A52 52 0 1 0 538.4 499.7" />
+          <path class="ld-bg" d="M452.5 345A215.5 63 0 0 1 883.5 345A215.5 63 0 0 1 846 380.5L846 622A39 39 0 0 1 768 622L768 572C768 556 758 544 742 543L724 542.5C708 541 699 528 697 508C694 470 686 440 655 420C632 407 598 405.5 560 399.5A215.5 63 0 0 1 452.5 345Z" />
+        </g>
+        <!-- how it is drawn: outlines, anchor points, handles. They go once the paint is in. -->
+        <g class="ld-sketch">
+          <path class="ld-line" pathLength="1" style="--at: 30ms" d="M398 332A270 106 0 0 1 938 332L938 872A270 92 0 0 1 398 872Z" />
+          <path class="ld-line" pathLength="1" style="--at: 110ms" d="M846 622L846 380.5A215.5 63 0 0 0 883.5 345A215.5 63 0 0 0 452.5 345A215.5 63 0 0 0 560 399.5C598 405.5 632 407 655 420C686 440 694 470 697 508C699 528 708 541 724 542.5L742 543C758 544 768 556 768 572L768 622" />
+          <path class="ld-line" pathLength="1" style="--at: 180ms" d="M398 421.5C352 442 303 480 274 520C266 533 258.5 549 257 566C256 596 277 625 315 630C345 634 392 623 431 610C480 592 530 569 573 544L582.7 547.4" />
+          <path class="ld-line" pathLength="1" style="--at: 220ms" d="M398 480C380 491 364 502 350 513C334 525 320 541 317 556C316 565 320 570 326 570.5C350 571 378 566 398 557" />
+          <g class="ld-arms" style="--at: 290ms"><path class="ld-arm" d="M519 226H817" /><circle class="ld-knob" cx="519" cy="226" r="11" /><circle class="ld-knob" cx="817" cy="226" r="11" /></g>
+          <g class="ld-arms" style="--at: 370ms"><path class="ld-arm" d="M519 964H817" /><circle class="ld-knob" cx="519" cy="964" r="11" /><circle class="ld-knob" cx="817" cy="964" r="11" /></g>
+          <g class="ld-arms" style="--at: 410ms"><path class="ld-arm" d="M257 478V654" /><circle class="ld-knob" cx="257" cy="478" r="11" /><circle class="ld-knob" cx="257" cy="654" r="11" /></g>
+          <rect class="ld-point" style="--at: 0ms" x="384" y="318" width="28" height="28" />
+          <rect class="ld-point" style="--at: 140ms" x="654" y="212" width="28" height="28" />
+          <rect class="ld-point" style="--at: 180ms" x="924" y="318" width="28" height="28" />
+          <rect class="ld-point" style="--at: 240ms" x="924" y="858" width="28" height="28" />
+          <rect class="ld-point" style="--at: 290ms" x="654" y="950" width="28" height="28" />
+          <rect class="ld-point" style="--at: 330ms" x="384" y="858" width="28" height="28" />
+          <rect class="ld-point" style="--at: 350ms" x="243" y="552" width="28" height="28" />
+          <rect class="ld-point" style="--at: 270ms" x="438.5" y="331" width="28" height="28" />
+          <rect class="ld-point" style="--at: 230ms" x="869.5" y="331" width="28" height="28" />
+          <rect class="ld-point" style="--at: 330ms" x="683" y="494" width="28" height="28" />
+        </g>
+        <!-- the end of the drip, still being pulled -->
+        <g class="ld-drip">
+          <g class="ld-tip">
+            <path class="ld-bg" d="M768 560H846V622A39 39 0 0 1 768 622Z" />
+            <path class="ld-line" d="M768 574V622A39 39 0 0 0 846 622V574" />
+          </g>
+          <g class="ld-arms" style="--at: 440ms"><path class="ld-arm" d="M745 661H869" /><circle class="ld-knob" cx="745" cy="661" r="11" /><circle class="ld-knob" cx="869" cy="661" r="11" /></g>
+          <rect class="ld-point" style="--at: 380ms" x="754" y="608" width="28" height="28" />
+          <rect class="ld-point" style="--at: 410ms" x="832" y="608" width="28" height="28" />
+          <rect class="ld-point" style="--at: 440ms" x="793" y="647" width="28" height="28" />
+        </g>
+      </svg>
+      <p class="ld-note" id="loading-note"></p>
+    </div>
+    <script type="module" src="/src/app/main.tsx"></script>
+  </body>
+</html>

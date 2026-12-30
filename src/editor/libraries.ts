@@ -1,10 +1,14 @@
 // Loads the design files a document imports (see model/libraries.ts) and keeps them current: again whenever the
 // document's imports change, a file next to the design changes, or the user asks. The files are read the way
-// pictures and scripts are (relative to the design), so it works the same in VS Code and in the browser build.
+// pictures and scripts are (relative to the design), so it works the same everywhere.
 import { useStore } from './store';
 import { makeUrlResolver, parsePen } from './fileio';
+import { vscodeBaseUri } from './host';
 import { libraries, prepareLibrary, setLibraries, type Library } from '../model/libraries';
 import { log } from './diagnostics';
+
+/** Where relative imports are read from: a window of the app can go on with a design in another folder. */
+const place = () => useStore.getState().file?.path ?? vscodeBaseUri();
 
 let loadedFor = '';
 let run = 0;
@@ -21,7 +25,7 @@ export function aliasFor(path: string, taken: string[]): string {
 export async function syncLibraries(force = false) {
   const s = useStore.getState();
   const imports = Object.entries(s.doc?.imports ?? {}).filter(([a, u]) => typeof u === 'string' && u && !a.includes(':') && !a.includes('/')) as [string, string][];
-  const sig = JSON.stringify([s.file?.path ?? null, imports]);
+  const sig = JSON.stringify([place(), imports]);
   if (!force && sig === loadedFor) return;
   loadedFor = sig;
   if (!imports.length && !libraries().length) return;
@@ -76,9 +80,9 @@ export function installLibraries(): () => void {
   let lastPath: unknown = undefined;
   const check = () => {
     const s = useStore.getState();
-    if (s.doc?.imports === lastImports && s.file?.path === lastPath) return;
+    if (s.doc?.imports === lastImports && place() === lastPath) return;
     lastImports = s.doc?.imports;
-    lastPath = s.file?.path;
+    lastPath = place();
     void syncLibraries();
   };
   check();

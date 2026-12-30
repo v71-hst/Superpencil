@@ -4,7 +4,7 @@ import { FilePlus, RefreshCw } from 'lucide-react';
 import { useStore } from '../editor/store';
 import { useTree } from '../editor/tree';
 import { makeUrlResolver } from '../editor/fileio';
-import { inVsCode, request } from '../editor/host';
+import { hosted, request } from '../editor/host';
 import { invalidateAssets, loadText, parseScriptHeader, SCRIPT_TEMPLATE, type ScriptInput } from '../render/scripts';
 import { isUserUniform, parseShader, SHADER_TEMPLATE, type UniformInfo } from '../render/shaders';
 import { colorCss, parseColor, toHex } from '../render/paint';
@@ -13,11 +13,11 @@ import { displayName } from '../model/doc';
 import { CheckRow, NumberField, Select } from './common';
 import { PaintPopover } from './ColorPicker';
 
-/** Writes a text asset next to the .pen file (via VS Code or the local server). Returns the ./relative URL. */
+/** Writes a text asset next to the .pen file (via the host or the local server). Returns the ./relative URL. */
 export async function writeAsset(relPath: string, text: string): Promise<string | null> {
   const s = useStore.getState();
   const rel = relPath.replace(/^\.?\//, '');
-  if (inVsCode) {
+  if (hosted) {
     const ok = await request<boolean>('writeFile', { relPath: rel, dataUrl: 'data:text/plain;charset=utf-8,' + encodeURIComponent(text) });
     return ok ? `./${rel}` : null;
   }

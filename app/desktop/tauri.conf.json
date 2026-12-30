@@ -1,0 +1,93 @@
+{
+  "$schema": "../../node_modules/@tauri-apps/cli/config.schema.json",
+  "productName": "Superpencil",
+  "version": "../../package.json",
+  "identifier": "dev.superpencil.desktop",
+  "build": {
+    "frontendDist": "../../dist/app"
+  },
+  "app": {
+    "windows": [],
+    "security": {
+      "capabilities": ["main"],
+      "csp": {
+        "default-src": ["'none'"],
+        "script-src": ["'self'", "'unsafe-eval'", "'wasm-unsafe-eval'"],
+        "worker-src": ["'self'", "blob:"],
+        "style-src": ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com", "https://unpkg.com"],
+        "font-src": ["'self'", "design:", "http://design.localhost", "https://fonts.gstatic.com", "https://unpkg.com", "data:"],
+        "img-src": ["'self'", "design:", "http://design.localhost", "https:", "data:", "blob:"],
+        "media-src": ["'self'", "design:", "http://design.localhost", "https:", "data:", "blob:"],
+        "connect-src": ["'self'", "ipc:", "http://ipc.localhost", "design:", "http://design.localhost", "https:", "data:", "blob:"],
+        "frame-src": ["https:", "http:"]
+      },
+      "dangerousDisableAssetCspModification": ["style-src"]
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis", "app", "dmg", "appimage", "deb"],
+    "publisher": "Superpencil",
+    "homepage": "https://github.com/v71-hst/Superpencil",
+    "copyright": "© 2026 Superpencil",
+    "category": "GraphicsAndDesign",
+    "shortDescription": "Design screens, with your AI chat working beside you.",
+    "longDescription": "A visual editor for .spen and .pen designs that Claude Code, Claude and Codex can read and edit too.",
+    "icon": ["icons/32x32.png", "icons/64x64.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.png", "icons/icon.icns", "icons/icon.ico"],
+    "resources": {
+      "../../dist/mcp.cjs": "mcp.cjs"
+    },
+    "fileAssociations": [
+      {
+        "ext": ["spen"],
+        "name": "Superpencil.Design",
+        "description": "Superpencil design",
+        "role": "Editor",
+        "rank": "Owner",
+        "mimeType": "application/vnd.superpencil.design+json",
+        "exportedType": {
+          "identifier": "dev.superpencil.design",
+          "conformsTo": ["public.json"]
+        }
+      },
+      {
+        "ext": ["pen"],
+        "name": "Superpencil.Pen",
+        "description": "Pen design",
+        "role": "Editor",
+        "rank": "Alternate",
+        "mimeType": "application/vnd.superpencil.pen+json"
+      }
+    ],
+    "windows": {
+      "webviewInstallMode": {
+        "type": "embedBootstrapper",
+        "silent": true
+      },
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["English"],
+        "customLanguageFiles": {
+          "English": "installer/English.nsh"
+        },
+        "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico",
+        "sidebarImage": "installer/sidebar-96.bmp",
+        "headerImage": "installer/header-96.bmp",
+        "installerHooks": "installer/hooks.nsh"
+      }
+    },
+    "macOS": {
+      "minimumSystemVersion": "12.0",
+      "signingIdentity": "-"
+    },
+    "linux": {
+      "deb": {
+        "section": "graphics",
+        "files": {
+          "/usr/share/mime/packages/superpencil.xml": "installer/superpencil-mime.xml"
+        }
+      }
+    }
+  }
+}

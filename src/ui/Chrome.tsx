@@ -57,7 +57,8 @@ import { openLocalFile, reloadFromDisk, saveDoc, saveDocAs, saveCopyAs, newDocum
 import { allIds, displayName, newId } from '../model/doc';
 import { useMenu, layerIconFor, type MenuItem } from './common';
 import type { RNode } from '../model/types';
-import { inVsCode, post } from '../editor/host';
+import { inApp, inVsCode, post } from '../editor/host';
+import { appFileMenu } from '../editor/fileMenu';
 import { sectionsOf, viewerSections } from '../editor/sections';
 import { createAssetFile } from './AssetControls';
 import { setReviewMode } from '../editor/review';
@@ -203,7 +204,7 @@ function Tools() {
     { sep: true },
     { label: 'Show me around', icon: <Compass />, onClick: startTour },
     { label: 'Keyboard shortcuts', icon: <Keyboard />, kbd: 'Ctrl+/', onClick: () => useStore.setState({ modal: 'shortcuts' }) },
-    { label: 'Settings', icon: <SlidersHorizontal />, onClick: () => useStore.setState({ modal: 'settings' }) },
+    { label: inApp ? 'Editor settings' : 'Settings', icon: <SlidersHorizontal />, onClick: () => useStore.setState({ modal: 'settings' }) },
     { label: 'About', icon: <CircleUser />, onClick: () => useStore.setState({ modal: 'about' }) },
   ];
   return (
@@ -442,7 +443,7 @@ function ZoomMenu() {
   );
 }
 
-/** The file's name. Outside VS Code (where the editor tab has no file menu of its own) it opens the file menu. */
+/** The file's name. It opens the file menu, except in VS Code, which has one of its own. */
 function FileName() {
   const file = useStore(s => s.file);
   const dirty = useStore(isDirty);
@@ -454,7 +455,7 @@ function FileName() {
         <span className="tb-file-name">{file.name}</span>
       </span>
     );
-  const items: MenuItem[] = [
+  const items = (): MenuItem[] => inApp ? appFileMenu() : [
     { label: 'New file', kbd: 'Ctrl+Alt+N', onClick: () => confirmDiscard() && useStore.getState().openDoc(newDocument(), { name: 'untitled.spen', path: null }) },
     { label: 'Open…', kbd: 'Ctrl+O', onClick: () => confirmDiscard() && useStore.getState().closeDoc() },
     { label: 'Open from disk…', onClick: () => confirmDiscard() && openLocalFile().catch(e => useStore.getState().notify(String(e))) },
@@ -467,7 +468,7 @@ function FileName() {
   ];
   return (
     <>
-      <button className="tb-file" title={file.path ?? file.name} onClick={e => menu.open({ anchor: (e.currentTarget as HTMLElement).getBoundingClientRect(), items })}>
+      <button className="tb-file" title={file.place ?? file.path ?? file.name} onClick={e => menu.open({ anchor: (e.currentTarget as HTMLElement).getBoundingClientRect(), items: items() })}>
         <span className="tb-file-name">{file.name}</span>
         {dirty && <span className="dot" title="Unsaved changes" />}
         <ChevronDown strokeWidth={2} />

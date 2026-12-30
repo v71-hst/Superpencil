@@ -28,12 +28,16 @@ export type LeftTab = 'layers' | 'sections' | 'slides' | 'components' | 'librari
 export type Modal = null | 'shortcuts' | 'variables' | 'settings' | 'about' | 'iconPicker' | 'find' | 'lint' | 'importHtml' | 'importFigma' | 'history' | 'devices' | 'exportAll' | 'rename' | 'swap' | 'roblox' | 'playground';
 
 /** Agent edits waiting for the user to accept or reject them (review mode). */
-export type PendingReview = { base: PenDoc; touched: string[]; batches: number; label: string; since: number; /** The user (or VS Code) also changed the document since. */ mixed: boolean };
+export type PendingReview = { base: PenDoc; touched: string[]; batches: number; label: string; since: number; /** The user (or the host) also changed the document since. */ mixed: boolean };
 
 export type FileRef = {
   name: string;
   /** Workspace-relative path when opened through the local server. */
   path: string | null;
+  /** The app: the full path on disk, only to show (`path` is for the dev server and stays null). */
+  place?: string;
+  /** The app: saved under another name while open, so the view must stay where it is. */
+  moved?: boolean;
   handle?: any;
   mtime?: number;
 };

@@ -1,6 +1,6 @@
-// Error capture and diagnostics: in VS Code, log lines go to the extension (Output panel + ~/.pen-editor/logs).
+// Error capture and diagnostics: with a host (VS Code, the app) log lines go there; it keeps them in ~/.pen-editor/logs.
 import { useStore } from './store';
-import { inVsCode, post } from './host';
+import { hosted, inApp, inVsCode, post } from './host';
 
 type Level = 'info' | 'warn' | 'error';
 
@@ -10,7 +10,7 @@ export function log(level: Level, message: string, detail?: unknown) {
   const text = `${message}${detail !== undefined ? ' ' + safe(detail) : ''}`.slice(0, 4000);
   recent.push(`${new Date().toISOString()} [${level}] ${text}`);
   if (recent.length > 200) recent.shift();
-  if (inVsCode) post({ type: 'log', level, message: text });
+  if (hosted) post({ type: 'log', level, message: text });
   else if (level === 'error') console.error('[pen-editor]', text);
 }
 
@@ -122,8 +122,8 @@ export function installDiagnostics() {
   });
   let lastDpr = devicePixelRatio;
   window.addEventListener('resize', () => {
-    if (devicePixelRatio !== lastDpr) log('warn', `display scale changed ${lastDpr} -> ${devicePixelRatio} (VS Code zoom level?)`);
+    if (devicePixelRatio !== lastDpr) log('warn', `display scale changed ${lastDpr} -> ${devicePixelRatio}${inVsCode ? ' (VS Code zoom level?)' : ''}`);
     lastDpr = devicePixelRatio;
   });
-  log('info', 'editor started', { inVsCode, ua: navigator.userAgent.slice(0, 120) });
+  log('info', 'editor started', { inVsCode, ...(inApp ? { inApp } : {}), ua: navigator.userAgent.slice(0, 120) });
 }

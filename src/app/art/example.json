@@ -1,0 +1,1237 @@
+{
+ "version": "2.25",
+ "children": [
+  {
+   "type": "frame",
+   "id": "shop",
+   "name": "Shop",
+   "x": 0,
+   "y": 0,
+   "width": 1920,
+   "height": 1080,
+   "layout": "none",
+   "clip": true,
+   "robloxDevice": "pc-1080",
+   "fill": [
+    "#17515A",
+    {
+     "type": "texture",
+     "kind": "dots",
+     "scale": 2.75,
+     "weight": 0.16,
+     "amount": 0.85,
+     "color": "#0B3238"
+    },
+    {
+     "type": "texture",
+     "kind": "vignette",
+     "amount": 0.5,
+     "shade": "#04181C"
+    }
+   ],
+   "children": [
+    {
+     "type": "text",
+     "id": "title",
+     "content": "Tackle shop",
+     "fontFamily": "Inter",
+     "fontSize": 92,
+     "fontWeight": "800",
+     "fill": "$paper",
+     "x": 96,
+     "y": 62,
+     "letterSpacing": -2,
+     "stroke": "#0B2A30",
+     "strokeWidth": 8
+    },
+    {
+     "type": "frame",
+     "id": "coins",
+     "name": "Your coins",
+     "x": 1610,
+     "y": 80,
+     "width": 214,
+     "height": 72,
+     "gap": 14,
+     "alignItems": "center",
+     "justifyContent": "center",
+     "fill": "#0B2A30",
+     "shape": "corners: cut 16",
+     "children": [
+      {
+       "type": "ellipse",
+       "id": "coinsC",
+       "name": "Coin",
+       "width": 32,
+       "height": 32,
+       "fill": "$gold",
+       "stroke": "#9A6410",
+       "strokeWidth": 3
+      },
+      {
+       "type": "text",
+       "id": "coinsT",
+       "content": "1,260",
+       "fontFamily": "Inter",
+       "fontSize": 34,
+       "fontWeight": "800",
+       "fill": "$paper"
+      }
+     ]
+    },
+    {
+     "type": "frame",
+     "id": "pick",
+     "name": "Selected item",
+     "x": 96,
+     "y": 222,
+     "width": 760,
+     "height": 762,
+     "layout": "vertical",
+     "padding": [
+      24,
+      56,
+      48,
+      56
+     ],
+     "gap": 18,
+     "shape": "corners: cut 28",
+     "fill": [
+      "#9A6336",
+      {
+       "type": "texture",
+       "kind": "wood",
+       "amount": 0.27,
+       "scale": 1.6
+      },
+      {
+       "type": "texture",
+       "kind": "bevel",
+       "amount": 0.22
+      }
+     ],
+     "effect": {
+      "type": "shadow",
+      "shadowType": "outer",
+      "offset": {
+       "x": 0,
+       "y": 16
+      },
+      "blur": 28,
+      "spread": 0,
+      "color": "#04181C99"
+     },
+     "children": [
+      {
+       "type": "frame",
+       "id": "bigArt",
+       "name": "Harbour Pike",
+       "layout": "none",
+       "width": 600,
+       "height": 325,
+       "children": [
+        {
+         "type": "path",
+         "id": "bhook1",
+         "name": "Front hook",
+         "x": 0,
+         "y": 0,
+         "width": 600,
+         "height": 325,
+         "viewBox": [
+          0,
+          0,
+          240,
+          130
+         ],
+         "geometry": "M92 86V102C92 118 114 118 114 102V97",
+         "stroke": "$steel",
+         "strokeWidth": 10,
+         "strokeLinecap": "round"
+        },
+        {
+         "type": "path",
+         "id": "bhook2",
+         "name": "Back hook",
+         "x": 0,
+         "y": 0,
+         "width": 600,
+         "height": 325,
+         "viewBox": [
+          0,
+          0,
+          240,
+          130
+         ],
+         "geometry": "M158 78V96C158 110 178 110 178 96V91",
+         "stroke": "$steel",
+         "strokeWidth": 10,
+         "strokeLinecap": "round"
+        },
+        {
+         "type": "ellipse",
+         "id": "bring",
+         "name": "Line ring",
+         "x": 10,
+         "y": 120,
+         "width": 40,
+         "height": 40,
+         "stroke": "$steel",
+         "strokeWidth": 8.75
+        },
+        {
+         "type": "path",
+         "id": "btail",
+         "name": "Tail",
+         "x": 0,
+         "y": 0,
+         "width": 600,
+         "height": 325,
+         "viewBox": [
+          0,
+          0,
+          240,
+          130
+         ],
+         "geometry": "M186 58C202 52 216 42 230 28C224 48 224 68 230 88C216 76 202 64 186 58Z",
+         "fill": "#2F8C8A"
+        },
+        {
+         "type": "path",
+         "id": "bbody",
+         "name": "Body",
+         "x": 0,
+         "y": 0,
+         "width": 600,
+         "height": 325,
+         "viewBox": [
+          0,
+          0,
+          240,
+          130
+         ],
+         "geometry": "M20 58C52 22 118 16 168 42C180 48 188 54 196 58C188 64 178 72 164 78C116 100 52 94 20 58Z",
+         "fill": "#2F8C8A"
+        },
+        {
+         "type": "path",
+         "id": "bbelly",
+         "name": "Belly",
+         "x": 0,
+         "y": 0,
+         "width": 600,
+         "height": 325,
+         "viewBox": [
+          0,
+          0,
+          240,
+          130
+         ],
+         "geometry": "M20 58C62 72 132 74 196 58C188 64 178 72 164 78C116 100 52 94 20 58Z",
+         "fill": "#E9F2D0"
+        },
+        {
+         "type": "path",
+         "id": "bgill",
+         "name": "Gill",
+         "x": 0,
+         "y": 0,
+         "width": 600,
+         "height": 325,
+         "viewBox": [
+          0,
+          0,
+          240,
+          130
+         ],
+         "geometry": "M74 38C84 50 84 66 74 80",
+         "stroke": "#00000040",
+         "strokeWidth": 10,
+         "strokeLinecap": "round"
+        },
+        {
+         "type": "ellipse",
+         "id": "bspot1",
+         "name": "Spot",
+         "x": 250,
+         "y": 100,
+         "width": 30,
+         "height": 30,
+         "fill": "#00000038"
+        },
+        {
+         "type": "ellipse",
+         "id": "bspot2",
+         "name": "Spot",
+         "x": 312.5,
+         "y": 92.5,
+         "width": 25,
+         "height": 25,
+         "fill": "#00000038"
+        },
+        {
+         "type": "ellipse",
+         "id": "bspot3",
+         "name": "Spot",
+         "x": 365,
+         "y": 112.5,
+         "width": 20,
+         "height": 20,
+         "fill": "#00000038"
+        },
+        {
+         "type": "ellipse",
+         "id": "beye",
+         "name": "Eye",
+         "x": 102.5,
+         "y": 105,
+         "width": 45,
+         "height": 45,
+         "fill": "#FFF8E6"
+        },
+        {
+         "type": "ellipse",
+         "id": "bpupil",
+         "name": "Pupil",
+         "x": 111.25,
+         "y": 116.25,
+         "width": 22.5,
+         "height": 22.5,
+         "fill": "#12191C"
+        }
+       ]
+      },
+      {
+       "type": "text",
+       "id": "pickName",
+       "content": "Harbour Pike",
+       "fontFamily": "Inter",
+       "fontSize": 60,
+       "fontWeight": "800",
+       "fill": "$paper",
+       "letterSpacing": -1
+      },
+      {
+       "type": "text",
+       "id": "pickText",
+       "content": "Dives deep and wobbles on a slow reel. Pike and zander take it at dusk.",
+       "fontFamily": "Inter",
+       "fontSize": 28,
+       "fontWeight": "500",
+       "fill": "#F3DDC0",
+       "textGrowth": "fixed-width",
+       "width": "fill_container",
+       "lineHeight": 1.35
+      },
+      {
+       "type": "frame",
+       "id": "s1",
+       "name": "Depth",
+       "width": "fill_container",
+       "height": "fit_content",
+       "justifyContent": "space_between",
+       "alignItems": "center",
+       "children": [
+        {
+         "type": "text",
+         "id": "s1L",
+         "content": "Depth",
+         "fontFamily": "Inter",
+         "fontSize": 28,
+         "fontWeight": "500",
+         "fill": "#F3DDC0"
+        },
+        {
+         "type": "text",
+         "id": "s1V",
+         "content": "4 m",
+         "fontFamily": "Inter",
+         "fontSize": 28,
+         "fontWeight": "700",
+         "fill": "$paper"
+        }
+       ]
+      },
+      {
+       "type": "frame",
+       "id": "buy",
+       "name": "Buy button",
+       "width": "fill_container",
+       "height": 92,
+       "gap": 16,
+       "alignItems": "center",
+       "justifyContent": "center",
+       "shape": "corners: cut 18",
+       "fill": [
+        "$float",
+        {
+         "type": "texture",
+         "kind": "bevel",
+         "amount": 0.28
+        }
+       ],
+       "children": [
+        {
+         "type": "text",
+         "id": "buyT",
+         "content": "Buy for",
+         "fontFamily": "Inter",
+         "fontSize": 34,
+         "fontWeight": "800",
+         "fill": "#2B0F05"
+        },
+        {
+         "type": "ellipse",
+         "id": "buyC",
+         "name": "Coin",
+         "width": 34,
+         "height": 34,
+         "fill": "$gold",
+         "stroke": "#9A6410",
+         "strokeWidth": 3
+        },
+        {
+         "type": "text",
+         "id": "buyP",
+         "content": "240",
+         "fontFamily": "Inter",
+         "fontSize": 34,
+         "fontWeight": "800",
+         "fill": "#2B0F05"
+        }
+       ],
+       "link": {
+        "to": "bought",
+        "transition": "slide-up"
+       }
+      }
+     ]
+    },
+    {
+     "type": "ref",
+     "id": "item1",
+     "name": "Copper Minnow",
+     "ref": "tag",
+     "x": 912,
+     "y": 222,
+     "descendants": {
+      "name": {
+       "content": "Copper Minnow"
+      },
+      "price/priceT": {
+       "content": "90"
+      },
+      "art/abody": {
+       "fill": "#C96A2B"
+      },
+      "art/atail": {
+       "fill": "#C96A2B"
+      },
+      "art/abelly": {
+       "fill": "#F3C79A"
+      }
+     }
+    },
+    {
+     "type": "ref",
+     "id": "item2",
+     "name": "Night Perch",
+     "ref": "tag",
+     "x": 1224,
+     "y": 222,
+     "descendants": {
+      "name": {
+       "content": "Night Perch"
+      },
+      "price/priceT": {
+       "content": "120"
+      },
+      "art/abody": {
+       "fill": "#3B4A78"
+      },
+      "art/atail": {
+       "fill": "#3B4A78"
+      },
+      "art/abelly": {
+       "fill": "#B9C4E6"
+      }
+     }
+    },
+    {
+     "type": "ref",
+     "id": "item3",
+     "name": "Mudskipper",
+     "ref": "tag",
+     "x": 1536,
+     "y": 222,
+     "descendants": {
+      "name": {
+       "content": "Mudskipper"
+      },
+      "price/priceT": {
+       "content": "65"
+      },
+      "art/abody": {
+       "fill": "#7A6A3A"
+      },
+      "art/atail": {
+       "fill": "#7A6A3A"
+      },
+      "art/abelly": {
+       "fill": "#DCCB95"
+      }
+     }
+    },
+    {
+     "type": "ref",
+     "id": "item4",
+     "name": "Old Duchess",
+     "ref": "tag",
+     "x": 912,
+     "y": 622,
+     "descendants": {
+      "name": {
+       "content": "Old Duchess"
+      },
+      "price/priceT": {
+       "content": "310"
+      },
+      "art/abody": {
+       "fill": "#8C2F46"
+      },
+      "art/atail": {
+       "fill": "#8C2F46"
+      },
+      "art/abelly": {
+       "fill": "#EFB7B0"
+      }
+     }
+    },
+    {
+     "type": "ref",
+     "id": "item5",
+     "name": "Reed Frog",
+     "ref": "tag",
+     "x": 1224,
+     "y": 622,
+     "descendants": {
+      "name": {
+       "content": "Reed Frog"
+      },
+      "price/priceT": {
+       "content": "75"
+      },
+      "art/abody": {
+       "fill": "#4F8A3C"
+      },
+      "art/atail": {
+       "fill": "#4F8A3C"
+      },
+      "art/abelly": {
+       "fill": "#D8E8A8"
+      }
+     }
+    },
+    {
+     "type": "ref",
+     "id": "item6",
+     "name": "Lantern Smelt",
+     "ref": "tag",
+     "x": 1536,
+     "y": 622,
+     "descendants": {
+      "name": {
+       "content": "Lantern Smelt"
+      },
+      "price/priceT": {
+       "content": "185"
+      },
+      "art/abody": {
+       "fill": "#D9A521"
+      },
+      "art/atail": {
+       "fill": "#D9A521"
+      },
+      "art/abelly": {
+       "fill": "#FBEFC0"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "type": "frame",
+   "id": "bought",
+   "name": "Bought",
+   "x": 2040,
+   "y": 0,
+   "width": 1920,
+   "height": 1080,
+   "layout": "none",
+   "clip": true,
+   "robloxDevice": "pc-1080",
+   "fill": [
+    "#17515A",
+    {
+     "type": "texture",
+     "kind": "dots",
+     "scale": 2.75,
+     "weight": 0.16,
+     "amount": 0.85,
+     "color": "#0B3238"
+    },
+    {
+     "type": "texture",
+     "kind": "vignette",
+     "amount": 0.5,
+     "shade": "#04181C"
+    }
+   ],
+   "children": [
+    {
+     "type": "frame",
+     "id": "left",
+     "name": "Your coins",
+     "x": 1610,
+     "y": 80,
+     "width": 214,
+     "height": 72,
+     "gap": 14,
+     "alignItems": "center",
+     "justifyContent": "center",
+     "fill": "#0B2A30",
+     "shape": "corners: cut 16",
+     "children": [
+      {
+       "type": "ellipse",
+       "id": "leftC",
+       "name": "Coin",
+       "width": 32,
+       "height": 32,
+       "fill": "$gold",
+       "stroke": "#9A6410",
+       "strokeWidth": 3
+      },
+      {
+       "type": "text",
+       "id": "leftT",
+       "content": "1,020",
+       "fontFamily": "Inter",
+       "fontSize": 34,
+       "fontWeight": "800",
+       "fill": "$paper"
+      }
+     ]
+    },
+    {
+     "type": "frame",
+     "id": "plaque",
+     "name": "Plaque",
+     "x": 460,
+     "y": 170,
+     "width": 1000,
+     "height": 500,
+     "layout": "vertical",
+     "alignItems": "center",
+     "justifyContent": "center",
+     "shape": "corners: concave 46",
+     "fill": [
+      "#9A6336",
+      {
+       "type": "texture",
+       "kind": "wood",
+       "amount": 0.27,
+       "scale": 1.6
+      },
+      {
+       "type": "texture",
+       "kind": "bevel",
+       "amount": 0.22
+      }
+     ],
+     "effect": {
+      "type": "shadow",
+      "shadowType": "outer",
+      "offset": {
+       "x": 0,
+       "y": 16
+      },
+      "blur": 28,
+      "spread": 0,
+      "color": "#04181C99"
+     },
+     "children": [
+      {
+       "type": "frame",
+       "id": "wonArt",
+       "name": "Harbour Pike",
+       "layout": "none",
+       "width": 720,
+       "height": 390,
+       "children": [
+        {
+         "type": "path",
+         "id": "chook1",
+         "name": "Front hook",
+         "x": 0,
+         "y": 0,
+         "width": 720,
+         "height": 390,
+         "viewBox": [
+          0,
+          0,
+          240,
+          130
+         ],
+         "geometry": "M92 86V102C92 118 114 118 114 102V97",
+         "stroke": "$steel",
+         "strokeWidth": 12,
+         "strokeLinecap": "round"
+        },
+        {
+         "type": "path",
+         "id": "chook2",
+         "name": "Back hook",
+         "x": 0,
+         "y": 0,
+         "width": 720,
+         "height": 390,
+         "viewBox": [
+          0,
+          0,
+          240,
+          130
+         ],
+         "geometry": "M158 78V96C158 110 178 110 178 96V91",
+         "stroke": "$steel",
+         "strokeWidth": 12,
+         "strokeLinecap": "round"
+        },
+        {
+         "type": "ellipse",
+         "id": "cring",
+         "name": "Line ring",
+         "x": 12,
+         "y": 144,
+         "width": 48,
+         "height": 48,
+         "stroke": "$steel",
+         "strokeWidth": 10.5
+        },
+        {
+         "type": "path",
+         "id": "ctail",
+         "name": "Tail",
+         "x": 0,
+         "y": 0,
+         "width": 720,
+         "height": 390,
+         "viewBox": [
+          0,
+          0,
+          240,
+          130
+         ],
+         "geometry": "M186 58C202 52 216 42 230 28C224 48 224 68 230 88C216 76 202 64 186 58Z",
+         "fill": "#2F8C8A"
+        },
+        {
+         "type": "path",
+         "id": "cbody",
+         "name": "Body",
+         "x": 0,
+         "y": 0,
+         "width": 720,
+         "height": 390,
+         "viewBox": [
+          0,
+          0,
+          240,
+          130
+         ],
+         "geometry": "M20 58C52 22 118 16 168 42C180 48 188 54 196 58C188 64 178 72 164 78C116 100 52 94 20 58Z",
+         "fill": "#2F8C8A"
+        },
+        {
+         "type": "path",
+         "id": "cbelly",
+         "name": "Belly",
+         "x": 0,
+         "y": 0,
+         "width": 720,
+         "height": 390,
+         "viewBox": [
+          0,
+          0,
+          240,
+          130
+         ],
+         "geometry": "M20 58C62 72 132 74 196 58C188 64 178 72 164 78C116 100 52 94 20 58Z",
+         "fill": "#E9F2D0"
+        },
+        {
+         "type": "path",
+         "id": "cgill",
+         "name": "Gill",
+         "x": 0,
+         "y": 0,
+         "width": 720,
+         "height": 390,
+         "viewBox": [
+          0,
+          0,
+          240,
+          130
+         ],
+         "geometry": "M74 38C84 50 84 66 74 80",
+         "stroke": "#00000040",
+         "strokeWidth": 12,
+         "strokeLinecap": "round"
+        },
+        {
+         "type": "ellipse",
+         "id": "cspot1",
+         "name": "Spot",
+         "x": 300,
+         "y": 120,
+         "width": 36,
+         "height": 36,
+         "fill": "#00000038"
+        },
+        {
+         "type": "ellipse",
+         "id": "cspot2",
+         "name": "Spot",
+         "x": 375,
+         "y": 111,
+         "width": 30,
+         "height": 30,
+         "fill": "#00000038"
+        },
+        {
+         "type": "ellipse",
+         "id": "cspot3",
+         "name": "Spot",
+         "x": 438,
+         "y": 135,
+         "width": 24,
+         "height": 24,
+         "fill": "#00000038"
+        },
+        {
+         "type": "ellipse",
+         "id": "ceye",
+         "name": "Eye",
+         "x": 123,
+         "y": 126,
+         "width": 54,
+         "height": 54,
+         "fill": "#FFF8E6"
+        },
+        {
+         "type": "ellipse",
+         "id": "cpupil",
+         "name": "Pupil",
+         "x": 133.5,
+         "y": 139.5,
+         "width": 27,
+         "height": 27,
+         "fill": "#12191C"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "text",
+     "id": "won",
+     "content": "Harbour Pike",
+     "fontFamily": "Inter",
+     "fontSize": 92,
+     "fontWeight": "800",
+     "fill": "$paper",
+     "x": 460,
+     "y": 702,
+     "width": 1000,
+     "textGrowth": "fixed-width",
+     "textAlign": "center",
+     "letterSpacing": -2,
+     "stroke": "#0B2A30",
+     "strokeWidth": 8
+    },
+    {
+     "type": "text",
+     "id": "wonText",
+     "content": "It is in your tackle box, next to the spare hooks.",
+     "fontFamily": "Inter",
+     "fontSize": 32,
+     "fontWeight": "500",
+     "fill": "#D9E7E4",
+     "x": 460,
+     "y": 824,
+     "width": 1000,
+     "textGrowth": "fixed-width",
+     "textAlign": "center"
+    },
+    {
+     "type": "frame",
+     "id": "back",
+     "name": "Back to the shop button",
+     "width": 420,
+     "height": 92,
+     "gap": 16,
+     "alignItems": "center",
+     "justifyContent": "center",
+     "shape": "corners: cut 18",
+     "fill": [
+      "$float",
+      {
+       "type": "texture",
+       "kind": "bevel",
+       "amount": 0.28
+      }
+     ],
+     "children": [
+      {
+       "type": "text",
+       "id": "backT",
+       "content": "Back to the shop",
+       "fontFamily": "Inter",
+       "fontSize": 34,
+       "fontWeight": "800",
+       "fill": "#2B0F05"
+      }
+     ],
+     "x": 750,
+     "y": 902,
+     "link": {
+      "to": "__back",
+      "transition": "slide-down"
+     }
+    }
+   ]
+  },
+  {
+   "type": "frame",
+   "id": "parts",
+   "name": "Component",
+   "x": 0,
+   "y": 1200,
+   "width": 408,
+   "height": 482,
+   "layout": "vertical",
+   "padding": 60,
+   "fill": "#17515A",
+   "children": [
+    {
+     "type": "frame",
+     "id": "tag",
+     "name": "Item tag",
+     "reusable": true,
+     "x": 0,
+     "y": 0,
+     "width": 288,
+     "height": 362,
+     "layout": "vertical",
+     "alignItems": "center",
+     "padding": [
+      84,
+      24,
+      26,
+      24
+     ],
+     "gap": 16,
+     "shape": "corners: cut 40, cut 40, sharp, sharp\nhole: circle(center, 36, 24)",
+     "fill": [
+      "$paper",
+      {
+       "type": "texture",
+       "kind": "paper",
+       "amount": 0.09
+      }
+     ],
+     "stroke": "#00000000",
+     "strokeWidth": 6,
+     "strokeAlignment": "outer",
+     "effect": {
+      "type": "shadow",
+      "shadowType": "outer",
+      "offset": {
+       "x": 0,
+       "y": 10
+      },
+      "blur": 18,
+      "spread": 0,
+      "color": "#04181C80"
+     },
+     "states": {
+      "hover": {
+       "root": {
+        "stroke": "$float"
+       }
+      },
+      "pressed": {
+       "root": {
+        "stroke": "$float",
+        "fill": "#FFF9EA"
+       }
+      }
+     },
+     "children": [
+      {
+       "type": "frame",
+       "id": "art",
+       "name": "Lure",
+       "layout": "none",
+       "width": 240,
+       "height": 130,
+       "children": [
+        {
+         "type": "path",
+         "id": "ahook1",
+         "name": "Front hook",
+         "x": 0,
+         "y": 0,
+         "width": 240,
+         "height": 130,
+         "viewBox": [
+          0,
+          0,
+          240,
+          130
+         ],
+         "geometry": "M92 86V102C92 118 114 118 114 102V97",
+         "stroke": "$steel",
+         "strokeWidth": 4,
+         "strokeLinecap": "round"
+        },
+        {
+         "type": "path",
+         "id": "ahook2",
+         "name": "Back hook",
+         "x": 0,
+         "y": 0,
+         "width": 240,
+         "height": 130,
+         "viewBox": [
+          0,
+          0,
+          240,
+          130
+         ],
+         "geometry": "M158 78V96C158 110 178 110 178 96V91",
+         "stroke": "$steel",
+         "strokeWidth": 4,
+         "strokeLinecap": "round"
+        },
+        {
+         "type": "ellipse",
+         "id": "aring",
+         "name": "Line ring",
+         "x": 4,
+         "y": 48,
+         "width": 16,
+         "height": 16,
+         "stroke": "$steel",
+         "strokeWidth": 3.5
+        },
+        {
+         "type": "path",
+         "id": "atail",
+         "name": "Tail",
+         "x": 0,
+         "y": 0,
+         "width": 240,
+         "height": 130,
+         "viewBox": [
+          0,
+          0,
+          240,
+          130
+         ],
+         "geometry": "M186 58C202 52 216 42 230 28C224 48 224 68 230 88C216 76 202 64 186 58Z",
+         "fill": "$float"
+        },
+        {
+         "type": "path",
+         "id": "abody",
+         "name": "Body",
+         "x": 0,
+         "y": 0,
+         "width": 240,
+         "height": 130,
+         "viewBox": [
+          0,
+          0,
+          240,
+          130
+         ],
+         "geometry": "M20 58C52 22 118 16 168 42C180 48 188 54 196 58C188 64 178 72 164 78C116 100 52 94 20 58Z",
+         "fill": "$float"
+        },
+        {
+         "type": "path",
+         "id": "abelly",
+         "name": "Belly",
+         "x": 0,
+         "y": 0,
+         "width": 240,
+         "height": 130,
+         "viewBox": [
+          0,
+          0,
+          240,
+          130
+         ],
+         "geometry": "M20 58C62 72 132 74 196 58C188 64 178 72 164 78C116 100 52 94 20 58Z",
+         "fill": "#F9D9B0"
+        },
+        {
+         "type": "path",
+         "id": "agill",
+         "name": "Gill",
+         "x": 0,
+         "y": 0,
+         "width": 240,
+         "height": 130,
+         "viewBox": [
+          0,
+          0,
+          240,
+          130
+         ],
+         "geometry": "M74 38C84 50 84 66 74 80",
+         "stroke": "#00000040",
+         "strokeWidth": 4,
+         "strokeLinecap": "round"
+        },
+        {
+         "type": "ellipse",
+         "id": "aspot1",
+         "name": "Spot",
+         "x": 100,
+         "y": 40,
+         "width": 12,
+         "height": 12,
+         "fill": "#00000038"
+        },
+        {
+         "type": "ellipse",
+         "id": "aspot2",
+         "name": "Spot",
+         "x": 125,
+         "y": 37,
+         "width": 10,
+         "height": 10,
+         "fill": "#00000038"
+        },
+        {
+         "type": "ellipse",
+         "id": "aspot3",
+         "name": "Spot",
+         "x": 146,
+         "y": 45,
+         "width": 8,
+         "height": 8,
+         "fill": "#00000038"
+        },
+        {
+         "type": "ellipse",
+         "id": "aeye",
+         "name": "Eye",
+         "x": 41,
+         "y": 42,
+         "width": 18,
+         "height": 18,
+         "fill": "#FFF8E6"
+        },
+        {
+         "type": "ellipse",
+         "id": "apupil",
+         "name": "Pupil",
+         "x": 44.5,
+         "y": 46.5,
+         "width": 9,
+         "height": 9,
+         "fill": "#12191C"
+        }
+       ]
+      },
+      {
+       "type": "text",
+       "id": "name",
+       "content": "Copper Minnow",
+       "fontFamily": "Inter",
+       "fontSize": 26,
+       "fontWeight": "700",
+       "fill": "$ink",
+       "textAlign": "center"
+      },
+      {
+       "type": "frame",
+       "id": "price",
+       "name": "Price",
+       "gap": 10,
+       "alignItems": "center",
+       "width": "fit_content",
+       "height": "fit_content",
+       "children": [
+        {
+         "type": "ellipse",
+         "id": "priceC",
+         "name": "Coin",
+         "width": 34,
+         "height": 34,
+         "fill": "$gold",
+         "stroke": "#9A6410",
+         "strokeWidth": 3
+        },
+        {
+         "type": "text",
+         "id": "priceT",
+         "content": "90",
+         "fontFamily": "Inter",
+         "fontSize": 34,
+         "fontWeight": "800",
+         "fill": "$ink"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "note",
+   "id": "tips",
+   "name": "Things to try",
+   "x": 520,
+   "y": 1200,
+   "width": 560,
+   "height": 300,
+   "content": "Things to try\n\n1. Press Present at the top right, then click Buy.\n2. Select a tag's name and type another one.\n3. Change the colour of the Item tag component on the left: all six tags follow.\n4. Ask your AI chat: \"Add a fishing rod to the shop\"."
+  }
+ ],
+ "variables": {
+  "paper": {
+   "type": "color",
+   "value": "#F4E9CF"
+  },
+  "ink": {
+   "type": "color",
+   "value": "#2A2118"
+  },
+  "float": {
+   "type": "color",
+   "value": "#F2642C"
+  },
+  "gold": {
+   "type": "color",
+   "value": "#F0B429"
+  },
+  "steel": {
+   "type": "color",
+   "value": "#8FA3A8"
+  }
+ }
+}

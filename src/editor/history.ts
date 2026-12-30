@@ -1,9 +1,9 @@
 // Version history in the editor: takes a small picture of the design now and then, and answers the Version history
-// window (ui/VersionHistory.tsx). In VS Code the extension decides when to keep a version and stores it on disk
-// (extension/history.ts): it already has the file's text, so nothing big is sent from here. In a browser the same
+// window (ui/VersionHistory.tsx). With a host (VS Code, the app) that side decides when to keep a version and stores it on
+// disk (extension/history.ts, app/core history.rs): it already has the file's text, so nothing big is sent from here. In a browser the same
 // rules run here and the versions live in memory until the page is closed.
 import { useStore } from './store';
-import { flushEdits, inVsCode, post, request } from './host';
+import { flushEdits, hosted, post, request } from './host';
 import { parsePen, serialize, serverAvailable } from './fileio';
 import { currentTree } from './tree';
 import { HistorySession, same, sameAgain, thin, type Picture, type Reason, type Version, type VersionStore } from './historyCore';
@@ -28,7 +28,7 @@ export type HistoryClient = {
   putBack(id: string): Promise<unknown>;
 };
 
-// ---------- in VS Code ----------
+// ---------- in VS Code and the app ----------
 
 async function ask<T>(op: string, payload: Record<string, any> = {}): Promise<T> {
   const r = await request<any>('history', { op, ...payload });
@@ -53,7 +53,7 @@ async function versionDoc(version: string): Promise<PenDoc> {
   return doc;
 }
 
-const extensionClient: HistoryClient = {
+const hostClient: HistoryClient = {
   list: async () => (await ask<Version[]>('list')).reverse(),
   doc: versionDoc,
   picture: version => ask('picture', { version }),
@@ -158,14 +158,14 @@ const browserClient: HistoryClient = {
 
 /** Browser only: an agent request has finished; `before` is the design it started from. */
 export function agentRequestDone(before: PenDoc | null) {
-  if (inVsCode || !before || before === useStore.getState().doc) return;
+  if (hosted || !before || before === useStore.getState().doc) return;
   const h = localSession();
   h?.beforeAi({ rev: before, content: before });
   h?.aiDone();
 }
 
 export function historyClient(): HistoryClient {
-  return inVsCode ? extensionClient : browserClient;
+  return hosted ? hostClient : browserClient;
 }
 
 // ---------- going back ----------
@@ -290,7 +290,7 @@ export function installHistory() {
     const other = fileKey(s) !== fileKey(prev);
     if (other) taken = null;
     if (s.doc !== prev.doc) plan();
-    if (inVsCode) return;
+    if (hosted) return;
     const h = localSession();
     if (other) h?.start();
     else {

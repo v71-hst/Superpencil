@@ -12,3 +12,4 @@ dev/
 # The app (Rust build output)
 app/target/
 app/desktop/gen/
+release/*.exe

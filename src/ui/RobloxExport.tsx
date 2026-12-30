@@ -8,7 +8,7 @@ import { isGeneratedKey } from '../model/resolve';
 import { applyProps, useStore } from '../editor/store';
 import { useTree } from '../editor/tree';
 import { zoomToKeys } from '../editor/ops';
-import { downloadDataUrl, inVsCode, post } from '../editor/host';
+import { downloadDataUrl, hosted, post } from '../editor/host';
 import { writeClipboard } from '../editor/crossCopy';
 import { looksPressable } from '../editor/devicePreview';
 import { designName, drawPicture, pictureNames, robloxPlan, savePictureIds } from '../editor/robloxExport';
@@ -103,7 +103,7 @@ export function RobloxExport() {
           failed.push(why(e));
         }
       }
-      if (inVsCode && files.length) post({ type: 'saveFiles', files });
+      if (hosted && files.length) post({ type: 'saveFiles', files });
       else for (const f of files) downloadDataUrl(f.name, f.dataUrl);
       if (failed.length) say(failed[0]);
     });

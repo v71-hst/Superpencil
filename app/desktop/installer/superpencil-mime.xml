@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/vnd.superpencil.design+json">
+    <comment>Superpencil design</comment>
+    <sub-class-of type="application/json"/>
+    <glob pattern="*.spen"/>
+  </mime-type>
+  <mime-type type="application/vnd.superpencil.pen+json">
+    <comment>Pen design</comment>
+    <sub-class-of type="application/json"/>
+    <glob pattern="*.pen"/>
+  </mime-type>
+</mime-info>

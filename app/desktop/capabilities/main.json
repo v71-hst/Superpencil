@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "description": "What the app's page may call. Dialogs, files, the clipboard and links are Rust's work, asked for with host_message (docs/APP.md), so nothing of Tauri's own is needed here.",
+  "windows": ["*"],
+  "permissions": ["allow-host-connect", "allow-host-message"]
+}

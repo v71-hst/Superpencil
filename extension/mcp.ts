@@ -1,5 +1,6 @@
-// Superpencil MCP server (stdio). One process per AI chat (Claude Code, Codex, ...): it talks to every open VS Code window's bridge,
-// lets the chat pick which .pen file to work on, and holds an edit lock on it so other chats can't clobber it.
+// Superpencil MCP server (stdio). One process per AI chat (Claude Code, Codex, ...): it talks to the bridge of the
+// Superpencil app and of every open VS Code window, lets the chat pick which .pen file to work on, and holds
+// an edit lock on it so other chats can't clobber it.
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
@@ -58,7 +59,7 @@ async function rpc(b: BridgeInfo, method: string, params: any = {}, timeoutMs = 
   }
 }
 
-/** Live VS Code windows running the Superpencil extension (stale registry entries are removed). */
+/** The Superpencil app and the VS Code windows running the extension (stale registry entries are removed). */
 async function bridges(): Promise<BridgeInfo[]> {
   let files: string[] = [];
   try {
@@ -106,11 +107,11 @@ function norm(p: string) {
 
 async function resolveFile(file: string) {
   const files = await allFiles(true);
-  if (!files.length) throw new Error('No VS Code window with the Superpencil extension is running (or it has no .spen/.pen files). Open VS Code with the extension installed.');
+  if (!files.length) throw new Error('No design editor is running (or it knows no .spen/.pen files): open the Superpencil app, or VS Code with the Superpencil extension.');
   const want = norm(file.trim());
   let hits = files.filter(f => norm(f.path) === want);
   if (!hits.length && path.isAbsolute(file)) {
-    // Not in any workspace: open it in the most recently focused window.
+    // Not known anywhere: open it in the most recently used app or window.
     if (!fs.existsSync(file)) throw new Error(`File not found: ${file}`);
     const b = (await bridges())[0];
     return { path: path.resolve(file), name: path.basename(file), open: false, dirty: false, window: b.window, lock: null, bridge: b };
@@ -143,7 +144,7 @@ function readImage(file: string) {
 
 const dataOf = (dataUrl: string) => String(dataUrl).slice(String(dataUrl).indexOf(',') + 1);
 
-/** Waiting AI Pen requests in every open design, across all VS Code windows. */
+/** Waiting AI Pen requests in every open design, across the app and all VS Code windows. */
 async function pendingAll(): Promise<{ path: string; name: string; requests: any[] }[]> {
   const bs = await bridges();
   const lists = await Promise.all(bs.map(b => rpc(b, 'aiPenPending', {}, 10_000).catch(() => [])));
@@ -161,7 +162,7 @@ async function callEditor(method: string, params: any = {}, write = false) {
   try {
     return await rpc(s.bridge, 'call', { path: s.path, method, params, write });
   } catch (e: any) {
-    if (/fetch failed|ECONNREFUSED|aborted/i.test(String(e?.message))) throw new Error('Lost connection to the VS Code window that had this file open. Call select_file again.');
+    if (/fetch failed|ECONNREFUSED|aborted/i.test(String(e?.message))) throw new Error('Lost connection to the Superpencil window that had this file open. Call select_file again.');
     throw e;
   }
 }
@@ -183,7 +184,7 @@ const server = new McpServer(
   { name: 'pen-editor', version: '2.1.3' },
   {
     instructions:
-      'Superpencil: edit .spen/.pen UI designs open in VS Code (layers, layout, components, variables, vector art, screenshots, imports from HTML/Figma, reading images and videos). Start with list_open_files and select_file (takes an edit lock for this chat), read get_guide once, and before designing or reviewing load the fitting skills with design_skills (they keep designs from looking generic). Edit with apply_operations, then check with screenshot.',
+      'Superpencil: edit .spen/.pen UI designs open in the Superpencil app or VS Code (layers, layout, components, variables, vector art, screenshots, imports from HTML/Figma, reading images and videos). Start with list_open_files and select_file (takes an edit lock for this chat), read get_guide once, and before designing or reviewing load the fitting skills with design_skills (they keep designs from looking generic). Edit with apply_operations, then check with screenshot.',
   },
 );
 
@@ -218,9 +219,9 @@ async function servePictures(files: Map<string, string>): Promise<string[]> {
 // Descriptions start with what the tool does in plain words (tool search matches the start of a description) and
 // stay short; the how-to detail lives in get_guide topics, which cost nothing until they are read.
 
-tool('list_open_files', 'List the .spen/.pen designs open in Superpencil (all VS Code windows), with unsaved state and which chat holds each edit lock. include_closed: also files in the workspaces that are not open.', { include_closed: z.boolean().optional() }, async ({ include_closed }) => {
+tool('list_open_files', 'List the .spen/.pen designs open in Superpencil (the app and VS Code windows), with unsaved state and which chat holds each edit lock. include_closed: also recent and workspace files that are not open.', { include_closed: z.boolean().optional() }, async ({ include_closed }) => {
   const files = await allFiles(!!include_closed);
-  if (!files.length) return text('No .spen/.pen files are open. Use include_closed: true to list workspace files, or ask the user to open one.');
+  if (!files.length) return text('No .spen/.pen files are open. Use include_closed: true to list others, or ask the user to open one.');
   const lines = files.map(f => {
     const lock = f.lock ? (f.lock.you ? 'locked by you' : `LOCKED by "${f.lock.label}" (idle ${f.lock.idleSeconds}s)`) : 'unlocked';
     const sel = selected && norm(selected.path) === norm(f.path) ? ' ← selected' : '';
@@ -672,7 +673,7 @@ tool(
     if (!fs.existsSync(full)) throw new Error(`file not found: ${full}`);
     // Any open design will do: its editor decodes the video. Nothing in the design is read or changed.
     const host = selected ? { bridge: selected.bridge, path: selected.path } : (await allFiles(false)).find(f => f.open);
-    if (!host) throw new Error('Open any design in Superpencil first (a .spen file in VS Code): its editor is what decodes the video.');
+    if (!host) throw new Error('Open any design in Superpencil first: its editor is what decodes the video.');
     const r = await rpc(host.bridge, 'readVideo', { path: host.path, file: full, params: rest }, 300_000);
     return { content: [{ type: 'text', text: r.text }, ...(r.images as string[]).map(d => ({ type: 'image', data: dataOf(d), mimeType: 'image/jpeg' }))] };
   },

@@ -5,7 +5,7 @@ import type { PenNode } from '../model/types';
 import { allIds, locate, newId } from '../model/doc';
 import { canvasRect, clientToWorld, nodeRect } from './measure';
 import { saveAsset } from './fileio';
-import { inVsCode, request } from './host';
+import { hosted, request } from './host';
 import { insertSvg } from './ops';
 import { keySource, useStore } from './store';
 import { currentTree } from './tree';
@@ -52,16 +52,16 @@ async function fromPasteEvent(wait: number): Promise<Picture[]> {
 
 /**
  * The pictures on the clipboard. `direct`: the picture the page was given when it read the clipboard itself; the
- * names of a paste event's files are better, and the extension can see what the page cannot.
+ * names of a paste event's files are better, and the host can see what the page cannot.
  */
 export async function clipboardPictures(direct: Blob | null): Promise<Picture[]> {
-  const event = await fromPasteEvent(direct || !inVsCode ? 0 : 150);
+  const event = await fromPasteEvent(direct || !hosted ? 0 : 150);
   // One picture without a file of its own is called image.png by the browser: that is not a name.
   const named = event.filter(p => !/^image\.(png|jpe?g)$/i.test(p.name));
   if (named.length) return named;
   if (direct) return [{ blob: direct, name: '' }];
   if (event.length) return event.map(p => ({ ...p, name: '' }));
-  if (!inVsCode) return [];
+  if (!hosted) return [];
   const r: any = await request('clipboardPictures');
   if (r?.error) throw new Error(r.error);
   return Promise.all((r?.files ?? []).map(async (f: { name: string; dataUrl: string }) => ({ name: f.name, blob: await (await fetch(f.dataUrl)).blob() })));

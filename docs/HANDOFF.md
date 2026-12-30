@@ -4,6 +4,24 @@ For a Claude Code session in the cloud (claude.ai/code or the Claude app) pickin
 the owner's Windows PC. Read this first, then `docs/SKIA_REWORK.md` (its status log is the running hand-over between
 sessions) and `tests/README.md`.
 
+## The standalone app (2026-12-30, branch `standalone-app`)
+
+The app is the product now; the VS Code extension stays as a finished release and must keep building. Read `docs/APP.md`
+first (shape and messages), then `docs/RELEASE_APP.md` (building and releasing).
+
+- `npm run app:build` makes `app/target/release/bundle/nsis/Superpencil_<version>_x64-setup.exe`; `npm run app:check` tests the Rust side.
+- `app/core` does everything without a window (files, history, bridge for AI chats, connecting them), `app/desktop/src` the
+  windows: `app.rs` (windows, saving, closing), `messages.rs` (what the page asks), `scheme.rs` (pictures beside a design),
+  `watch.rs`, `clipboard.rs`, `bridge_host.rs`.
+- `src/app`: `film.ts` (title sequence, every picture a function of the time), `stage.ts`, `Onboarding.tsx`, `Start.tsx`,
+  `Settings.tsx`, `hostApi.ts` (the way to Rust), `state.ts`.
+- `plugin/` and `.claude-plugin/marketplace.json`: the plugin for Claude Code and Codex, which is also how T3 Code gets it.
+- Checked with cargo tests, node and jsdom only. **When this was written the app and its installer had never been started**:
+  motion, sound, frame rates, dialogs, the page's security policy in WebView2 and the uninstaller are untried. Nothing was
+  ever built on macOS or Linux.
+- Known gaps: no automatic updates and no code signing (Windows shows a SmartScreen warning); a design renamed outside the
+  app starts a new version history; a crash loses what was changed since the last save or kept version.
+
 ## What this is
 
 A VS Code extension that edits `.spen` / `.pen` design files (pen.dev's JSON format) in a visual editor, plus an MCP

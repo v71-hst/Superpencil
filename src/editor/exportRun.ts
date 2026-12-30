@@ -1,12 +1,12 @@
 // Export everything, the part that works: makes the planned pictures one at a time (Skia, off screen), hands each to
-// the extension as soon as it is ready and lets go of it, so hundreds of large ones never sit in memory together.
+// the host as soon as it is ready and lets go of it, so hundreds of large ones never sit in memory together.
 // The job lives here rather than in the dialog: closing the dialog does not stop it, and the right panel starts the
 // same job for a selection. Planning and names: exportAll.ts. Nothing here runs at load time (import cycle through
 // host.ts, see CLAUDE.md).
 import { useSyncExternalStore } from 'react';
 import { useStore } from './store';
 import { currentTree } from './tree';
-import { blobToDataUrl, inVsCode, request, vscodeBaseUri } from './host';
+import { blobToDataUrl, hosted, request, vscodeBaseUri } from './host';
 import { worldBounds, type LayoutNode } from '../layout/layout';
 import { rootLayout, rootOf } from '../skia/layoutIndex';
 import { renderNodeImage } from '../skia/offscreen';
@@ -84,8 +84,8 @@ export async function makePicture(f: Pick<PlannedFile, 'key' | 'size' | 'square'
 }
 
 // ---------- the folder ----------
-// In VS Code the extension keeps the folder (picked in the system dialog) and this side only knows its name. In a
-// plain browser it is a folder handle, kept while the page is open, or the downloads folder.
+// With a host (VS Code, the app) that side keeps the folder (picked in the system dialog) and this one only knows its
+// name. In a plain browser it is a folder handle, kept while the page is open, or the downloads folder.
 
 export type Place = { name: string; path?: string };
 
@@ -94,7 +94,7 @@ const canPickFolder = () => typeof (window as any).showDirectoryPicker === 'func
 const DOWNLOADS: Place = { name: 'your downloads' };
 
 export async function savedPlace(): Promise<Place | null> {
-  if (inVsCode) return request<Place | null>('exportFolder', { action: 'get' });
+  if (hosted) return request<Place | null>('exportFolder', { action: 'get' });
   if (!canPickFolder()) return DOWNLOADS;
   const h = handles.get(designKey());
   return h ? { name: h.name } : null;
@@ -102,7 +102,7 @@ export async function savedPlace(): Promise<Place | null> {
 
 /** Asks for a folder; null when the user closes the dialog. */
 export async function pickPlace(): Promise<Place | null> {
-  if (inVsCode) return request<Place | null>('exportFolder', { action: 'pick' });
+  if (hosted) return request<Place | null>('exportFolder', { action: 'pick' });
   if (!canPickFolder()) return DOWNLOADS;
   try {
     const h = await (window as any).showDirectoryPicker({ mode: 'readwrite' });
@@ -123,7 +123,7 @@ async function handleFor(path: string, create: boolean): Promise<any> {
 }
 
 async function alreadyThere(paths: string[]): Promise<string[]> {
-  if (inVsCode) return (await request<{ existing?: string[] }>('exportFolder', { action: 'check', files: paths })).existing ?? [];
+  if (hosted) return (await request<{ existing?: string[] }>('exportFolder', { action: 'check', files: paths })).existing ?? [];
   if (!canPickFolder()) return [];
   const out: string[] = [];
   for (const p of paths) if (await handleFor(p, false).then(() => true, () => false)) out.push(p);
@@ -133,7 +133,7 @@ async function alreadyThere(paths: string[]): Promise<string[]> {
 class StopAll extends Error {}
 
 async function writeFile(path: string, dataUrl: string, overwrite: boolean): Promise<void> {
-  if (inVsCode) {
+  if (hosted) {
     const r = await request<any>('exportFolder', { action: 'write', file: path, dataUrl, overwrite });
     if (r?.ok) return;
     if (r?.exists) throw new Error('A file with this name is already there');
@@ -156,9 +156,9 @@ async function writeFile(path: string, dataUrl: string, overwrite: boolean): Pro
 }
 
 export function openPlace() {
-  if (inVsCode) void request('exportFolder', { action: 'reveal' });
+  if (hosted) void request('exportFolder', { action: 'reveal' });
 }
-export const canOpenPlace = () => inVsCode;
+export const canOpenPlace = () => hosted;
 
 // ---------- the job ----------
 
@@ -311,7 +311,7 @@ export function exportLayers(keys: string[], scale: number, format: Format) {
   void beginExport(planFiles(items, settings, sizer()), settings);
 }
 
-// ---------- remembered per design (in this browser or VS Code, never in the design file) ----------
+// ---------- remembered per design (in this browser, VS Code or the app, never in the design file) ----------
 
 const STORE = 'pen.exportAll';
 type Remembered = { settings?: Settings; ticks?: Record<string, boolean> };

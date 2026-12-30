@@ -8,6 +8,8 @@ import React, { useEffect, useState } from 'react';
 import { setRobloxSettings, useRobloxSettings } from '../editor/robloxScreens';
 import { Plus, Trash2, X } from 'lucide-react';
 import { useStore } from '../editor/store';
+import { inApp } from '../editor/host';
+import { setSetting, useAppState } from '../app/state';
 import { leftShown, rightShown, showPanel } from '../editor/chromeSpace';
 import { setDesignPanel } from '../editor/designPanel';
 import { defaultTheme, resolveVariable, isVarRef } from '../model/resolve';
@@ -284,6 +286,10 @@ const SHORTCUTS: [string, [string, string][]][] = [
     ],
   ],
 ];
+const APP_SHORTCUTS: [string, string][] = [
+  ['New design', 'Ctrl N'],
+  ['Settings', 'Ctrl ,'],
+];
 
 function Shortcuts() {
   return (
@@ -291,7 +297,7 @@ function Shortcuts() {
       {SHORTCUTS.map(([group, list]) => (
         <React.Fragment key={group}>
           <h4>{group}</h4>
-          {list.map(([label, k]) => (
+          {(inApp && group === 'File' ? [...list, ...APP_SHORTCUTS] : list).map(([label, k]) => (
             <div key={label} className="kbd-line">
               {label} <kbd>{k}</kbd>
             </div>
@@ -465,20 +471,23 @@ function Variables() {
 
 function Settings() {
   const uiTheme = useStore(s => s.uiTheme);
+  const chosen = useAppState(s => s.state?.settings.theme as string | undefined);
   const layers = useStore(leftShown);
   const design = useStore(rightShown);
   return (
     <div style={{ display: 'grid', gap: 14 }}>
       <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         Interface theme
-        <Select
-          value={uiTheme}
+        <Select<string>
+          value={inApp ? (chosen ?? uiTheme) : uiTheme}
           options={[
             { value: 'dark', label: 'Dark' },
             { value: 'light', label: 'Light' },
+            ...(inApp ? [{ value: 'system', label: 'Same as the system' }] : []),
           ]}
           onChange={v => {
-            useStore.setState({ uiTheme: v });
+            if (inApp) return void setSetting('theme', v).catch(e => useStore.getState().notify(String(e?.message ?? e)));
+            useStore.setState({ uiTheme: v as 'dark' | 'light' });
             try {
               localStorage.setItem('pen.uiTheme', v);
             } catch {
@@ -575,7 +584,7 @@ function About() {
   return (
     <div style={{ lineHeight: 1.6, color: 'var(--muted)' }}>
       Superpencil edits <b style={{ color: 'var(--fg)' }}>.spen</b> designs (the default for new files) and pen.dev <b style={{ color: 'var(--fg)' }}>.pen</b> files. Both are the same plain JSON, so a design can
-      be saved as either and opened in pen.dev too (File menu → Save a copy as .pen). When opened from the workspace, the editor reloads automatically if the file changes on disk.
+      be saved as either and opened in pen.dev too ({inApp ? 'click the file’s name' : 'File menu'} → Save a copy as .pen). {inApp ? 'When' : 'When opened from the workspace,'} {inApp ? 'another program changes the file, the change shows up here.' : 'the editor reloads automatically if the file changes on disk.'}
     </div>
   );
 }

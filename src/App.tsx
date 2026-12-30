@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { ContextMenuHost } from './ui/ContextMenu';
 import { QuickSwitcherHost } from './ui/QuickSwitcher';
 import { useStore } from './editor/store';
@@ -19,12 +19,17 @@ import { Modals, openFigmaImport } from './ui/Modals';
 import { Home } from './ui/Home';
 import { Presenter } from './ui/Present';
 import { isDirty } from './editor/store';
-import { inVsCode, installVsCodeBridge, post } from './editor/host';
+import { hosted, inApp, installVsCodeBridge, post } from './editor/host';
+import { useAppState } from './app/state';
+import { fileMenu } from './editor/fileMenu';
 import { ErrorBoundary } from './ui/ErrorBoundary';
 import { installDiagnostics } from './editor/diagnostics';
 import { installPerf } from './editor/perf';
 import { installLibraries } from './editor/libraries';
 import { installHistory } from './editor/history';
+
+/** The app's start page: a file of its own, which the extension and the browser build never load. */
+const Start = lazy(() => import('./app/Start').then(m => ({ default: m.Start })));
 
 function EditorCrashed({ error, reset }: { error: Error; reset: () => void }) {
   return (
@@ -37,7 +42,7 @@ function EditorCrashed({ error, reset }: { error: Error; reset: () => void }) {
           <button className="primary" onClick={reset}>
             Try again
           </button>
-          <button onClick={() => (inVsCode ? post({ type: 'reload' }) : location.reload())}>Reload editor</button>
+          <button onClick={() => (hosted ? post({ type: 'reload' }) : location.reload())}>Reload editor</button>
         </div>
       </div>
     </div>
@@ -52,6 +57,7 @@ export function App() {
   const pane = useStore(s => s.pane);
   const uiTheme = useStore(s => s.uiTheme);
   const loadError = useStore(s => (s as any).loadError as string | undefined);
+  const start = useAppState(s => s.start);
   const [dragging, setDragging] = useState<false | 'design' | 'picture'>(false);
 
   useEffect(() => installShortcuts(), []);
@@ -78,18 +84,19 @@ export function App() {
   // Open ?file=… on startup.
   useEffect(() => {
     const f = new URLSearchParams(location.search).get('file');
-    if (f) openFromWorkspace(f).catch(err => useStore.getState().notify(String(err)));
+    if (f && !inApp) openFromWorkspace(f).catch(err => useStore.getState().notify(String(err)));
   }, []);
 
   // Fit the document whenever a new file is opened.
   useEffect(() => {
-    if (!doc) return;
+    if (!doc || file?.moved) return;
     // Skip the initial fit if the user already started panning/zooming.
     const before = useStore.getState().view;
     requestAnimationFrame(() => requestAnimationFrame(() => useStore.getState().view === before && zoomToFit(true)));
   }, [file?.name, file?.path]);
 
   useEffect(() => {
+    if (inApp) return; // the window's title is Rust's
     document.title = file ? `${isDirty(useStore.getState()) ? '● ' : ''}${file.name} — pen editor` : 'pen editor';
   });
 
@@ -99,6 +106,7 @@ export function App() {
   }, [file?.path]);
 
   useEffect(() => {
+    if (inApp) return; // Rust asks for the last edits and about saving before a window closes
     const warn = (e: BeforeUnloadEvent) => {
       if (isDirty(useStore.getState())) e.preventDefault();
     };
@@ -122,9 +130,12 @@ export function App() {
       void addPictureFiles(pictures, { at: clientToWorld(e.clientX, e.clientY), centred: true, parent: containerAt(e.clientX, e.clientY) });
       return;
     }
-    if (!f) return;
+    if (!f) {
+      if (inApp && !useStore.getState().doc && e.dataTransfer.files.length) useStore.getState().notify('Open a design first, or drop a .spen or .pen file here');
+      return;
+    }
     e.preventDefault();
-    openDroppedFile(f).catch(err => useStore.getState().notify(String(err)));
+    openDroppedFile(f).catch(err => useStore.getState().notify(inApp && err instanceof Error ? err.message : String(err)));
   };
 
   return (
@@ -165,7 +176,7 @@ export function App() {
             <Playground />
           </ErrorBoundary>
         </ErrorBoundary>
-      ) : inVsCode && loadError ? (
+      ) : hosted && loadError ? (
         <div className="home">
           <div className="home-card" role="alert">
             <h1>This file can't be opened as a design</h1>
@@ -175,10 +186,18 @@ export function App() {
               <button className="primary" onClick={() => useStore.setState({ modal: 'history' })}>
                 Version history
               </button>
+              {inApp && <button onClick={() => fileMenu.open()}>Open another design…</button>}
             </div>
           </div>
         </div>
-      ) : inVsCode ? (
+      ) : inApp ? (
+        // Nothing until Rust says what this window is for: the loading screen of app.html is still there.
+        start && (
+          <Suspense fallback={null}>
+            <Start />
+          </Suspense>
+        )
+      ) : hosted ? (
         <div className="home" style={{ color: 'var(--muted)', fontSize: 13 }}>
           Loading…
         </div>

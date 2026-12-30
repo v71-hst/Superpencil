@@ -29,7 +29,9 @@ import {
 } from './ops';
 import { saveDoc, saveDocAs } from './fileio';
 import { confirmDiscard, stepSection } from '../ui/Chrome';
-import { flushEdits, inVsCode } from './host';
+import { flushEdits, inApp, inVsCode } from './host';
+import { useAppState } from '../app/state';
+import { fileMenu } from './fileMenu';
 import { stopPicking } from './eyedropper';
 import { watchPasteEvents } from './pictures';
 
@@ -52,12 +54,19 @@ export function installShortcuts() {
       if (s.doc) (e.shiftKey ? saveDocAs : saveDoc)();
       return;
     }
-    if (mod && k === 'o' && !inVsCode) {
+    if (inApp && mod && !e.altKey && !e.shiftKey && (k === 'n' || k === 'o' || k === ',')) {
+      e.preventDefault();
+      if (e.repeat) return;
+      if (k === ',') useAppState.setState(a => ({ settingsOpen: !a.settingsOpen }));
+      else k === 'n' ? fileMenu.newDesign() : fileMenu.open();
+      return;
+    }
+    if (mod && k === 'o' && !inVsCode && !inApp) {
       e.preventDefault();
       if (confirmDiscard()) s.closeDoc();
       return;
     }
-    if (!s.doc || typing(e) || s.modal || s.presenting !== null || pressesControl(e)) return;
+    if (!s.doc || typing(e) || s.modal || s.presenting !== null || useAppState.getState().settingsOpen || pressesControl(e)) return;
 
     if (mod) {
       // Ctrl+P: quick switcher (frames, layers, components, views, commands).
@@ -71,7 +80,7 @@ export function installShortcuts() {
         e.preventDefault();
         return saveView(Number(e.code.slice(5)));
       }
-      // In VS Code, undo/redo belong to the text document (VS Code routes Ctrl+Z there).
+      // In VS Code, undo/redo belong to the text document (VS Code routes Ctrl+Z there). In the app they are ours.
       if (inVsCode && (k === 'z' || k === 'y')) {
         flushEdits();
         return;
@@ -230,5 +239,30 @@ export function installShortcuts() {
     }
   };
   window.addEventListener('keydown', onKey);
-  return () => window.removeEventListener('keydown', onKey);
+  const browser = inApp ? keepBrowserAway() : undefined;
+  return () => {
+    window.removeEventListener('keydown', onKey);
+    browser?.();
+  };
+}
+
+/**
+ * The app's page is a web page: without this F5 would reload it, Ctrl+P print it, a right-click offer "Reload", and a
+ * file dropped beside the canvas take its place. The editor's own handlers for the same keys still run.
+ */
+function keepBrowserAway(): () => void {
+  const off = new AbortController();
+  const o = { capture: true, signal: off.signal };
+  window.addEventListener(
+    'keydown',
+    e => {
+      const k = e.key.toLowerCase();
+      if (['f3', 'f5', 'f7'].includes(k) || ((e.ctrlKey || e.metaKey) && !e.altKey && ['f', 'g', 'j', 'o', 'p', 'r', 's', 'u'].includes(k))) e.preventDefault();
+    },
+    o,
+  );
+  // In a text field the system's menu has Copy and Paste.
+  window.addEventListener('contextmenu', e => !(e.target as Element | null)?.closest?.('input, textarea, [contenteditable]') && e.preventDefault(), o);
+  for (const t of ['dragover', 'drop'] as const) window.addEventListener(t, e => [...(e.dataTransfer?.types ?? [])].includes('Files') && e.preventDefault(), o);
+  return () => off.abort();
 }

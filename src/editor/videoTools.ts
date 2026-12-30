@@ -3,10 +3,10 @@
 // a whole clip fits in one or two pictures; the AI then asks again for a part of the clip, or for single larger stills.
 // The browser engine does the decoding (a <video> element that is never shown), so nothing is downloaded or bundled:
 // what plays in VS Code can be read (H.264 MP4, WebM), and anything else gets a message saying to convert it.
-import { inVsCode, request } from './host';
+import { hosted, inApp, request } from './host';
 
 export type VideoParams = {
-  /** VS Code: a one-time ticket from the bridge for reading the file in pieces (the webview cannot open files). */
+  /** VS Code and the app: a one-time ticket from the bridge for reading the file in pieces (the page cannot open files). */
   token?: string;
   size?: number;
   name?: string;
@@ -36,7 +36,7 @@ const typeOf = (name: string) => (/\.(mp4|m4v|mov)$/i.test(name) ? 'video/mp4' :
 
 async function videoBlob(p: VideoParams): Promise<Blob> {
   if (p.video) return (await fetch(p.video)).blob();
-  if (p.token && inVsCode) {
+  if (p.token && hosted) {
     const size = Number(p.size) || 0;
     const parts: Blob[] = [];
     for (let at = 0; at < size; at += CHUNK) {
@@ -55,12 +55,12 @@ async function videoBlob(p: VideoParams): Promise<Blob> {
   throw new Error('no video given');
 }
 
-const UNSUPPORTED =
-  'this video cannot be decoded here. VS Code reads H.264 MP4 and WebM (VP8/VP9); H.265/HEVC, ProRes, AVI and most MKV files are not supported. Convert it first, for example: ffmpeg -i in.mov -c:v libx264 -pix_fmt yuv420p -an out.mp4';
+const unsupported = () =>
+  `this video cannot be decoded here. ${inApp ? 'Superpencil' : 'VS Code'} reads H.264 MP4 and WebM (VP8/VP9); H.265/HEVC, ProRes, AVI and most MKV files are not supported. Convert it first, for example: ffmpeg -i in.mov -c:v libx264 -pix_fmt yuv420p -an out.mp4`;
 
 function mediaError(v: HTMLVideoElement) {
   const code = v.error?.code;
-  return new Error(code === 3 || code === 4 || !code ? UNSUPPORTED : `the video could not be loaded (${v.error?.message || 'error ' + code})`);
+  return new Error(code === 3 || code === 4 || !code ? unsupported() : `the video could not be loaded (${v.error?.message || 'error ' + code})`);
 }
 
 /** Resolves on the event, rejects on the element's error event or after `ms`. Timers, not animation frames: the tab may be hidden. */
@@ -160,7 +160,7 @@ export async function readVideo(p: VideoParams): Promise<{ text: string; images:
     v.src = url;
     await ready;
     const vw = v.videoWidth, vh = v.videoHeight;
-    if (!vw || !vh) throw new Error(UNSUPPORTED);
+    if (!vw || !vh) throw new Error(unsupported());
     let duration = v.duration;
     if (!isFinite(duration) || duration <= 0) {
       // Recordings made by a browser carry no length: jumping far past the end makes the engine work it out.

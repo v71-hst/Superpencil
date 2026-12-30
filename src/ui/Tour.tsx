@@ -1,7 +1,8 @@
 // The first-run guide: a small card offers it once, and it can be started again from the "…" menu, the start panel and
 // Ctrl+P. It points at one part of the editor at a time and never blocks the canvas.
 import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { inVsCode, post } from '../editor/host';
+import { inApp, inVsCode, post } from '../editor/host';
+import { connectChat, useAppState } from '../app/state';
 import { showPanel } from '../editor/chromeSpace';
 import { useStore } from '../editor/store';
 import '../styles/tour.css';
@@ -163,6 +164,7 @@ function Card({ index }: { index: number }) {
             Connect Claude Code
           </button>
         )}
+        {stop.connect && inApp && <ConnectClaude />}
         <div className="tour-foot">
           <span>
             {index + 1} of {STOPS.length}
@@ -183,5 +185,23 @@ function Card({ index }: { index: number }) {
         </div>
       </div>
     </>
+  );
+}
+
+/** In the app; nothing to press once Claude Code is connected. */
+function ConnectClaude() {
+  const chats = useAppState(s => s.state?.chats);
+  const [busy, setBusy] = useState(false);
+  if (!chats || chats.claudeCode === 'connected') return null;
+  const connect = async () => {
+    setBusy(true);
+    const said = await connectChat('claude-code').catch(e => (e instanceof Error ? e.message : String(e)));
+    setBusy(false);
+    useStore.getState().notify(said);
+  };
+  return (
+    <button className="rp-btn" disabled={busy} onClick={() => void connect()}>
+      {busy ? 'Connecting…' : 'Connect Claude Code'}
+    </button>
   );
 }

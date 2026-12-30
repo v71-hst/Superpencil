@@ -15,7 +15,7 @@ import { sectionsOf, setAllSectionsHidden, setSectionHidden } from '../editor/se
 import { LayerSearch } from './Chrome';
 import { libraries } from '../model/libraries';
 import { addLibrary, removeLibrary, syncLibraries } from '../editor/libraries';
-import { inVsCode, request } from '../editor/host';
+import { hosted, request } from '../editor/host';
 import { workspaceInfo } from '../editor/fileio';
 
 export function LeftPanel() {
@@ -539,12 +539,12 @@ function LibrariesTab() {
   const loaded = libraries();
   const [path, setPath] = useState('');
   const [files, setFiles] = useState<string[]>([]);
-  // Other designs that could be imported: asked from VS Code, or from the dev server's workspace listing.
+  // Other designs that could be imported: asked from the host, or from the dev server's workspace listing.
   useEffect(() => {
     let off = false;
     (async () => {
       let list: string[] = [];
-      if (inVsCode) list = (await request<string[]>('listDesigns').catch(() => [])) ?? [];
+      if (hosted) list = (await request<string[]>('listDesigns').catch(() => [])) ?? [];
       else {
         const info = await workspaceInfo();
         const dir = file?.path && file.path.includes('/') ? file.path.slice(0, file.path.lastIndexOf('/') + 1) : '';

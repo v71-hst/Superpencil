@@ -321,7 +321,7 @@ number and time.
   20; max_size sets their size, default 1024). columns sets frames across a sheet.
 - For motion or timing (an animation, a transition, a bug that flashes by) use every with a small step, e.g.
   start: 3, end: 4, every: 0.05.
-Reads what VS Code can play: H.264 MP4 and WebM. Sound is not read. Needs one design open in Superpencil (its editor
+Reads what the editor can play: H.264 MP4 and WebM. Sound is not read. Needs one design open in Superpencil (its editor
 decodes the video); no file has to be selected. Say which frame numbers or times you are describing.`,
 
   import: `# Bringing things in

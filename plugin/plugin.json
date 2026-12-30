@@ -1,0 +1,25 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "superpencil",
+  "version": "1.0.0",
+  "description": "Lets a chat see and edit the design that is open in Superpencil, and passes along the comments you send from the canvas.",
+  "author": {
+    "name": "Superpencil",
+    "url": "https://github.com/v71-hst/Superpencil"
+  },
+  "homepage": "https://github.com/v71-hst/Superpencil/tree/main/plugin",
+  "repository": "https://github.com/v71-hst/Superpencil",
+  "keywords": ["design", "ui", "mcp", "roblox", "figma"],
+  "extensions": {
+    "com.openai": {
+      "hooks": "./hooks/hooks.json",
+      "interface": {
+        "displayName": "Superpencil",
+        "shortDescription": "See and edit the design that is open in Superpencil",
+        "developerName": "Superpencil",
+        "category": "Design",
+        "websiteURL": "https://github.com/v71-hst/Superpencil"
+      }
+    }
+  }
+}

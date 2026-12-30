@@ -1,0 +1,69 @@
+# Building and releasing the app
+
+The VS Code extension is released on its own, by hand, as before (`npm run package`, `release/superpen.vsix`).
+
+## Build
+
+Needed: Node, Rust (`rustup`) and the [libraries Tauri asks for](https://v2.tauri.app/start/prerequisites/) on your system.
+
+```
+npm install
+npm run app:check     # Rust tests and checks; run build:app and build:mcp once before it
+npm run app:build     # the page, the MCP server, then the program and its installer
+```
+
+The installers land in `app/target/release/bundle` (`nsis`, `dmg`, `appimage`, `deb`). Each system builds only its own.
+The first build downloads NSIS and Microsoft's WebView2 setup into Tauri's cache folder.
+
+## Version number
+
+It is `version` in `package.json`, for the app and the extension. `app/desktop/tauri.conf.json` reads it from there; the
+version in `app/Cargo.toml` is shown nowhere.
+
+## Release
+
+1. Raise the version in `package.json` and commit.
+2. Push the tag `app-v<version>`, for example `app-v3.0.0`. `.github/workflows/app.yml` runs the tests, builds for Windows,
+   macOS (Apple and Intel chips) and Linux, and puts the installers into a **draft** release. The tag must match
+   `package.json`, or it stops. The workflow can also be started by hand from the Actions tab: it then makes the draft
+   for the version in `package.json`, and publishing the draft creates the tag.
+3. Install it once from the draft, write what is new, publish.
+
+## The Windows installer
+
+Tauri's own NSIS template, changed only through its settings:
+
+| File in `app/desktop` | What it is |
+|---|---|
+| `installer/hooks.nsh` | colours, page texts, pictures for each display scale, file types |
+| `installer/English.nsh` | the sentences of Tauri's pages |
+| `installer/make-art.mjs` | draws the pictures and all icons from `media/icon.svg` and `media/mark.svg`; run it when the logo changes |
+| `installer/superpencil-mime.xml` | tells Linux what .spen and .pen files are (deb only) |
+
+It installs for one person (`%LOCALAPPDATA%\Superpencil`), without administrator rights, and brings WebView2 where it is
+missing (that needs the internet). Removing the app leaves designs, version history and `~/.pen-editor` alone, so AI chats
+keep an entry for Superpencil. A check box, off by default, also deletes settings, recent designs and saved shapes.
+
+## Without signing
+
+Nothing is signed yet, and people are warned the first time:
+
+- **Windows (SmartScreen)**: "Windows protected your PC". More info > Run anyway. Computers with Smart App Control on refuse it.
+- **macOS (Gatekeeper)**: it cannot be checked for malware. System Settings > Privacy & Security > Open Anyway. The app
+  has an "ad-hoc" signature (`signingIdentity: "-"`): Apple chips run nothing without one, but it does not prove who made it.
+- **Linux**: no warning. An AppImage has to be made executable first.
+
+What signing takes:
+
+- **Windows**: a code signing certificate from a certificate authority, or a signing service such as Azure's. Set
+  `bundle > windows > signCommand` (or `certificateThumbprint`) in `tauri.conf.json`. SmartScreen can keep warning until
+  enough people have installed it.
+- **macOS**: the paid Apple Developer Program and a "Developer ID Application" certificate. Give the build
+  `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD` and `APPLE_SIGNING_IDENTITY` (it replaces the "-"), and for
+  notarization `APPLE_ID`, `APPLE_PASSWORD` and `APPLE_TEAM_ID`, as repository secrets.
+
+## Without updates
+
+The app does not look for new versions; a newer installer goes over the old one. Automatic updates would need
+`tauri-plugin-updater`, a key pair (`npx tauri signer generate`; losing the private key ends updates for everyone who has
+the app), `bundle > createUpdaterArtifacts`, and a `latest.json` at an address that stays.

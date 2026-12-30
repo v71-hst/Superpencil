@@ -1,11 +1,15 @@
-// Opening/saving designs via the local workspace server, or the browser File System Access API.
+// Opening/saving designs: through the host (VS Code, the app; host.ts), via the local workspace server, or with the
+// browser's File System Access API.
 // .spen (Superpencil, the default for new files) and .pen (pen.dev) hold the same JSON, so either converts losslessly.
 import type { PenDoc } from '../model/types';
 import { useStore, isDirty } from './store';
-import { blobToDataUrl, flushEdits, inVsCode, post, request, vscodeBaseUri } from './host';
+import { blobToDataUrl, flushEdits, hosted, inApp, post, request, vscodeBaseUri } from './host';
+import { appApi } from '../app/hostApi';
+import { newDesign } from '../app/state';
 
 export const serverAvailable = (async () => {
-  if (typeof (globalThis as any).acquireVsCodeApi === 'function') return false;
+  // Runs while loading, when host.ts may not be there yet (import cycle), so `hosted` cannot be asked.
+  if (typeof (globalThis as any).acquireVsCodeApi === 'function' || appApi) return false;
   try {
     const r = await fetch('/api/info');
     return r.ok;
@@ -86,6 +90,13 @@ function pickFileFallback(): Promise<File | null> {
 }
 
 export async function openDroppedFile(file: File) {
+  if (inApp) {
+    // The page is told what is in the file, not where it is: it is opened as a copy, where the user wants to keep it.
+    const text = await file.text();
+    parsePen(text); // says so when it is no design, before asking for a place
+    await newDesign({ text, name: file.name.replace(/\.s?pen$/i, '') });
+    return;
+  }
   useStore.getState().openDoc(parsePen(await file.text()), { name: file.name, path: null });
 }
 
@@ -96,7 +107,7 @@ export function newDocument(): PenDoc {
 export async function saveDoc(): Promise<boolean> {
   const s = useStore.getState();
   if (!s.doc || !s.file) return false;
-  if (inVsCode) {
+  if (hosted) {
     flushEdits();
     post({ type: 'save' });
     return true;
@@ -127,7 +138,7 @@ export async function saveDoc(): Promise<boolean> {
 export async function saveDocAs(): Promise<boolean> {
   const s = useStore.getState();
   if (!s.doc) return false;
-  if (inVsCode) {
+  if (hosted) {
     flushEdits();
     post({ type: 'saveAs' });
     return true;
@@ -172,7 +183,7 @@ export async function saveDocAs(): Promise<boolean> {
 export async function saveCopyAs(ext: '.pen' | '.spen'): Promise<boolean> {
   const s = useStore.getState();
   if (!s.doc) return false;
-  if (inVsCode) {
+  if (hosted) {
     flushEdits();
     post({ type: 'saveCopy', ext });
     return true;
@@ -236,7 +247,7 @@ export async function reloadFromDisk() {
 export async function saveAsset(relPath: string, blob: Blob): Promise<string> {
   const rel = relPath.replace(/^\.\//, '');
   const s = useStore.getState();
-  if (inVsCode) {
+  if (hosted) {
     if (await request<boolean>('writeFile', { relPath: rel, dataUrl: await blobToDataUrl(blob) })) return `./${rel}`;
   } else if (s.file?.path) {
     const dir = s.file.path.includes('/') ? s.file.path.slice(0, s.file.path.lastIndexOf('/') + 1) : '';
@@ -250,7 +261,7 @@ export function makeUrlResolver(path: string | null): (u: string) => string {
   const dir = path && path.includes('/') ? path.slice(0, path.lastIndexOf('/') + 1) : '';
   return (u: string) => {
     if (!u || /^(https?:|data:|blob:)/i.test(u)) return u;
-    if (inVsCode) return vscodeBaseUri() + u.replace(/^\.\//, '');
+    if (hosted) return vscodeBaseUri() + u.replace(/^\.\//, '');
     if (path === null) return u;
     const rel = u.replace(/^\.\//, '');
     return `/api/file?path=${encodeURIComponent(dir + rel)}`;

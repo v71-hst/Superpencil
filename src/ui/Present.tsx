@@ -6,12 +6,15 @@ import { useStore, applyProps } from '../editor/store';
 import { useTree, currentTree, buildDetachedTree, builderIndex } from '../editor/tree';
 import { stateNames } from '../model/resolve';
 import type { RNode } from '../model/types';
-import { inVsCode, post } from '../editor/host';
+import { inApp, inVsCode, post } from '../editor/host';
+import { useAppState } from '../app/state';
 import { displayName } from '../model/doc';
 import { renderNodeImage } from '../skia/offscreen';
 import { SkiaStage, type StageHit } from './SkiaStage';
 
-/** VS Code webviews cannot print, so slides are exported as numbered PNGs into a folder instead. */
+/** VS Code's webviews cannot print, nor can the app's page on a Mac: slides become numbered PNGs in a folder instead. */
+const cannotPrint = () => inVsCode || (inApp && useAppState.getState().state?.platform === 'macos');
+
 async function exportSlidePngs(slides: RNode[]) {
   const files: { name: string; dataUrl: string }[] = [];
   for (let i = 0; i < slides.length; i++) {
@@ -177,7 +180,7 @@ export function printSlides() {
   if (!tree || !s.doc) return;
   const slides = slidesOf(tree.roots);
   if (!slides.length) return s.notify('No frames to export');
-  if (inVsCode) return exportSlidePngs(slides);
+  if (cannotPrint()) return exportSlidePngs(slides);
   const host = document.createElement('div');
   host.className = 'print-root';
   document.body.appendChild(host);

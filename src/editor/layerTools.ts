@@ -2,7 +2,7 @@
 import type { RNode } from '../model/types';
 import { applyProps, keySource, useStore } from './store';
 import { currentTree } from './tree';
-import { inVsCode, request } from './host';
+import { hosted, request } from './host';
 import { renderNodeImage } from '../skia/offscreen';
 
 // ---------- style ----------
@@ -19,8 +19,8 @@ type Style = { from: string; props: Record<string, any> };
 const STYLE_STORE = 'pen.styleClipboard';
 
 async function saveStyle(s: Style) {
-  // In VS Code each design is its own page, so the style is kept by the extension where every design can read it.
-  if (inVsCode) await request('styleClipboard', { style: s });
+  // With a host each design is its own page, so the style is kept there, where every design can read it.
+  if (hosted) await request('styleClipboard', { style: s });
   else {
     try {
       localStorage.setItem(STYLE_STORE, JSON.stringify(s));
@@ -31,7 +31,7 @@ async function saveStyle(s: Style) {
 }
 
 async function loadStyle(): Promise<Style | null> {
-  if (inVsCode) return ((await request('styleClipboard', {})) as Style) ?? null;
+  if (hosted) return ((await request('styleClipboard', {})) as Style) ?? null;
   try {
     return JSON.parse(localStorage.getItem(STYLE_STORE) ?? 'null');
   } catch {
@@ -137,9 +137,9 @@ export async function copyAsPng() {
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
       done = true;
     } catch {
-      /* a VS Code page may not write pictures to the clipboard: the extension does it */
+      /* a page in VS Code may not write pictures to the clipboard: the host does it */
     }
-    if (!done && inVsCode) {
+    if (!done && hosted) {
       const r: any = await request('clipboardImage', { dataUrl: img.dataUrl });
       if (r?.error) throw new Error(r.error);
       done = true;

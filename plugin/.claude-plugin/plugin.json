@@ -1,0 +1,13 @@
+{
+  "name": "superpencil",
+  "displayName": "Superpencil",
+  "version": "1.0.0",
+  "description": "Lets a chat see and edit the design that is open in Superpencil, and passes along the comments you send from the canvas.",
+  "author": {
+    "name": "Superpencil",
+    "url": "https://github.com/v71-hst/Superpencil"
+  },
+  "homepage": "https://github.com/v71-hst/Superpencil/tree/main/plugin",
+  "repository": "https://github.com/v71-hst/Superpencil",
+  "keywords": ["design", "ui", "mcp", "roblox", "figma"]
+}

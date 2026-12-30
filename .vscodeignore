@@ -22,7 +22,11 @@ media/logo-source.png
 tests/**
 docs/**
 .claude/**
+.claude-plugin/**
 app/**
 app.html
 vite.app.config.ts
 plugin/**
+.github/**
+dist/app/**
+dist/app-preview/**

@@ -1,0 +1,147 @@
+# Builds the Superpencil app for Windows, macOS and Linux. See docs/RELEASE_APP.md.
+# The VS Code extension is not built here: release/superpen.vsix is made and released by hand.
+name: App
+
+on:
+  push:
+    tags: ['app-v*']
+  workflow_dispatch:
+    inputs:
+      draft:
+        description: Put the installers into a draft release
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-${{ github.ref }}
+
+env:
+  NODE_VERSION: '24'
+  RUST_VERSION: '1.99.1'
+  LINUX_PACKAGES: libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf xdg-utils
+
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          package-manager-cache: false
+
+      - name: The tag says the version in package.json
+        id: version
+        run: |
+          version=$(node -p "require('./package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "app-v$version" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but package.json says $version"
+            exit 1
+          fi
+
+      - name: Linux libraries
+        run: sudo apt-get update && sudo apt-get install -y $LINUX_PACKAGES
+      - name: Rust
+        run: rustup toolchain install "$RUST_VERSION" --profile minimal --no-self-update && rustup default "$RUST_VERSION"
+      - run: npm ci
+      - run: npm ci
+        working-directory: tests
+
+      - run: npm run typecheck
+      - run: npm run build:mcp
+      # The ones that need no browser.
+      - name: Tests in node
+        run: |
+          failed=
+          for t in tests/*-unit.mjs tests/*-draw.mjs tests/*-dom.mjs tests/skills.mjs tests/mcpcalls.mjs; do
+            echo "::group::$t"
+            node "$t" || failed="$failed $t"
+            echo "::endgroup::"
+          done
+          if [ -n "$failed" ]; then echo "::error::Failed:$failed"; exit 1; fi
+
+      - run: npm run build:app
+      - run: cargo fetch --locked --manifest-path app/Cargo.toml
+      - run: npm run app:check
+
+  build:
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: windows-x64, os: windows-latest, target: x86_64-pc-windows-msvc }
+          - { name: macos-arm64, os: macos-latest, target: aarch64-apple-darwin }
+          - { name: macos-x64, os: macos-latest, target: x86_64-apple-darwin }
+          # The oldest one there is: a program built on it runs on newer systems, not the other way round.
+          - { name: linux-x64, os: ubuntu-22.04, target: x86_64-unknown-linux-gnu }
+    name: build (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          package-manager-cache: false
+      - name: Linux libraries
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y $LINUX_PACKAGES
+      - name: Rust
+        run: rustup toolchain install "$RUST_VERSION" --profile minimal --no-self-update --target "$TARGET" && rustup default "$RUST_VERSION"
+      - run: npm ci
+      - run: cargo fetch --locked --manifest-path app/Cargo.toml
+      - run: npm run app:build -- --ci --target "$TARGET"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: superpencil-${{ matrix.name }}
+          if-no-files-found: error
+          path: |
+            app/target/${{ matrix.target }}/release/bundle/nsis/*-setup.exe
+            app/target/${{ matrix.target }}/release/bundle/dmg/*.dmg
+            app/target/${{ matrix.target }}/release/bundle/appimage/*.AppImage
+            app/target/${{ matrix.target }}/release/bundle/deb/*.deb
+
+  draft:
+    needs: [test, build]
+    if: github.event_name == 'push' || inputs.draft
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: installers
+      # A draft is seen by the owner only, until it is published by hand.
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.test.outputs.version }}
+        run: |
+          tag="app-v$VERSION"
+          mkdir out
+          find installers -type f -exec mv -n {} out/ \;
+          (cd out && sha256sum * > SHA256SUMS.txt)
+          state=$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null || echo none)
+          case "$state" in
+            none) gh release create "$tag" out/* --draft --target "$GITHUB_SHA" --title "Superpencil $VERSION" --notes "Windows: the .exe. macOS: aarch64.dmg for Apple chips, x64.dmg for Intel. Linux: the .AppImage or the .deb." ;;
+            true) gh release upload "$tag" out/* --clobber ;;
+            *) echo "::error::$tag is published already. Raise the version in package.json."; exit 1 ;;
+          esac

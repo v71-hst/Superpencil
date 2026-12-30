@@ -510,7 +510,7 @@ for (let i = 0; i < 15; i++) await s.add(process.argv[4] + i, 'auto');`);
           return { ok: true };
         }`,
       offscreen: 'export const renderNodeImage = async () => { throw new Error("no canvas here"); };',
-      tree: 'export const currentTree = () => null;',
+      tree: 'export const currentTree = () => null, builderIndex = () => null;',
       scripts: 'export const invalidateAssets = () => {};',
     }[a.path] }));
   } };
