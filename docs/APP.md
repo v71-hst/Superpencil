@@ -1,0 +1,69 @@
+# The Superpencil app
+
+Decided by the owner on 2026-12-30: **the app is the product now.** The VS Code extension stays as a finished release:
+nothing of it is removed, it must keep building and working, but new things are made for the app. Branch: `standalone-app`.
+
+## Shape
+
+```
+app/core      Rust library, no window code, tested with `cargo test`: files, version history, bridge for AI chats, connecting them
+app/desktop   Rust program (Tauri 2.13): windows, dialogs, clipboard, file watching. Answers the editor's messages with app/core
+app.html      the app's page: loading screen in plain HTML/CSS, then src/app/main.tsx
+src/app/      what only the app has: start page, onboarding, settings, the connection to Rust (hostApi.ts)
+src/          the editor, shared with the extension
+dist/app      the built page (vite.app.config.ts); dist/webview stays the extension's (vite.config.ts, index.html)
+```
+
+One window per design. A window without a design shows the start page; opening a design there uses that window.
+AI chats find the app the way they find VS Code windows: it writes `~/.pen-editor/bridges/<pid>-<hex>.json` and answers the
+same requests as `extension/bridge.ts`. `extension/mcp.ts` (Node) stays the MCP server; the app installs it as
+`~/.pen-editor/mcp.cjs`. Version history is the same folder and format as the extension's (`~/.pen-editor/history`).
+
+## Messages between the page and Rust
+
+The page acts as it does in VS Code: `src/editor/host.ts` posts and receives the same objects. Only the way there differs:
+Tauri commands `host_connect { channel }` (a `Channel`; everything Rust says arrives there and is handed to the window as a
+`message` event) and `host_message { m }` (one at a time, in order). In `host.ts`: `hosted` = there is a host (what
+`inVsCode` used to mean almost everywhere), `inApp` = it is the app, `inVsCode` = it is VS Code.
+
+Same as the extension (see `extension/extension.ts` for each one's exact fields and answers): ready, edit, history, save,
+saveAs, saveCopy, download, saveFiles, writeFile, exportFolder, fetchPage, styleClipboard, clipboardImage, clipboardWrite,
+clipboardRead, clipboardPictures, copyAssets, mediaChunk, listDesigns, notify, log, reload, mcpResult, revokeLock.
+From Rust: load, update, saved, theme, locks, assetsChanged, mcp, response.
+
+Only in the app. Requests (`request(type, payload)`, answered with `response`; a failure is `{ error }`):
+
+| Request | Payload | Answer |
+|---|---|---|
+| `appState` | | `AppState` below |
+| `openDesign` | `{ path? }` | without a path: the system dialog. `{ ok: true }`, `{ cancelled: true }` or `{ error }` |
+| `newDesign` | `{ text?, name? }` | asks where to put it (save dialog), writes `text` (default an empty design), opens it; answers as above |
+| `forgetRecent` | `{ path }` | `true` |
+| `recentPicture` | `{ path }` | a `data:` picture of that design (from its version history) or `null` |
+| `connect` | `{ to: 'claude-code' \| 'claude-desktop' \| 'codex' }` | `{ ok: true, message }` or `{ error }` |
+| `setSetting` | `{ key, value }` | `true`; kept in `AppState.settings` (JSON values, set by the page, Rust only stores them) |
+
+`AppState = { version, platform: 'windows'|'macos'|'linux', memoryGb, recents: { path, name, dir, t, exists }[],
+settings: Record<string, any>, chats: { node: boolean, claudeCode: 'connected'|'available'|'missing', claudeDesktop: same,
+codex: same } }`. `settings.onboarded === true` once the onboarding was finished or skipped.
+
+Posts: `revealDesign` (show the file in Explorer/Finder), `openExternal { url }` (https only), `flushed { id }`.
+From Rust: `start { state: AppState }` (this window has no design: show the start page), `flush { id }` (send unsent edits,
+then post `flushed` with the id; asked before closing), `notice { text }` (a toast), `moved { fileName, baseUri }` (Save As:
+the design is another file now). `load` also has `path` (the full path, for the tooltip).
+
+Undo: in VS Code Ctrl+Z belongs to VS Code; in the app the editor's own undo works, as in the browser build.
+Pictures beside a design are served by Rust under `baseUri` (scheme `design`).
+
+## Rules for everyone working on this
+
+- **Never start a browser, Edge, WebView2 or the app itself on this PC**, and no `tauri dev`: test launches locked the owner's
+  Windows account before. `cargo test`, `cargo check`, `tsc`, node and jsdom tests are fine.
+- Never open or change the owner's real designs, `~/.claude.json`, `~/.claude`, `~/.codex`, `~/.pen-editor` or Claude's
+  settings in a test: use temp folders. Functions take the folder or file as an argument for that reason.
+- No `git` commands that change anything; no push. The main session commits.
+- Keep the extension building: `npx tsc --noEmit` and the node tests in `tests/` stay green.
+- Look: sleek, minimal, straight to the point. Neutral greys, one blue accent (`src/styles.css` variables). No sparkle icons, no
+  coloured badges, no gradients in the chrome, no filler text. The blue/magenta glow belongs only behind the canvas, the
+  loading screen and the start page's backdrop.
+- Plain words in anything the user reads.

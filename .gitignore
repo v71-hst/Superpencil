@@ -8,3 +8,7 @@ dist/
 # Local notes and dev tooling (not part of the published extension)
 CLAUDE.md
 dev/
+
+# The app (Rust build output)
+app/target/
+app/desktop/gen/

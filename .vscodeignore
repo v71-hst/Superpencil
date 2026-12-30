@@ -22,3 +22,7 @@ media/logo-source.png
 tests/**
 docs/**
 .claude/**
+app/**
+app.html
+vite.app.config.ts
+plugin/**

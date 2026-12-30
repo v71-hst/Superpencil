@@ -1,0 +1,24 @@
+[package]
+name = "superpencil-core"
+description = "What the Superpencil app does behind its window: files, version history, the bridge AI chats connect to. No window code."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+base64 = "0.22"
+sha1 = "0.10"
+flate2 = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+getrandom = "0.3"
+percent-encoding = "2"
+regex = "1"
+url = "2"
+tiny_http = "0.12"
+ureq = "3"
+dirs = "6"
+
+[dev-dependencies]
+tempfile = "3"
