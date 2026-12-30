@@ -72,7 +72,7 @@ newer and **has an installer for that computer, named as Tauri names it** (`…_
 `…_amd64.AppImage`). The tag must be `v3.1.0` or `app-v3.1.0`; drafts and pre-releases are not offered. The same version with
 another file is never offered, so a fix needs a new number.
 
-From 3.1.0 on, on Windows, **Update now** does the rest, and nothing happens before it is pressed:
+From 3.1.1 on, on Windows, **Update now** does the rest, and nothing happens before it is pressed:
 
 1. Rust asks GitHub again for that version's installer and downloads it into the app's local data folder (`updates`). The file
    must come from this repository's releases and have the SHA-256 that GitHub computed when it was published

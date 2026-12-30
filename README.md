@@ -320,7 +320,7 @@ just say "polish this" or "review this screen".
 
 ## What's new
 
-### 3.1.0
+### 3.1.1
 - **Update now**: when there is a new version, one button downloads it, checks it, installs it and opens Superpencil again
   with the designs you had open (Windows). Unsaved designs are asked about first, and *Not now* is always there. From 3.0.1
   or older, install this version by hand once.

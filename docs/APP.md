@@ -44,7 +44,7 @@ Only in the app. Requests (`request(type, payload)`, answered with `response`; a
 | `saveProject` | `{ path, name, game, description }` | `true` |
 | `forgetProject`, `revealProject` | `{ path }` | `true` |
 | `pickFolder` | `{ at }` | `{ path }` or `{ cancelled: true }` |
-| `openStart` | | `true`; the start page, in a window of its own unless there is one (the page does not use it since 3.1.0) |
+| `openStart` | | `true`; the start page, in a window of its own unless there is one (the page does not use it since 3.1.1) |
 | `goHome` | | the design in this window is closed (unsaved changes are asked about) and the page loads again as the start page; `{ ok: true }` or `{ cancelled: true }`. Which project: localStorage `pen.showProject` |
 | `update` | `{ version }` | "Update now", see docs/RELEASE_APP.md. The app exits; `{ cancelled: true }` when a design was kept open |
 | `ownUpdate` | | the owner's copy: `{ version }` of the installer in `~/.pen-editor/app-setup` if it is newer, else `null` |
