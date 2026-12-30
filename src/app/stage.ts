@@ -4,17 +4,18 @@
 // window is hidden (no animation frames then), and gives up resolution on a slow computer. Without WebGL everything is
 // there all the same, without paint (`flat`).
 import { create } from 'zustand';
+import { GRIP, frameOver } from './frame';
 import { FILM, LEAVE, PAINT, clamp, ease, out, paintedPart, type Lean } from './motion';
 import { Painter, type Layer } from './paint';
 import { bucketPicture } from './pictures';
-import { play } from './sound';
+import { armSound, play } from './sound';
 
 /**
  * `film`: it plays, or waits at its end for Start. `stage`: the introduction, or what comes instead of it, can come.
  * `flat`: there is nothing to paint with. `assembled` counts how often the start page was put together in front of the
- * user. `replay`: the user asked for the film again, alone or with the introduction after it.
+ * user. `replay`: the user asked for the film and the introduction again.
  */
-export const useStage = create<{ phase: 'off' | 'film' | 'stage'; flat: boolean; assembled: number; replay: false | 'film' | 'all' }>(() => ({ phase: 'off', flat: false, assembled: 0, replay: false }));
+export const useStage = create<{ phase: 'off' | 'film' | 'stage'; flat: boolean; assembled: number; replay: boolean }>(() => ({ phase: 'off', flat: false, assembled: 0, replay: false }));
 
 export const SEEN = 'pen.intro';
 const NAME = 'Superpencil';
@@ -198,6 +199,8 @@ const CUES: [number, Parameters<typeof play>[0]][] = [[0.05, 'pour'], [FILM.land
 export function playFilm() {
   mount();
   ready = wanted = false;
+  armSound();
+  frameOver('dark');
   const el = (tag: string, className: string, text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
   const back = el('div', 'film film-back'), front = el('div', 'film film-front'), name = el('h1', 'film-name');
   back.style.setProperty('--bucket', `url("${bucketPicture}")`);
@@ -215,7 +218,9 @@ export function playFilm() {
   button.addEventListener('pointerleave', () => press.go(0, 0.24, out));
   button.addEventListener('pointerdown', () => press.go(-0.6, 0.08, out));
   button.addEventListener('pointerup', () => press.go(1, 0.24, out));
-  front.append(name, button);
+  const grip = el('div', 'win-strip');
+  for (const [k, v] of Object.entries(GRIP)) grip.setAttribute(k, v);
+  front.append(grip, name, button);
   document.body.append(back, front);
   film = { back, front, letters, button, word };
   if (!painter) [back, front].forEach(x => x.classList.add('flat'));
@@ -232,6 +237,7 @@ export function playFilm() {
 function skipOn(e: Event) {
   if (e instanceof KeyboardEvent && (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key) || e.ctrlKey || e.metaKey || e.altKey)) return;
   if (!film || clock >= FILM.word) return;
+  if (e.target instanceof Element && e.target.closest('[data-tauri-drag-region], .win-buttons')) return; // the window is moved, not the film
   e.preventDefault();
   e.stopPropagation();
   skipFilm();
@@ -256,6 +262,7 @@ function begin() {
   film.word.textContent = ready ? 'Start' : 'One moment…';
   if (!ready) return;
   noKeys();
+  frameOver(null);
   try {
     localStorage.setItem(SEEN, '1');
   } catch {
@@ -469,6 +476,7 @@ export function closeStage(release: boolean) {
   const el = canvas, go = release && !calm();
   if (!el) return void useStage.setState({ phase: 'off' });
   noKeys();
+  frameOver(null);
   el.classList.add('gone');
   film?.back.classList.add('gone');
   film?.front.classList.add('gone');

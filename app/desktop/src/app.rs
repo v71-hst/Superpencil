@@ -213,7 +213,7 @@ impl App {
         let side = |k: &str, least: f64, usual: f64| size[k].as_f64().filter(|v| (least..10_000.0).contains(v)).unwrap_or(usual);
         let light = lock(&self.store).settings.get("theme").is_some_and(|t| t == "light");
         let title = design.as_ref().map_or("Superpencil".into(), |d| format!("{} - Superpencil", d.name()));
-        let built = WebviewWindowBuilder::new(&self.handle, &win.label, WebviewUrl::App("app.html".into()))
+        let window = WebviewWindowBuilder::new(&self.handle, &win.label, WebviewUrl::App("app.html".into()))
             .title(title)
             .inner_size(side("w", 640.0, 1440.0), side("h", 480.0, 900.0))
             .min_inner_size(640.0, 480.0)
@@ -233,8 +233,11 @@ impl App {
                     let _ = tauri_plugin_opener::open_url(url.as_str(), None::<&str>);
                 }
                 tauri::webview::NewWindowResponse::Deny
-            })
-            .build();
+            });
+        // On Windows the page draws the window's buttons and moves it (src/app/frame.ts).
+        #[cfg(windows)]
+        let window = window.decorations(false).shadow(true);
+        let built = window.build();
         self.shown.store(true, Ordering::SeqCst);
         match built {
             Ok(_) => Ok(win),

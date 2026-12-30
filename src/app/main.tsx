@@ -2,6 +2,7 @@
 // On the very first run that something is the film (stage.ts), which starts here and waits for nobody; the editor loads
 // underneath. If loading goes wrong, the loading screen says so instead of staying there.
 import titleFont from '@fontsource/inter/files/inter-latin-800-normal.woff2?url';
+import { installFrame } from './frame';
 import { loadingFailed } from './Loading';
 import { SEEN, closeStage, playFilm } from './stage';
 
@@ -30,6 +31,7 @@ function firstRun() {
   playFilm();
 }
 
+installFrame();
 firstRun();
 void painted()
   .then(() => import('./boot'))

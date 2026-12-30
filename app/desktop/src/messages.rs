@@ -5,7 +5,7 @@ use crate::clipboard;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::sync::{atomic::Ordering, Arc};
-use superpencil_core::{assets, assets::Wrote, connect, fetch_page, files, history, now_ms};
+use superpencil_core::{assets, assets::Wrote, connect, fetch_page, files, history, now_ms, pen_home, sounds};
 use tauri_plugin_dialog::{DialogExt, FilePath};
 use tauri_plugin_opener as opener;
 
@@ -97,7 +97,7 @@ pub fn handle(app: &Arc<App>, w: &Arc<Win>, m: Value) {
             drop(style);
             return reply(w, &m, Ok(answer));
         }
-        "appState" | "openDesign" | "newDesign" | "recentPicture" | "connect" | "fetchPage" | "clipboardImage" | "clipboardPictures" => {
+        "appState" | "openDesign" | "newDesign" | "recentPicture" | "sounds" | "connect" | "fetchPage" | "clipboardImage" | "clipboardPictures" => {
             let (app, w) = (app.clone(), w.clone());
             std::thread::spawn(move || {
                 let answer = match kind.as_str() {
@@ -105,6 +105,7 @@ pub fn handle(app: &Arc<App>, w: &Arc<Win>, m: Value) {
                     "openDesign" => open_design(&app, &w, &m),
                     "newDesign" => new_design(&app, &w, &m),
                     "recentPicture" => Ok(history::latest_picture(Path::new(text(&m, "path")), &history::history_root()).into()),
+                    "sounds" => Ok(sounds::own_sounds(&pen_home().join("sounds"), &m["have"])),
                     "connect" => connect_chat(&app, text(&m, "to")),
                     "fetchPage" => fetch_page::fetch_page(text(&m, "url")),
                     "clipboardImage" => files::decode_data_url(text(&m, "dataUrl")).and_then(|png| clipboard::write_picture(&png)).map(|_| true.into()),

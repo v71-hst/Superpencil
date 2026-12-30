@@ -43,6 +43,31 @@
       .film-back.flat::after { content: ''; position: absolute; left: 50%; top: calc(50vh - 170 * var(--f)); width: calc(437 * var(--f)); aspect-ratio: 1; translate: -50% -50%; background: var(--bucket) 50% / contain no-repeat; }
       .film-front.flat .film-start { background: #0a6cff; }
 
+      /* the window's buttons and grips where the app draws its own title bar (src/app/frame.ts) */
+      .win-buttons {
+        position: fixed; top: 16px; right: 16px; z-index: 1100; display: flex; gap: 2px; padding: 4px; color: #bbbbc4;
+        transition: top 240ms cubic-bezier(0.2, 0.8, 0.2, 1), right 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+      }
+      html.light .win-buttons { color: #505058; }
+      html.first .win-buttons, html[data-over='dark'] .win-buttons { color: #a1a1a8; }
+      html[data-over='light'] .win-buttons { color: #5c5c63; }
+      .win-buttons button {
+        width: 36px; height: 36px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 18px; background: none; color: inherit;
+        outline: none; cursor: default; transition: background-color 120ms ease, color 120ms ease, transform 120ms cubic-bezier(0.2, 0.8, 0.2, 1);
+      }
+      .win-buttons button:hover { background: rgba(128, 128, 140, 0.24); color: #ffffff; }
+      html.light:not([data-over='dark']) .win-buttons button:hover, html[data-over='light'] .win-buttons button:hover { color: #111114; }
+      .win-buttons button.win-close:hover { background: #e5383b; color: #ffffff !important; }
+      .win-buttons button:active { transform: scale(0.94); }
+      /* over a design they line up with its top row; in a presentation they show only under the pointer */
+      html[data-window='design'] .win-buttons { top: 12px; right: 12px; }
+      html[data-window='present'] .win-buttons { opacity: 0; border-radius: 22px; background: rgba(20, 20, 24, 0.8); color: #ffffff; transition: opacity 160ms ease; }
+      html[data-window='present'] .win-buttons:hover { opacity: 1; }
+      .win-edge { position: fixed; inset: 0 0 auto; height: 10px; z-index: 1099; }
+      .win-room { position: fixed; inset: 0 0 auto; height: 56px; z-index: 9; }
+      .win-strip { position: absolute; inset: 0 0 auto; height: 72px; z-index: 1; }
+      html:not([data-frame]) .win-strip { display: none; }
+
       #loading {
         --bg: #0c0c0f; --ink: #ffffff; --note: #bbbbc4;
         position: fixed; inset: 0; z-index: 1000; overflow: hidden;
@@ -85,14 +110,14 @@
   </head>
   <body>
     <div id="root"></div>
-    <div id="loading" role="status" aria-label="Superpencil is starting">
+    <div id="loading" data-tauri-drag-region="deep" role="status" aria-label="Superpencil is starting">
       <div class="ld-bucket" aria-hidden="true">
         <img class="ld-enamel" src="./src/app/art/bucket-empty.webp" alt="" draggable="false" />
         <img class="ld-trace" src="./src/app/art/bucket-empty.webp" alt="" draggable="false" />
         <img class="ld-paint ld-white" src="./src/app/art/bucket.webp" alt="" draggable="false" />
         <img class="ld-paint ld-black" src="./src/app/art/bucket-empty.webp" alt="" draggable="false" />
       </div>
-      <p class="ld-note" id="loading-note"></p>
+      <p class="ld-note" data-tauri-drag-region="false" id="loading-note"></p>
     </div>
     <script type="module" src="/src/app/main.tsx"></script>
   </body>

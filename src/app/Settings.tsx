@@ -281,7 +281,7 @@ function Dialog() {
                 className="app-link"
                 onClick={() => {
                   close();
-                  useStage.setState({ replay: 'all' });
+                  useStage.setState({ replay: true });
                 }}
               >
                 Show the introduction again <ChevronRight />

@@ -6,6 +6,7 @@ pub mod connect;
 pub mod fetch_page;
 pub mod files;
 pub mod history;
+pub mod sounds;
 
 /// `~/.pen-editor`, shared with the VS Code extension: the MCP server, the bridges and the version history.
 pub fn pen_home() -> std::path::PathBuf {

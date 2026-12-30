@@ -1,5 +1,6 @@
 // Pages of the app's own screens, to look at without starting the app: writes dist/app-preview/*.html, made for a window
-// of 1440 x 900: loading, film, start-*, intro-1..3, settings. The paint is WebGL, so it is not in them: the places that it
+// of 1440 x 900: loading, film, start-*, intro-1..3, settings, editor-*
+// (its bars and panels, without the canvas), each with the window's own buttons. The paint is WebGL, so it is not in them: the places that it
 // covers are drawn plainly instead (as on a computer without WebGL). `--paint` leaves those places empty. To see the paint,
 // open the shaders of docs/shaders in a design. No browser is used.
 // Usage: node app-preview.mjs [--paint]
@@ -21,12 +22,15 @@ const designs = [
   design('Tackle shop.spen', 0.004, 'shop'), design('Showcase.spen', 26, 'page'), design('UI redesign.spen', 50, 'ui'), design('Icon.pen', 420, 'icon', { dir: 'D:\\Games\\Deep Water\\Art' }), design('Banner.spen', 700, 'banner'),
   design('Title screen.spen', 900, '', { exists: false }), design('Trading.spen', 1200, 'shop'), design('Settings menu.spen', 1400, ''), design('Crew.spen', 9000, 'icon'),
 ];
-const p = await openPage({ app: appState({ settings: { theme: 'dark', onboarded: true }, recents: designs, chats: { node: true, claudeCode: 'connected', claudeDesktop: 'available', codex: 'missing' } }), gl: paint ? fakeGl() : null, size: [W, H] });
+const p = await openPage({ app: appState({ settings: { theme: 'dark', onboarded: true }, recents: designs, chats: { node: true, claudeCode: 'connected', claudeDesktop: 'available', codex: 'missing' } }), gl: paint ? fakeGl() : null, agent: 'Windows NT', size: [W, H] });
 const { $, $$, m, w } = p;
+m.installFrame();
 w.localStorage.setItem('pen.shapes', JSON.stringify(Object.fromEntries(designs.filter(d => d.look).map(d => [d.path, seen[d.look][1]]))));
 p.answers.recentPicture = a => { const look = designs.find(d => d.path === a.path)?.look; return look ? data(seen[look][0]) : null; };
 
-const css = `${read('src/styles.css')}\n${read('src/app/app.css')}`.replace(/@charset[^;]*;/g, '');
+const css = `${read('src/styles.css')}\n${read('src/app/app.css')}`.replace(/@charset[^;]*;/g, '')
+  // The importer does not know ::after: the pill under the window's buttons as an element.
+  .replace(/(\.topbar|\.start-find)::after/g, '$1 > .win-seat');
 const shell = read('app.html').replace(/<script[\s\S]*?<\/script>/g, '').replace(/src="\.\/(src\/app\/art\/[^"]+)"/g, (_, f) => `src="${data(f)}"`);
 const shellCss = shell.match(/<style>([\s\S]*?)<\/style>/)[1];
 /** Inter, as the app has it. */
@@ -37,8 +41,9 @@ function save(name, theme) {
   // What React knows but HTML does not say.
   for (const i of $$('input')) i.setAttribute('value', i.value), i.checked && i.setAttribute('checked', '');
   const body = w.document.body.cloneNode(true);
+  body.querySelectorAll('.topbar, .start-find').forEach(x => x.insertAdjacentHTML('beforeend', '<i class="win-seat"></i>'));
   body.querySelectorAll('#loading, canvas, .step.gone, .room.gone, .play-view.gone').forEach(x => x.remove());
-  fs.writeFileSync(path.join(out, `${name}.html`), `<!doctype html>\n<html lang="en" class="${theme}"><head><meta charset="UTF-8"><title>${name}</title><style>${shellCss}</style><style>${fonts}\n${css}</style><style>${still}</style></head><body>${body.innerHTML}</body></html>\n`);
+  fs.writeFileSync(path.join(out, `${name}.html`), `<!doctype html>\n<html lang="en" class="${theme}"${[...w.document.documentElement.attributes].filter(a => a.name.startsWith('data-')).map(a => ` ${a.name}="${a.value}"`).join('')}><head><meta charset="UTF-8"><title>${name}</title><style>${shellCss}</style><style>${fonts}\n${css}</style><style>${still}</style></head><body>${body.innerHTML}</body></html>\n`);
 }
 const theme = async t => p.act(async () => { await m.setSetting('theme', t); await new Promise(r => setTimeout(r, 20)); });
 const recents = async (list, chats = {}) => p.act(async () => { p.app = { ...p.app, recents: list, chats: { ...p.app.chats, ...chats } }; await m.refreshAppState(); await new Promise(r => setTimeout(r, 80)); });
@@ -61,7 +66,7 @@ await p.settle(60);
 save('settings', 'dark');
 await p.key('Escape');
 
-await p.act(async () => { m.useStage.setState({ replay: 'all' }); });
+await p.act(async () => { m.useStage.setState({ replay: true }); });
 await p.settle(60);
 m.skipFilm();
 await p.settle(60);
@@ -83,6 +88,19 @@ await recents(designs, { node: true });
 await p.click(p.byText('Next'));
 await p.until(() => !$('.step.gone'));
 save('intro-3', 'dark');
+await p.click(p.byText('Skip'));
+await p.until(() => !$('.app-stage'), 3000);
+
+// Enough of a 2D canvas for the editor to measure text with.
+const flat = new Proxy({}, { get: (o, k) => (k in o ? o[k] : k === 'measureText' ? t => ({ width: t.length * 7, actualBoundingBoxAscent: 10, actualBoundingBoxDescent: 3, fontBoundingBoxAscent: 11, fontBoundingBoxDescent: 3 }) : () => undefined), set: (o, k, v) => ((o[k] = v), true) });
+globalThis.ImageData ??= class {};
+const gl = w.HTMLCanvasElement.prototype.getContext;
+w.HTMLCanvasElement.prototype.getContext = kind => (kind === '2d' ? flat : gl(kind));
+p.say({ type: 'load', text: JSON.stringify({ version: '2.25', children: ['Title screen', 'Shop', 'Trading', 'Settings'].map((name, i) => ({ type: 'frame', id: 'f' + i, name, x: i * 1400, y: 0, width: 1280, height: 720, fill: '#1c2733' })) }), path: 'C:\\Designs\\Showcase.spen', fileName: 'Showcase.spen', baseUri: 'http://design.localhost/' });
+await p.until(() => $('.topbar'), 5000);
+await p.settle(200);
+w.document.documentElement.dataset.window = 'design'; // boot.tsx
+for (const t of ['dark', 'light']) await theme(t), save(`editor-${t}`, t);
 console.log(fs.readdirSync(out).map(x => `${x} ${(fs.statSync(path.join(out, x)).size / 1024).toFixed(0)} KB`).join('\n'));
 console.log(p.errors.length ? p.errors : `written to ${out}`);
 process.exit(p.errors.length ? 1 : 0);

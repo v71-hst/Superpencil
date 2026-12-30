@@ -1,16 +1,16 @@
 // The app's own screens: start page, introduction, settings, loading screen and the film (src/app), in a
 // simulated page (jsdom) with Rust played by the script. No browser and no app is started. Each part has a page of its own.
-// Usage: node start-dom.mjs [start | first | calm | sums]
+// Usage: node start-dom.mjs [start | first | calm | sound | sums]
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { checker } from './bundle.mjs';
-import { appState, fakeGl, openPage, recent, wait } from './apppage.mjs';
+import { appState, fakeAudio, fakeGl, openPage, recent, wait } from './apppage.mjs';
 
 const part = process.argv[2], me = fileURLToPath(import.meta.url);
 if (!part) {
   // Side by side, each part's lines together.
   const run = part => new Promise(end => { let said = ''; const c = spawn(process.execPath, [me, part]); for (const o of [c.stdout, c.stderr]) o.on('data', d => (said += d)); c.on('close', code => (process.stdout.write(`${part}\n${said}`), end(code))); });
-  const all = await Promise.all(['start', 'first', 'calm', 'sums'].map(run));
+  const all = await Promise.all(['start', 'first', 'calm', 'sound', 'sums'].map(run));
   process.exit(all.some(Boolean) ? 1 : 0);
 }
 const { ok, same, done } = checker();
@@ -301,8 +301,11 @@ if (part === 'first') {
   await p.act(async () => { w.document.body.dispatchEvent(new w.MouseEvent('pointerdown', { bubbles: true, cancelable: true })); await wait(40); });
   ok('a click goes to its end too', stage().clock === 5);
   await p.click($('.film-start'));
-  await p.until(() => stage().phase === 'off');
-  ok('Start: back to the start page, without the introduction', !$('.intro') && !!$('.start'));
+  await p.until(() => $('.intro'));
+  ok('and the whole introduction comes after it', title() === 'Dark or light' && count() === '1 of 3');
+  await p.click(p.byText('Skip'));
+  await p.until(() => !$('.intro'));
+  ok('then the start page again', !!$('.start') && stage().phase === 'off');
   await p.until(() => !$('.app-stage'));
 
   // all of it again, and out with Escape
@@ -319,7 +322,7 @@ if (part === 'first') {
   await p.until(() => !$('.app-stage'));
 
   // a design arrives in the middle of it
-  await p.act(async () => { m.useStage.setState({ replay: 'all' }); await wait(40); });
+  await p.act(async () => { m.useStage.setState({ replay: true }); await wait(40); });
   await p.act(async () => { p.say({ type: 'load', text: JSON.stringify({ version: '2.25', children: [] }), path: 'C:\\d\\a.spen', fileName: 'a.spen', baseUri: 'http://design.localhost/' }); await wait(60); });
   await p.settle(800);
   ok('a design ends the show at once', !!m.useStore.getState().doc && stage().phase === 'off' && !$('.app-stage') && !$('.intro') && !$('.film'), [stage(), p.errors]);
@@ -352,7 +355,7 @@ if (part === 'calm') {
   p.gl = null;
   p.calm = false;
   await p.until(() => !$('.app-stage'));
-  await p.act(async () => { m.useStage.setState({ replay: 'all' }); await wait(60); });
+  await p.act(async () => { m.useStage.setState({ replay: true }); await wait(60); });
   ok('without WebGL the film is a picture with a button', !!$('.film-back.flat') && m.stageInfo().clock === 5 && $('.film-start span').style.opacity === '1');
   await p.click($('.film-start'));
   await p.until(() => $('.intro.flat'));
@@ -373,6 +376,98 @@ if (part === 'calm') {
   ok('and is gone', $('#loading').hidden);
   m.loadingFailed('It did not start', 'Because.');
   ok('what went wrong, and Try again', $('#loading-note').textContent.includes('It did not start') && $('#loading-note button').textContent === 'Try again');
+  ok('nothing went wrong', p.errors.length === 0, p.errors);
+}
+
+if (part === 'sound') {
+  const audio = fakeAudio();
+  let folder = {};
+  const p = await openPage({ app: appState(), gl: fakeGl(), audio, agent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' });
+  const { $, $$, w, m } = p, html = w.document.documentElement;
+  p.answers.sounds = a => Object.fromEntries(Object.entries(folder).map(([n, text]) => [n, a.have[n] === text ? { stamp: text } : { stamp: text, data: Buffer.from(text).toString('base64') }]));
+  const heard = () => audio.played.map(x => x.text), since = n => heard().slice(n);
+
+  // the window's own buttons
+  m.installFrame();
+  m.installFrame();
+  ok('three buttons, once, before there is anything else', same($$('.win-buttons button').map(b => b.title), ['Minimize', 'Maximize', 'Close']) && html.dataset.frame === 'own' && $$('.win-edge, .win-room').every(e => e.hasAttribute('data-tauri-drag-region')));
+  m.playFilm();
+  await p.mount();
+  ok('over the film they are light', html.dataset.over === 'dark');
+  await p.until(() => m.stageInfo().clock > 0.1);
+  await p.act(async () => { for (const el of [$('.win-minimize'), $('.film-front .win-strip')]) { el.dispatchEvent(new w.MouseEvent('pointerdown', { bubbles: true, cancelable: true })); el.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true })); } await wait(30); });
+  ok('using them or moving the window does not end the film', m.stageInfo().clock < 4 && p.windowCalls.includes('minimize'), [m.stageInfo().clock, p.windowCalls]);
+  p.maximized = true;
+  w.dispatchEvent(new w.Event('resize'));
+  await p.until(() => $('.win-maximize').title === 'Restore');
+  ok('maximized: the button takes it back', $('.win-maximize').title === 'Restore' && html.hasAttribute('data-maximized'));
+
+  // the film
+  ok('the film is heard from its beginning, without a click', heard()[0] === 'pour', heard());
+  await p.until(() => m.stageInfo().clock === 5, 9000);
+  await p.settle(40);
+  ok('every moment has its sound, in order', same(heard(), ['pour', 'splat', 'gather', 'name', 'drip', 'pop']), heard());
+  p.say({ type: 'start', state: p.app });
+  await p.settle(60);
+
+  // other sounds, without a new app
+  folder = { step: 'my step', start: 'broken' };
+  const read = audio.Context.prototype.decodeAudioData;
+  audio.Context.prototype.decodeAudioData = async function (d) { if (Buffer.from(d).toString() === 'broken') throw new Error('not a sound'); return read.call(this, d); };
+  w.dispatchEvent(new w.Event('focus'));
+  await p.until(() => m.swappedSounds().step);
+  let n = audio.played.length;
+  await p.click($('.film-start'));
+  await p.until(() => $('.intro'));
+  ok('a file that is no sound: the app\'s own', same(since(n), ['start']), since(n));
+  ok('over the paint the buttons are dark', html.dataset.over === 'light');
+  n = audio.played.length;
+  const next = p.byText('Next');
+  await p.act(async () => { next.dispatchEvent(new w.MouseEvent('pointerdown', { bubbles: true })); await wait(); });
+  await p.click(next);
+  await p.settle(30);
+  ok('a button is heard going down, then the sound from the folder', same(since(n), ['tap', 'my step']) && audio.played.at(-1).pitch === 9 / 8, audio.played.slice(n));
+  ok('then the buttons have the colour of the theme', html.dataset.over === undefined);
+  folder = { step: 'better step' };
+  w.dispatchEvent(new w.Event('focus'));
+  await p.until(() => m.swappedSounds().step === 'better step');
+  ok('what is there already is not sent again', same(p.asked('sounds').at(-1).have, { start: 'broken', step: 'my step' }));
+  n = audio.played.length;
+  await p.click(p.byText('Next'));
+  await p.settle(30);
+  ok('changed while the app is open: heard at once', since(n)[0] === 'better step', since(n));
+  folder = {};
+  w.dispatchEvent(new w.Event('focus'));
+  await p.until(() => !m.swappedSounds().step);
+
+  // the keys fill
+  await p.until(() => !$('.step.gone'));
+  n = audio.played.length;
+  for (let i = 0; i < 14 && !$$('.key.painted').length; i++) await p.act(async () => { $('.intro').dispatchEvent(Object.assign(new w.Event('wheel', { bubbles: true, cancelable: true }), { deltaY: -40, deltaMode: 0, deltaX: 0, ctrlKey: true, clientX: 600, clientY: 300 })); await wait(110); });
+  await p.settle(30);
+  const fills = audio.played.slice(n).filter(x => x.text === 'fill');
+  ok('each swallow is higher than the last, then it is full', fills.length > 1 && fills.every((x, i) => !i || x.pitch > fills[i - 1].pitch) && heard().at(-1) === 'full', audio.played.slice(n));
+
+  // off and on
+  await p.click($('.intro-top .icon-btn'));
+  n = audio.played.length;
+  await p.click(p.byText('Back'));
+  await p.settle(20);
+  ok('off is off', audio.played.length === n && audio.volume === 0);
+  await p.click($('.intro-top .icon-btn'));
+  await p.click(p.byText('Skip'));
+  await p.settle(20);
+  ok('on again: the end is heard', heard().at(-1) === 'release' && audio.made === 1 && audio.closed === 0);
+  await p.until(() => audio.closed === 1, 6000);
+  ok('once it has faded the sound card is let go', audio.closed === 1);
+
+  // a sound that is ready too late begins where the picture is, or not at all
+  audio.state = 'suspended';
+  m.armSound();
+  n = audio.played.length;
+  m.play('pop');
+  await wait(400);
+  ok('a card that needs a click stays silent instead of catching up', audio.played.length === n);
   ok('nothing went wrong', p.errors.length === 0, p.errors);
 }
 

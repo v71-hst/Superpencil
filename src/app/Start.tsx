@@ -260,7 +260,7 @@ export function Start() {
   const open = () => run(() => openDesign(), 'The design was not opened.');
   const openExample = () => run(newFromExample, 'The example was not opened.');
   const screen = (s: (typeof SIZES)[number]) => run(() => newDesign({ name: s.file, text: screenDesign(device(s.id)) }), 'The design was not made.');
-  const watch = () => useStage.setState({ replay: 'film' });
+  const watch = () => useStage.setState({ replay: true });
   const enter = (r: Recent, card: HTMLElement) =>
     run(async () => {
       const back = dive(page.current, card.querySelector('.frame-picture'));
@@ -371,7 +371,7 @@ export function Start() {
 
       <aside className="start-side glass" data-piece="side">
         <div className="start-top">
-          <div className="start-title">
+          <div className="start-title" data-tauri-drag-region="deep">
             <Bucket />
             <span>Superpencil</span>
             <h2>Designs</h2>

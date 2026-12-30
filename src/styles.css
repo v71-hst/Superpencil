@@ -768,6 +768,7 @@ html.light ::-webkit-scrollbar-thumb {
   font-size: 13px;
   white-space: nowrap;
   pointer-events: none;
+  container-type: inline-size;
 }
 .tb-pill {
   display: flex;
@@ -951,12 +952,13 @@ button.tb-file:hover,
    is not on the bar (Tools in Chrome.tsx), and the tool in use always stays on it. Each step fits its whole width range
    with the AI lock showing and a zoom of 25600%; adding a button here means doing the sums again. */
 /* The Playground's button is the first to go: the shapes menu and the "…" menu have it too. */
-@media (max-width: 1180px) {
+/* The widths are the bar's own: the window's, less the gap on both sides and what the app's window buttons take. */
+@container (max-width: 1156px) {
   .tb-playground {
     display: none;
   }
 }
-@media (max-width: 1100px) {
+@container (max-width: 1076px) {
   .tool .tool-name {
     display: none;
   }
@@ -964,37 +966,34 @@ button.tb-file:hover,
     padding: 0;
   }
 }
-@media (max-width: 960px) {
+@container (max-width: 936px) {
   .tb-lock-name,
   .tb-present span {
     display: none;
   }
 }
-@media (max-width: 800px) {
+@container (max-width: 776px) {
   .tb-file,
   .tb-logo {
     display: none;
   }
 }
-@media (max-width: 760px) {
+@container (max-width: 736px) {
   .tool:is([data-tool='hand'], [data-tool='comment'], [data-tool='eyedropper']):not(.active) {
     display: none;
   }
 }
-@media (max-width: 680px) {
+@container (max-width: 656px) {
   .tool[data-tool='aipen']:not(.active),
   .move-caret,
   .toolbar .tb-sep {
     display: none;
   }
 }
-@media (max-width: 610px) {
+@container (max-width: 586px) {
   .tool[data-tool='pen']:not(.active),
   .zoom-btn svg {
     display: none;
-  }
-  .topbar {
-    gap: 4px;
   }
   .tb-present {
     width: 44px;
@@ -1002,11 +1001,35 @@ button.tb-file:hover,
     justify-content: center;
   }
 }
-@media (max-width: 510px) {
+@container (max-width: 486px) {
   .tool[data-tool='text']:not(.active),
   .topbar:has(.tb-lock) .tb-present {
     display: none;
   }
+}
+@media (max-width: 610px) {
+  .topbar {
+    gap: 4px;
+  }
+}
+
+/* The app on Windows has no title bar of the system: the window's buttons (src/app/frame.ts) stand at the end of this
+   row, on a pill like the others. */
+html[data-frame] {
+  --win-w: 120px;
+}
+html[data-frame] .topbar {
+  right: calc(var(--gap) + var(--win-w) + 8px);
+}
+html[data-frame] .topbar::after {
+  content: '';
+  position: absolute;
+  left: calc(100% + 8px);
+  width: var(--win-w);
+  height: 44px;
+  border-radius: 22px;
+  background: var(--island);
+  box-shadow: inset 0 1px 0 var(--rim-top), inset 0 0 0 1px var(--rim), 0 0 0 1px var(--edge), var(--shadow-pill);
 }
 
 /* ---------- menus / popovers ---------- */

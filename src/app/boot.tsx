@@ -1,5 +1,5 @@
 // Starts the editor and what the app adds to it. Loaded by main.tsx once the loading screen is on screen.
-import React, { useEffect } from 'react';
+import React, { useEffect, useLayoutEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from '../App';
 import { useStore } from '../editor/store';
@@ -58,6 +58,15 @@ function Curtain() {
   return !doc && !error && opening ? <Loading name={opening} /> : null;
 }
 
+/** Tells the window's buttons (frame.ts) what they stand over. */
+function Corner() {
+  const over = useStore(s => (!s.doc ? '' : s.presenting === null || s.presenting === undefined ? 'design' : 'present'));
+  useLayoutEffect(() => {
+    document.documentElement.dataset.window = over;
+  }, [over]);
+  return null;
+}
+
 function Crashed({ error }: { error: Error }) {
   useEffect(() => loadingFailed('Something went wrong', `${error.message} Saved designs are not affected.`), [error]);
   return null;
@@ -75,6 +84,7 @@ export function boot() {
         <Onboarding />
       </ErrorBoundary>
       <Curtain />
+      <Corner />
     </ErrorBoundary>,
   );
 }

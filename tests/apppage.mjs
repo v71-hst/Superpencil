@@ -47,8 +47,22 @@ export function fakeGl() {
   return new Proxy(gl, { get: (o, k) => k in o ? o[k] : k in own ? own[k] : /^uniform/.test(String(k)) ? (u, ...v) => void (now[u] = v.length === 1 ? v[0] : v) : /^[A-Z_0-9]+$/.test(String(k)) ? k : () => undefined });
 }
 
+/** A sound card: `played`, one entry for each sound that starts. A sound's data is the text of its file. */
+export function fakeAudio({ state = 'running', slow = 0 } = {}) {
+  const card = { played: [], made: 0, closed: 0, state };
+  card.Context = class {
+    constructor() { card.made++; this.state = card.state; this.currentTime = 0; }
+    createGain() { return { gain: { value: 1, setTargetAtTime(v) { card.volume = v; } }, connect() {} }; }
+    async decodeAudioData(data) { await wait(slow); return { text: Buffer.from(data).toString() }; }
+    createBufferSource() { const s = { playbackRate: { value: 1 }, connect() {}, start: (_, from) => void card.played.push({ text: s.buffer.text, pitch: s.playbackRate.value, from }) }; return s; }
+    resume() { return new Promise(yes => { if (card.state === 'running') yes((this.state = 'running')); }); }
+    async close() { card.closed++; }
+  };
+  return card;
+}
+
 /** `gl`: what canvases answer to getContext('webgl') (null: there is none). `calm`: the system asks for less movement. */
-export async function openPage({ app = appState(), theme = 'dark', calm = false, gl = null, size = [1200, 760] } = {}) {
+export async function openPage({ app = appState(), theme = 'dark', calm = false, gl = null, audio = null, agent = 'node', size = [1200, 760] } = {}) {
   const html = fs.readFileSync(path.join(root, 'app.html'), 'utf8').replace(/<script[\s\S]*?<\/script>/g, '').replace('class="dark"', `class="${theme}"`);
   const w = new JSDOM(html, { url: 'http://localhost/', pretendToBeVisual: true }).window;
   const set = (k, v) => Object.defineProperty(globalThis, k, { value: v, configurable: true, writable: true });
@@ -62,10 +76,12 @@ export async function openPage({ app = appState(), theme = 'dark', calm = false,
   set('CSS', { escape: String });
   set('Path2D', globalThis.Path2D ?? class {});
   set('WebGLRenderingContext', class {});
+  if (audio) set('AudioContext', audio.Context);
   set('IS_REACT_ACT_ENVIRONMENT', true);
-  set('navigator', { userAgent: 'node', clipboard: {}, hardwareConcurrency: 4 });
+  set('navigator', { userAgent: agent, clipboard: {}, hardwareConcurrency: 4 });
   set('fetch', async url => {
     if (String(url).endsWith('canvaskit.wasm')) return new Response(fs.readFileSync(url));
+    if (page.audio && /sounds\/\w+\.mp3$/.test(url)) return new Response(String(url).match(/(\w+)\.mp3$/)[1]);
     page.fetched.push(String(url));
     throw new Error('no server');
   });
@@ -75,7 +91,7 @@ export async function openPage({ app = appState(), theme = 'dark', calm = false,
   const callbacks = new Map();
   let nextId = 1, index = 0, channel = null;
   const page = {
-    w, app, calm, gl, got: [], fetched: [], errors: [],
+    w, app, calm, gl, audio, windowCalls: [], maximized: false, got: [], fetched: [], errors: [],
     answers: {
       appState: () => page.app,
       setSetting: m => ((page.app.settings = { ...page.app.settings, [m.key]: m.value }), true),
@@ -99,6 +115,7 @@ export async function openPage({ app = appState(), theme = 'dark', calm = false,
     transformCallback: cb => (callbacks.set(nextId, cb), nextId++),
     unregisterCallback: id => void callbacks.delete(id),
     async invoke(cmd, args) {
+      if (cmd.startsWith('plugin:window|')) return page.windowCalls.push(cmd.slice(14)), page.maximized;
       if (cmd === 'host_connect') return void (channel = args.channel.id);
       const m = JSON.parse(JSON.stringify(args.m));
       page.got.push(m);
@@ -113,7 +130,7 @@ export async function openPage({ app = appState(), theme = 'dark', calm = false,
   const out = path.join(os.tmpdir(), `superpen-app-${process.pid}.mjs`);
   await build({
     stdin: {
-      contents: ['app/Start.tsx', 'app/Settings.tsx', 'app/Onboarding.tsx', 'app/Loading.tsx', 'app/stage.ts', 'app/state.ts', 'app/motion.ts', 'editor/store.ts', 'editor/host.ts', 'editor/smoothZoom.ts'].map(f => `export * from './${f}';`).join('\n') +
+      contents: ['app/Start.tsx', 'app/Settings.tsx', 'app/Onboarding.tsx', 'app/Loading.tsx', 'app/stage.ts', 'app/state.ts', 'app/motion.ts', 'app/sound.ts', 'app/frame.ts', 'editor/store.ts', 'editor/host.ts', 'editor/smoothZoom.ts'].map(f => `export * from './${f}';`).join('\n') +
         "\nexport { App } from './App.tsx'; export { createRoot } from 'react-dom/client'; export { act } from 'react-dom/test-utils'; export { createElement, Fragment } from 'react';",
       resolveDir: path.join(root, 'src'),
       loader: 'ts',

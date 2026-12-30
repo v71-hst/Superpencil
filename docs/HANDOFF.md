@@ -20,6 +20,9 @@ first (shape and messages), then `docs/RELEASE_APP.md` (building and releasing).
   film, the introduction's paint and the canvas between its two layers (`.intro-under`, canvas, `.intro`). Without WebGL, or
   when the shaders take over 4 s to compile, `flat` is on and CSS draws a plain version. Reduced motion skips the film.
   Pictures: `pictures.ts` and `art/`. The film's and loading screen's CSS is in `app.html`, because it shows before the bundle.
+- "Watch the intro" and Settings > "Show the introduction again" both play the film and then all three steps.
+- Sounds can be swapped in an installed app, and the window has its own title bar on Windows: `docs/APP.md`, "Sounds" and "The
+  window's own title bar".
 - Build the page from a path with an upper-case drive letter (`C:\...`); from `c:\...` Vite stops with "No matching HTML proxy
   module found".
 - `plugin/` and `.claude-plugin/marketplace.json`: the plugin for Claude Code and Codex, which is also how T3 Code gets it.

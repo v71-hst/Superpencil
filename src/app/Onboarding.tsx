@@ -5,6 +5,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { Check, Volume2, VolumeX } from 'lucide-react';
 import { isWheelNotch, useZoomSettings, zoomSettings } from '../editor/smoothZoom';
 import { useStore } from '../editor/store';
+import { GRIP, frameOver } from './frame';
 import { PAINT, clamp } from './motion';
 import { CHATS, ChatAnswer, NodeMissing, STATES, keepFocus, useConnect, type ChatId } from './Settings';
 import { editorDark, editorLight, examplePicture } from './pictures';
@@ -24,25 +25,20 @@ export function Onboarding() {
   const { phase, replay } = useStage();
   const [open, setOpen] = useState(false);
   const [leaving, setLeaving] = useState(false);
-  /** Set when the film was asked for by itself. */
-  const only = useRef(false);
 
   useEffect(() => setStageTheme(theme), [theme, open]);
 
   useLayoutEffect(() => {
     if (open || !start || doc || !state) return;
     if (replay) {
-      only.current = replay === 'film';
       useStage.setState({ replay: false });
       setSound(state.settings.sound !== false);
-      armSound(); // it was a click that asked for it
       playFilm();
       filmReady();
-      if (!only.current) setOpen(true);
-    } else if (only.current || state.settings.onboarded === true) {
+      setOpen(true);
+    } else if (state.settings.onboarded === true) {
       if (phase === 'film') filmReady();
       else if (phase === 'stage') {
-        only.current = false;
         closeStage(true); // from the film straight to the start page
         endSound();
       }
@@ -56,7 +52,6 @@ export function Onboarding() {
   // A design has come: there is something better to look at.
   useLayoutEffect(() => {
     if (!doc) return;
-    only.current = false;
     if (useStage.getState().phase !== 'off') closeStage(false);
     if (open) setOpen(false);
     endSound();
@@ -108,7 +103,7 @@ function Intro({ leaving, finish, state }: { leaving: boolean; finish: () => voi
     if (to >= STEPS) return finish();
     setGone(step);
     setStep(to);
-    play('step');
+    play('step', [1, 9 / 8, 5 / 4][to]); // a note higher each time, D, E, F sharp
   };
   const onKey = (e: React.KeyboardEvent<HTMLElement>) => {
     keepFocus(e);
@@ -117,6 +112,13 @@ function Intro({ leaving, finish, state }: { leaving: boolean; finish: () => voi
     else return;
     e.preventDefault();
   };
+
+  // In the first step the corners lie on paint, or beside it.
+  const over = leaving || step !== 0 ? null : light > 0 ? 'light' : 'dark';
+  useEffect(() => {
+    frameOver(over);
+    return () => frameOver(null);
+  }, [over]);
 
   const props = (i: number): StepProps => ({ here: i === step && !leaving, next: () => go(i + 1), back: () => go(i - 1), state });
   const layer = 'intro-layer' + (leaving ? ' leaving' : '') + (flat ? ' flat' : '');
@@ -142,9 +144,14 @@ function Intro({ leaving, finish, state }: { leaving: boolean; finish: () => voi
         ref={box}
         data-paint={step === 0 ? (light === 0.5 ? 'half' : light ? 'light' : 'dark') : undefined}
         onKeyDown={onKey}
-        onPointerDownCapture={armSound}
+        onPointerDownCapture={e => {
+          armSound();
+          const b = (e.target as HTMLElement).closest('button');
+          if (b && !b.disabled) play('tap');
+        }}
         onKeyDownCapture={armSound}
       >
+        <div className="win-strip" {...GRIP} />
         {there(0) && <ThemeStep key="theme" {...props(0)} light={light} setLight={setLight} />}
         {there(1) && <ChatStep key="chats" {...props(1)} />}
         {there(2) && <CanvasStep key="canvas" {...props(2)} front={box} under={under} setGrab={setGrab} />}
@@ -314,7 +321,7 @@ function ChatStep({ here, next, back, state }: StepProps) {
           <div key={l.id} className={'chat-row' + (l.on && painted[l.id] ? ' painted' : '') + (!l.on && !l.can ? ' dim' : '')}>
             <b>{l.name}</b>
             {l.can ? (
-              <button className="soft-btn" disabled={!!busy} onPointerDown={() => setHeld(l.id as ChatId)} onClick={() => connect(l.id as ChatId)}>
+              <button className="soft-btn" disabled={!!busy} onPointerDown={() => (setHeld(l.id as ChatId), play('reach'))} onClick={() => connect(l.id as ChatId)}>
                 {busy === l.id ? 'Connecting…' : 'Connect'}
               </button>
             ) : (
@@ -351,6 +358,7 @@ function CanvasStep({ here, next, back, state, front, under, setGrab }: StepProp
   /** The view, and where it is going. */
   const cam = useRef({ x: 0, y: 0, k: 1, tx: 0, ty: 0, tk: 1, raf: 0, last: 0 });
   const filled = useRef([0, 0]);
+  const glug = useRef(0);
 
   /** Using a key fills it; full, it has been understood. */
   const use = (i: number, more: number) => {
@@ -360,7 +368,12 @@ function CanvasStep({ here, next, back, state, front, under, setGrab }: StepProp
     fillKey(i, f[i]);
     // the word turns as the paint passes under it, not when the key is full
     if (f[i] >= 0.5) (i ? ctrl : space).current?.classList.add('inked');
-    if (f[i] < 1) return;
+    if (f[i] < 1) {
+      // Each swallow is higher than the one before, as when a bottle fills.
+      const now = performance.now();
+      if (now - glug.current > 95) (glug.current = now), play('fill', 0.85 + f[i] * 0.95);
+      return;
+    }
     setDone(d => d.map((x, j) => x || j === i));
     play('full');
   };

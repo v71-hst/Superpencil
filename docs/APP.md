@@ -40,6 +40,7 @@ Only in the app. Requests (`request(type, payload)`, answered with `response`; a
 | `newDesign` | `{ text?, name? }` | asks where to put it (save dialog), writes `text` (default an empty design), opens it; answers as above |
 | `forgetRecent` | `{ path }` | `true` |
 | `recentPicture` | `{ path }` | a `data:` picture of that design (from its version history) or `null` |
+| `sounds` | `{ have: { name: stamp } }` | `{ name: { stamp, data? } }`: the files in `~/.pen-editor/sounds`; `data` (base64) only for a stamp the page does not have |
 | `connect` | `{ to: 'claude-code' \| 'claude-desktop' \| 'codex' }` | `{ ok: true, message }` or `{ error }` |
 | `setSetting` | `{ key, value }` | `true`; kept in `AppState.settings` (JSON values, set by the page, Rust only stores them) |
 
@@ -54,6 +55,22 @@ the design is another file now). `load` also has `path` (the full path, for the 
 
 Undo: in VS Code Ctrl+Z belongs to VS Code; in the app the editor's own undo works, as in the browser build.
 Pictures beside a design are served by Rust under `baseUri` (scheme `design`).
+
+## Sounds
+
+The opening's sounds are made by `src/app/sounds/make.mjs` (no samples; needs ffmpeg) and played by `src/app/sound.ts`. **To
+change a sound in an app that is already installed, put a file of the same name into `~/.pen-editor/sounds`** (`pour.mp3`; also
+wav, flac, ogg, m4a): it is played from the next time the window comes to the front or the intro is watched. Taking the file
+away brings the app's own back. Names: pour, splat, gather, name, drip, pop, start (film); tap, step, flood, drain, reach, land,
+fill, full, release (introduction). `node src/app/sounds/make.mjs ~/.pen-editor/sounds splat land` makes those two and puts them
+there. The files carry their own loudness; the app plays them as they are.
+
+## The window's own title bar (Windows)
+
+There is none of the system (`decorations(false)` in `app.rs`). `src/app/frame.ts` puts three buttons in the top right corner
+above everything and marks what moves the window with `data-tauri-drag-region`. `html[data-frame]` is set where this is so; the
+start page, the introduction and the editor's top row then keep `--win-w` free on the right. macOS and Linux keep the system's.
+Windows' snap menu does not open from the maximize button any more; Win+Z, Win+arrows and dragging to an edge work.
 
 ## Rules for everyone working on this
 
