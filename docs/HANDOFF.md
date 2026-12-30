@@ -1,4 +1,4 @@
-# Hand-over: Superpencil 3.0.0, December 2026
+# Hand-over: Superpencil 3.0.1, December 2026
 
 For a Claude Code session in the cloud (claude.ai/code or the Claude app) picking this project up from a session on
 the owner's Windows PC. Read this first, then `docs/SKIA_REWORK.md` (its status log is the running hand-over between
@@ -31,14 +31,14 @@ first (shape and messages), then `docs/RELEASE_APP.md` (building and releasing).
 - Checked with cargo tests, node and jsdom only. **When this was written the app and its installer had never been started**:
   motion, sound, frame rates, dialogs, the page's security policy in WebView2 and the uninstaller are untried. Nothing was
   ever built on macOS or Linux.
-- Known gaps: no automatic updates and no code signing (Windows shows a SmartScreen warning); a design renamed outside the
+- Known gaps: updates are announced (`src/app/Updates.tsx`) but not installed, no code signing (Windows shows a SmartScreen warning); a design renamed outside the
   app starts a new version history; a crash loses what was changed since the last save or kept version.
 
 ## What this is
 
 A VS Code extension that edits `.spen` / `.pen` design files (pen.dev's JSON format) in a visual editor, plus an MCP
 server so Claude Code and Codex chats can read and edit designs. The owner designs Roblox game UI with it and shares it
-with a friend. Repository: `v71-hst/Superpencil`. Version **3.0.0** (the app, projects) is the current one, the extension stays at 2.1.3 (`release/superpen.vsix`); the owner makes the GitHub release by hand.
+with a friend. Repository: `v71-hst/Superpencil`. Version **3.0.1** (the app, projects, update card) is the current one, the extension stays at 2.1.3 (`release/superpen.vsix`); the owner makes the GitHub release by hand.
 
 - Editor: React + zustand in `src/`, canvas drawn by Skia (CanvasKit, WebAssembly) in `src/skia/`. There is no other
   renderer.

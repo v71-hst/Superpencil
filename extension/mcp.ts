@@ -181,7 +181,7 @@ function tool<T extends z.ZodRawShape>(name: string, description: string, shape:
 }
 
 const server = new McpServer(
-  { name: 'pen-editor', version: '3.0.0' },
+  { name: 'pen-editor', version: '3.0.1' },
   {
     instructions:
       'Superpencil: edit .spen/.pen UI designs open in the Superpencil app or VS Code (layers, layout, components, variables, vector art, screenshots, imports from HTML/Figma, reading images and videos). Start with list_open_files and select_file (takes an edit lock for this chat), read get_guide once, and before designing or reviewing load the fitting skills with design_skills (they keep designs from looking generic). Edit with apply_operations, then check with screenshot.',

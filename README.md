@@ -320,6 +320,12 @@ just say "polish this" or "review this screen".
 
 ## What's new
 
+### 3.0.1
+- **Tells you when there is a new version**, on a small card with *Download*, *What's new* and *Not now*. Nothing is
+  downloaded or installed by itself, and Settings → About turns it off. The app asks GitHub's public list of releases for
+  this and sends nothing about you or your designs.
+- **Fixed**: in the introduction, the paint of the Space and Ctrl keys lay below their words.
+
 ### 3.0.0
 - **Superpencil is an app now**, for Windows, macOS and Linux. No VS Code needed. Each design has its own window, designs
   open with a double click, and files, version history and AI chats are shared with the extension.

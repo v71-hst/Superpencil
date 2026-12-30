@@ -9,6 +9,7 @@ import { Loading, hideLoading, loadingFailed, useLoading } from './Loading';
 import { Onboarding } from './Onboarding';
 import { ProjectDialog } from './Projects';
 import { Settings } from './Settings';
+import { UpdateCard } from './Updates';
 import { useAppState } from './state';
 // Inter, which designs use unless they say otherwise: from the app's own files (index.html gets it from Google).
 import '@fontsource/inter/100.css';
@@ -83,6 +84,9 @@ export function boot() {
       </ErrorBoundary>
       <ErrorBoundary name="project">
         <ProjectDialog />
+      </ErrorBoundary>
+      <ErrorBoundary name="updates">
+        <UpdateCard />
       </ErrorBoundary>
       <ErrorBoundary name="introduction">
         <Onboarding />

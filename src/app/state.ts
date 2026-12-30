@@ -14,6 +14,10 @@ export type AppState = {
   version: string;
   /** The owner's copy: when the page in ~/.pen-editor/app-page was built, while that one is shown (docs/APP.md). */
   page?: number | null;
+  /** This is the owner's copy, whatever its page. */
+  own?: boolean;
+  /** 'x86_64' or 'aarch64' */
+  arch?: string;
   platform: 'windows' | 'macos' | 'linux';
   memoryGb: number;
   recents: Recent[];

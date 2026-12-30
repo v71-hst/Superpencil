@@ -566,6 +566,8 @@ impl App {
         json!({
             "version": self.handle.package_info().version.to_string(),
             "page": page,
+            "own": cfg!(feature = "live-page"),
+            "arch": std::env::consts::ARCH,
             "platform": std::env::consts::OS,
             "memoryGb": memory_gb(),
             "recents": store.recents_json(),

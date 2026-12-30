@@ -8,6 +8,7 @@ import { setZoomSettings, useZoomSettings } from '../editor/smoothZoom';
 import { useStore } from '../editor/store';
 import { CheckRow } from '../ui/common';
 import { useStage } from './stage';
+import { lookForUpdate, ownCopy, useNewer, wantsUpdates } from './Updates';
 import { connectChat, refreshAppState, setSetting, useAppState, type ChatState, type ThemeChoice } from './state';
 
 const said = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -137,6 +138,51 @@ function Chats() {
           </div>
         ))}
       </div>
+    </>
+  );
+}
+
+// ---------- updates ----------
+
+function UpdateRows() {
+  const state = useAppState(s => s.state);
+  const update = useNewer();
+  const [said, setSaid] = useState('');
+  const [busy, setBusy] = useState(false);
+  if (!state) return null;
+  const check = async () => {
+    setBusy(true);
+    setSaid('');
+    try {
+      if (!(await lookForUpdate(state))) setSaid('You have the newest version.');
+    } catch {
+      setSaid('GitHub could not be reached. Try again later.');
+    }
+    setBusy(false);
+  };
+  return (
+    <>
+      <Row label={update ? `Superpencil ${update.version} is out` : 'Updates'}>
+        {update && !ownCopy(state) ? (
+          <button className="app-btn small primary" onClick={() => openPage(update.file)}>
+            Download
+          </button>
+        ) : (
+          <button className="app-btn small" disabled={busy} onClick={check}>
+            {busy ? 'Checking…' : 'Check now'}
+          </button>
+        )}
+      </Row>
+      {said && (
+        <p className="set-help" role="status">
+          {said}
+        </p>
+      )}
+      {ownCopy(state) ? (
+        <p className="set-help">This copy gets its changes from a folder. A release from GitHub installed over it would end that.</p>
+      ) : (
+        <CheckRow checked={wantsUpdates(state)} label="Tell me when there is a new version" onChange={v => void setSetting('updates', v).catch(() => undefined)} />
+      )}
     </>
   );
 }
@@ -276,6 +322,7 @@ function Dialog() {
                 Releases on GitHub
               </button>
             </Row>
+            <UpdateRows />
             {!!state?.page && <p className="set-help">Page from {new Date(state.page).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}, loaded from ~/.pen-editor/app-page.</p>}
             {!hasDoc && (
               <button

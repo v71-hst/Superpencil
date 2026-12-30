@@ -65,8 +65,15 @@ What signing takes:
   `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD` and `APPLE_SIGNING_IDENTITY` (it replaces the "-"), and for
   notarization `APPLE_ID`, `APPLE_PASSWORD` and `APPLE_TEAM_ID`, as repository secrets.
 
-## Without updates
+## Updates
 
-The app does not look for new versions; a newer installer goes over the old one. Automatic updates would need
+From 3.0.1 on the app looks at the repository's published releases (`src/app/Updates.tsx`), every 6 hours at most, and shows a
+card when one is newer and **has an installer for that computer, named as Tauri names it** (`…_x64-setup.exe`, `…_aarch64.dmg`,
+`…_x64.dmg`, `…_amd64.AppImage`). The tag must be `v3.1.0` or `app-v3.1.0`; drafts and pre-releases are not offered. Download
+opens the file in the browser and the user runs it: an unsigned app that fetches and starts programs is what antivirus
+programs look for. The same version with another file is never offered, so a fix needs a new number. The owner's copy does
+not show the card.
+
+Updates that install themselves would need
 `tauri-plugin-updater`, a key pair (`npx tauri signer generate`; losing the private key ends updates for everyone who has
 the app), `bundle > createUpdaterArtifacts`, and a `latest.json` at an address that stays.

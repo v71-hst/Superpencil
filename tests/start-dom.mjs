@@ -1,6 +1,6 @@
 // The app's own screens: start page, introduction, settings, loading screen and the film (src/app), in a
 // simulated page (jsdom) with Rust played by the script. No browser and no app is started. Each part has a page of its own.
-// Usage: node start-dom.mjs [start | projects | first | calm | sound | sums]
+// Usage: node start-dom.mjs [start | projects | updates | first | calm | sound | sums]
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { checker } from './bundle.mjs';
@@ -10,7 +10,7 @@ const part = process.argv[2], me = fileURLToPath(import.meta.url);
 if (!part) {
   // Side by side, each part's lines together.
   const run = part => new Promise(end => { let said = ''; const c = spawn(process.execPath, [me, part]); for (const o of [c.stdout, c.stderr]) o.on('data', d => (said += d)); c.on('close', code => (process.stdout.write(`${part}\n${said}`), end(code))); });
-  const all = await Promise.all(['start', 'projects', 'first', 'calm', 'sound', 'sums'].map(run));
+  const all = await Promise.all(['start', 'projects', 'updates', 'first', 'calm', 'sound', 'sums'].map(run));
   process.exit(all.some(Boolean) ? 1 : 0);
 }
 const { ok, same, done } = checker();
@@ -254,6 +254,66 @@ if (part === 'projects') {
   await p.act(async () => { w.localStorage.setItem('pen.showProject', JSON.stringify({ project: dir, t: Date.now() })); w.dispatchEvent(new w.StorageEvent('storage', { key: 'pen.showProject', newValue: 'x' })); await wait(); });
   await p.settle(40);
   ok('asked for by another window, but gone: said, and back to all', $('[role=alert]')?.textContent.includes('not there any more') && title() === 'Projects' && !w.localStorage.getItem('pen.showProject'));
+  ok('nothing went wrong', p.fetched.length === 0 && p.errors.length === 0, [p.fetched, p.errors]);
+}
+
+if (part === 'updates') {
+  const at = 'https://github.com/v71-hst/Superpencil/releases/';
+  const release = (tag, files, o = {}) => ({ tag_name: tag, draft: false, prerelease: false, html_url: `${at}tag/${tag}`, assets: files.map(name => ({ name, browser_download_url: `${at}download/${tag}/${name}` })), ...o });
+  const all = v => [`Superpencil_${v}_x64-setup.exe`, `Superpencil_${v}_aarch64.dmg`, `Superpencil_${v}_x64.dmg`, `Superpencil_${v}_amd64.AppImage`, `Superpencil_${v}_amd64.deb`];
+  const list = [release('v3.0.2', all('3.0.2')), release('app-v3.10.0', all('3.10.0')), release('v3.9.0', all('3.9.0')), release('v3.11.0', ['superpen.vsix', 'Superpencil_3.11.0_mine_setup.exe']), release('v4.0.0', all('4.0.0'), { prerelease: true }), release('v5.0.0-beta', all('5.0.0'))];
+  const p = await openPage({ app: appState({ settings: { onboarded: true } }) });
+  const { $, w, m } = p;
+  let answer = () => new Response(JSON.stringify(list));
+  p.releases = () => answer();
+  const card = () => $('.update-card'), stored = () => JSON.parse(w.localStorage.getItem('pen.update') ?? 'null');
+
+  const me = { version: '3.0.0', platform: 'windows', arch: 'x86_64' };
+  ok('the highest version counts, as numbers, if it has an installer for this computer', m.newest(list, me)?.version === '3.10.0' && m.newest(list, me).file === `${at}download/app-v3.10.0/Superpencil_3.10.0_x64-setup.exe`, m.newest(list, me));
+  ok('each computer its own file', same([['macos', 'aarch64'], ['macos', 'x86_64'], ['linux', 'x86_64']].map(([platform, arch]) => m.newest(list, { ...me, platform, arch }).file.split('_').slice(2).join('_')), ['aarch64.dmg', 'x64.dmg', 'amd64.AppImage']));
+  ok('nothing newer, nothing said', m.newest(list, { ...me, version: '3.10.0' }) === null && m.newest([], me) === null && m.newest({ message: 'rate limit' }, me) === null);
+  ok('only files of our own releases', m.newest([{ ...list[0], assets: [{ name: 'a_x64-setup.exe', browser_download_url: 'https://elsewhere.example/a_x64-setup.exe' }] }], me) === null);
+
+  await p.mount();
+  p.say({ type: 'start', state: p.app });
+  await p.until(() => $('.start'));
+  ok('the start comes first', !card() && p.asks.length === 0);
+  await p.until(() => card(), 12_000);
+  ok('then it says so, once asked', card().textContent.includes('Superpencil 3.10.0 is out') && card().textContent.includes('You have 3.0.0') && p.asks.length === 1 && stored().update.version === '3.10.0');
+  await p.click(p.byText('What’s new'));
+  ok('what is new opens in the browser', p.asked('openExternal').pop().url === `${at}tag/app-v3.10.0` && !!card());
+  await p.click(p.byText('Not now'));
+  ok('Not now: it is gone, and nothing was downloaded', !card() && !p.asked('openExternal').some(x => /download/.test(x.url)));
+  const again = (o, s = {}) => p.act(async () => { w.localStorage.setItem('pen.update', JSON.stringify({ ...stored(), ...o })); w.dispatchEvent(new w.StorageEvent('storage', { key: 'pen.update' })); if (Object.keys(s).length) { p.app = { ...p.app, ...s }; await m.refreshAppState(); } await wait(20); });
+  await again({ update: { ...stored().update, version: '3.11.0' } });
+  ok('something newer still is said', card()?.textContent.includes('3.11.0'));
+  await again({ update: { ...stored().update, version: '3.10.0' }, quiet: { version: '3.10.0', until: Date.now() - 1 } });
+  await p.click(p.byText('Download'));
+  ok('after a while again. Download: the installer, in the browser', p.asked('openExternal').pop().url === `${at}download/app-v3.10.0/Superpencil_3.10.0_x64-setup.exe` && !card());
+  await again({ quiet: undefined });
+  ok('it is there', !!card());
+  await again({}, { version: '3.10.0' });
+  ok('and not any more once it is installed', !card());
+  await again({}, { version: '3.0.0', page: 5 });
+  ok('the owner\'s copy is left alone', !card());
+  await again({}, { page: null });
+
+  await p.act(async () => { m.openSettings(); await wait(20); });
+  const box = $('.app-settings');
+  ok('the settings have it too', box.textContent.includes('Superpencil 3.10.0 is out') && !!p.byText('Download', '.app-settings button'));
+  const row = [...box.querySelectorAll('.check-row')].find(x => x.textContent.includes('new version'));
+  await p.click(row.matches('[role=checkbox]') ? row : row.querySelector('input, [role=checkbox]') ?? row);
+  await p.settle();
+  ok('it can be turned off', p.asked('setSetting').pop().key === 'updates' && p.asked('setSetting').pop().value === false && !card());
+  await again({ update: null });
+  answer = () => { throw new Error('offline'); };
+  await p.click(p.byText('Check now'));
+  await p.settle();
+  ok('GitHub not reached: said when asked', box.textContent.includes('GitHub could not be reached'));
+  answer = () => new Response(JSON.stringify([release('v3.0.0', all('3.0.0'))]));
+  await p.click(p.byText('Check now'));
+  await p.settle();
+  ok('nothing newer', box.textContent.includes('You have the newest version.'));
   ok('nothing went wrong', p.fetched.length === 0 && p.errors.length === 0, [p.fetched, p.errors]);
 }
 

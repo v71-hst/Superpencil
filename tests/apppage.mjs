@@ -84,6 +84,7 @@ export async function openPage({ app = appState(), theme = 'dark', calm = false,
   set('fetch', async url => {
     if (String(url).endsWith('canvaskit.wasm')) return new Response(fs.readFileSync(url));
     if (page.audio && /sounds\/\w+\.mp3$/.test(url)) return new Response(String(url).match(/(\w+)\.mp3$/)[1]);
+    if (page.releases && String(url).startsWith('https://api.github.com/')) return page.asks.push(String(url)), page.releases();
     page.fetched.push(String(url));
     throw new Error('no server');
   });
@@ -93,7 +94,7 @@ export async function openPage({ app = appState(), theme = 'dark', calm = false,
   const callbacks = new Map();
   let nextId = 1, index = 0, channel = null;
   const page = {
-    w, app, calm, gl, audio, windowCalls: [], maximized: false, got: [], fetched: [], errors: [],
+    w, app, calm, gl, audio, asks: [], releases: null, windowCalls: [], maximized: false, got: [], fetched: [], errors: [],
     answers: {
       appState: () => page.app,
       setSetting: m => ((page.app.settings = { ...page.app.settings, [m.key]: m.value }), true),
@@ -132,7 +133,7 @@ export async function openPage({ app = appState(), theme = 'dark', calm = false,
   const out = path.join(os.tmpdir(), `superpen-app-${process.pid}.mjs`);
   await build({
     stdin: {
-      contents: ['app/Start.tsx', 'app/Projects.tsx', 'app/Settings.tsx', 'app/Onboarding.tsx', 'app/Loading.tsx', 'app/stage.ts', 'app/state.ts', 'app/motion.ts', 'app/sound.ts', 'app/frame.ts', 'editor/store.ts', 'editor/host.ts', 'editor/smoothZoom.ts'].map(f => `export * from './${f}';`).join('\n') +
+      contents: ['app/Start.tsx', 'app/Projects.tsx', 'app/Updates.tsx', 'app/Settings.tsx', 'app/Onboarding.tsx', 'app/Loading.tsx', 'app/stage.ts', 'app/state.ts', 'app/motion.ts', 'app/sound.ts', 'app/frame.ts', 'editor/store.ts', 'editor/host.ts', 'editor/smoothZoom.ts'].map(f => `export * from './${f}';`).join('\n') +
         "\nexport { App } from './App.tsx'; export { createRoot } from 'react-dom/client'; export { act } from 'react-dom/test-utils'; export { createElement, Fragment } from 'react';",
       resolveDir: path.join(root, 'src'),
       loader: 'ts',
@@ -163,7 +164,7 @@ export async function openPage({ app = appState(), theme = 'dark', calm = false,
   /** What boot.tsx puts on the page, without the canvas engine. */
   page.mount = async () => {
     page.root = page.m.createRoot(w.document.getElementById('root'));
-    await doing(() => page.root.render(h(Fragment, null, h(page.m.App), h(page.m.Settings), h(page.m.ProjectDialog), h(page.m.Onboarding))), 20);
+    await doing(() => page.root.render(h(Fragment, null, h(page.m.App), h(page.m.Settings), h(page.m.ProjectDialog), h(page.m.UpdateCard), h(page.m.Onboarding))), 20);
   };
   page.until = async (f, ms = 3000) => {
     for (const end = Date.now() + ms; !f() && Date.now() < end; ) await page.settle(15);
