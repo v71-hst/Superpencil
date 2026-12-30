@@ -338,6 +338,14 @@ if (part === 'first') {
   await p.until(() => !$('.step.gone'));
   const full = () => $$('.key').map(k => k.className.includes('painted')), world = () => $('.play-world').style.transform;
   ok('the last step: two keys to try', title() === 'Grab thecanvas' && $$('.key').length === 2 && same(full(), [false, false]) && $$('.key')[1].textContent === 'Ctrl' && !!p.byText('Start designing'));
+  // The words slide in from 26 px below: the paint goes where they will be, not where they are.
+  $$('.key').forEach((k, i) => {
+    for (const [name, value] of Object.entries({ offsetParent: null, offsetLeft: 80, offsetTop: 500 + i * 130, offsetWidth: 300, offsetHeight: 90 })) Object.defineProperty(k, name, { value, configurable: true });
+    k.getBoundingClientRect = () => new w.DOMRect(80, 526 + i * 130, 300, 90);
+  });
+  await p.act(async () => { w.dispatchEvent(new w.Event('resize')); await wait(60); });
+  const unit = Math.min(innerWidth / 1600, innerHeight / 1000);
+  ok('the paint of the keys lies under their words', same([...(drawn().key ?? [])].flat(2).map(v => Math.round(v * unit)), [230, 545, 150, 45, 230, 675, 150, 45]), drawn().key);
   await p.pointer($('.intro'), 'pointerdown', 100, 100);
   await p.pointer(w, 'pointermove', 200, 100);
   await p.pointer(w, 'pointerup', 200, 100);

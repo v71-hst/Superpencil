@@ -409,8 +409,11 @@ function CanvasStep({ here, next, back, state, front, under, setGrab }: StepProp
     const place = () =>
       setKeys(
         [space, ctrl].map(k => {
-          const r = k.current!.getBoundingClientRect();
-          return [r.left + r.width / 2, r.top + r.height / 2, r.width / 2, r.height / 2];
+          // Not getBoundingClientRect: the words are still on their way in (step-in), and the paint would stay below them.
+          let x = 0, y = 0;
+          for (let el: HTMLElement | null = k.current; el; el = el.offsetParent as HTMLElement | null) (x += el.offsetLeft), (y += el.offsetTop);
+          const w = k.current!.offsetWidth / 2, h = k.current!.offsetHeight / 2;
+          return [x + w, y + h, w, h];
         }),
       );
     place();
