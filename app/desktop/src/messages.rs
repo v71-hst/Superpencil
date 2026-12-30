@@ -97,7 +97,7 @@ pub fn handle(app: &Arc<App>, w: &Arc<Win>, m: Value) {
             drop(style);
             return reply(w, &m, Ok(answer));
         }
-        "appState" | "openDesign" | "newDesign" | "newProject" | "openProject" | "project" | "saveProject" | "forgetProject" | "revealProject" | "pickFolder" | "openStart" | "recentPicture" | "sounds" | "connect" | "fetchPage" | "clipboardImage" | "clipboardPictures" => {
+        "appState" | "openDesign" | "newDesign" | "newProject" | "openProject" | "project" | "saveProject" | "forgetProject" | "revealProject" | "pickFolder" | "openStart" | "goHome" | "update" | "ownUpdate" | "recentPicture" | "sounds" | "connect" | "fetchPage" | "clipboardImage" | "clipboardPictures" => {
             let (app, w) = (app.clone(), w.clone());
             std::thread::spawn(move || {
                 let answer = match kind.as_str() {
@@ -120,6 +120,9 @@ pub fn handle(app: &Arc<App>, w: &Arc<Win>, m: Value) {
                         None => json!({ "cancelled": true }),
                     }),
                     "openStart" => app.show_start().map(|_| true.into()),
+                    "goHome" => app.go_home(&w),
+                    "update" => app.update(text(&m, "version")),
+                    "ownUpdate" => own_update(&app),
                     "recentPicture" => Ok(history::latest_picture(Path::new(text(&m, "path")), &history::history_root()).into()),
                     "sounds" => Ok(sounds::own_sounds(&pen_home().join("sounds"), &m["have"])),
                     "connect" => connect_chat(&app, text(&m, "to")),
@@ -337,6 +340,16 @@ fn open_project(app: &App, w: &Win, m: &Value) -> Answer {
     let page = projects::page(&dir)?;
     list_project(app, &dir);
     Ok(page)
+}
+
+/// The version that lies ready for the owner's copy, or null.
+#[cfg(feature = "live-page")]
+fn own_update(app: &App) -> Answer {
+    Ok(app.own_update().map_or(Value::Null, |(version, ..)| json!({ "version": version })))
+}
+#[cfg(not(feature = "live-page"))]
+fn own_update(_: &App) -> Answer {
+    Ok(Value::Null)
 }
 
 fn connect_chat(app: &App, to: &str) -> Answer {

@@ -1,7 +1,7 @@
 // Editor chrome: the top bar (sidebar toggle, file name, tools, AI lock, zoom menu, Present), the Sections viewer
 // bar, the layer search of the left panel, and toasts.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { FolderDown, Gamepad2, History, MonitorSmartphone, Shapes } from 'lucide-react';
+import { FolderDown, Gamepad2, History, House, MonitorSmartphone, Shapes } from 'lucide-react';
 import { ROBLOX_DEVICES, createRobloxScreen, robloxSettings, setRobloxSettings } from '../editor/robloxScreens';
 import {
   ChevronDown,
@@ -58,7 +58,7 @@ import { allIds, displayName, newId } from '../model/doc';
 import { useMenu, layerIconFor, type MenuItem } from './common';
 import type { RNode } from '../model/types';
 import { inApp, inVsCode, post } from '../editor/host';
-import { appFileMenu } from '../editor/fileMenu';
+import { appFileMenu, fileMenu } from '../editor/fileMenu';
 import { sectionsOf, viewerSections } from '../editor/sections';
 import { createAssetFile } from './AssetControls';
 import { setReviewMode } from '../editor/review';
@@ -83,10 +83,15 @@ export function TopBar() {
   return (
     <div className="topbar">
       <div className="tb-pill">
+        {inApp && (
+          <button className="tool" title="Home: your projects and designs" aria-label="Home" onClick={() => fileMenu.home()}>
+            <House strokeWidth={1.75} />
+          </button>
+        )}
         <button className={'tool' + (layers ? ' active' : '')} title={layers ? 'Hide layers (Ctrl+\\)' : 'Show layers (Ctrl+\\)'} onClick={() => useStore.setState(s => togglePanel(s, 'left'))}>
           <PanelLeft strokeWidth={1.75} />
         </button>
-        <Logo />
+        {!inApp && <Logo />}
         <FileName />
       </div>
       <div className="tb-pill fixed">

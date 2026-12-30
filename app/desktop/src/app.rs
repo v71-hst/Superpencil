@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{mpsc, Arc, Mutex, MutexGuard, OnceLock};
 use std::time::Duration;
-use superpencil_core::{bridge::Bridge, connect, files, files::AppStore, history, history::DesignHistory, now_ms, pen_home, projects};
+use superpencil_core::{bridge::Bridge, connect, files, files::AppStore, history, history::DesignHistory, now_ms, pen_home, projects, update};
 use tauri::{ipc::Channel, path::BaseDirectory, AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind, MessageDialogResult};
 
@@ -120,6 +120,8 @@ pub struct App {
     count: AtomicU32,
     seq: AtomicU64,
     shown: AtomicBool,
+    /// Held while the app gets a newer version of itself.
+    updating: Mutex<()>,
 }
 
 impl App {
@@ -137,6 +139,7 @@ impl App {
             count: AtomicU32::new(0),
             seq: AtomicU64::new(1),
             shown: AtomicBool::new(false),
+            updating: Mutex::new(()),
         });
         let later = app.clone();
         std::thread::spawn(move || {
@@ -145,6 +148,10 @@ impl App {
             }
             std::thread::sleep(Duration::from_secs(60));
             history::sweep(&history::history_root(), now_ms());
+            // The installer that brought this version.
+            if let Ok(_none) = later.updating.try_lock() {
+                let _ = std::fs::remove_dir_all(later.updates_folder());
+            }
         });
         app
     }
@@ -483,6 +490,136 @@ impl App {
         lock(&w.flushes).remove(&id);
     }
 
+    /// Home: the design in this window is closed as if its window were, and the window shows the start page.
+    pub fn go_home(&self, w: &Win) -> Result<Value, String> {
+        let Some(d) = w.design() else { return Ok(json!({ "ok": true })) };
+        if w.closing.swap(true, Ordering::SeqCst) {
+            return Ok(json!({ "cancelled": true }));
+        }
+        let go = self.ready_to_close(w, &d);
+        if go {
+            drop(lock(&d.watcher).take());
+            d.history.close();
+            // The page starts over: nothing of the design stays behind in it.
+            w.ready.store(false, Ordering::SeqCst);
+            *lock(&w.design) = None;
+            if let Some(b) = self.bridge() {
+                b.closed(&d.path());
+            }
+            if let Some(window) = self.window(w) {
+                let _ = window.set_title("Superpencil");
+                let _ = window.reload();
+            }
+        }
+        w.closing.store(false, Ordering::SeqCst);
+        Ok(if go { json!({ "ok": true }) } else { json!({ "cancelled": true }) })
+    }
+
+    // ---------- a newer version ----------
+
+    fn updates_folder(&self) -> PathBuf {
+        self.handle.path().app_local_data_dir().unwrap_or_else(|_| pen_home()).join("updates")
+    }
+    /// The owner's copy gets its installers from here (superpencil_core::update::in_folder).
+    #[cfg(feature = "live-page")]
+    pub fn own_update(&self) -> Option<(String, PathBuf, String)> {
+        update::in_folder(&pen_home().join("app-setup"), &self.handle.package_info().version.to_string())
+    }
+    fn say_updating(&self, step: Value) {
+        for w in self.wins() {
+            w.post(json!({ "type": "updating", "step": step }));
+        }
+    }
+
+    /// "Update now": gets the installer, has unsaved designs looked after, and hands over to it. It starts the app again,
+    /// which opens the designs that were open. { cancelled } when the user kept a design open.
+    pub fn update(self: &Arc<Self>, version: &str) -> Result<Value, String> {
+        // Another window was faster.
+        let Ok(_one) = self.updating.try_lock() else { return Ok(json!({ "ok": true })) };
+        let r = self.update_now(version);
+        if !matches!(&r, Ok(v) if v["ok"] == true) {
+            self.say_updating(Value::Null);
+        }
+        if let Err(e) = &r {
+            write_log("app", "warn", &format!("no update to {version}: {e}"));
+        }
+        r
+    }
+
+    fn update_now(self: &Arc<Self>, version: &str) -> Result<Value, String> {
+        if !cfg!(windows) {
+            return Err("On this computer the update has to be downloaded and installed by hand.".into());
+        }
+        self.say_updating(json!({ "done": 0 }));
+        #[cfg(feature = "live-page")]
+        let own = self.own_update();
+        #[cfg(not(feature = "live-page"))]
+        let own: Option<(String, PathBuf, String)> = None;
+        let setup = match own {
+            Some((_, file, sha256)) if update::is_whole(&file, &sha256) => file,
+            Some(_) => return Err("The installer in ~/.pen-editor/app-setup is damaged.".into()),
+            None if cfg!(feature = "live-page") => return Err("There is nothing newer in ~/.pen-editor/app-setup.".into()),
+            None => {
+                if !update::is_newer(version, &self.handle.package_info().version.to_string()) {
+                    return Err("This version is installed already.".into());
+                }
+                let found = update::installer(&update::releases(update::LIST)?, version, update::FILES)?;
+                update::download(&found, &self.updates_folder(), |n| self.say_updating(json!({ "done": n as f64 / found.size as f64 })))?
+            }
+        };
+        self.say_updating(json!({ "done": 1 }));
+
+        // From here on as if every window were closed.
+        let mut held: Vec<Arc<Win>> = vec![];
+        let free = |held: &[Arc<Win>]| held.iter().for_each(|w| w.closing.store(false, Ordering::SeqCst));
+        for w in self.wins() {
+            let Some(d) = w.design() else { continue };
+            if w.closing.swap(true, Ordering::SeqCst) {
+                free(&held);
+                return Ok(json!({ "cancelled": true }));
+            }
+            held.push(w.clone());
+            self.flush(&w);
+            if d.dirty() {
+                self.bring_up(&w);
+            }
+            if !self.ready_to_close(&w, &d) {
+                free(&held);
+                return Ok(json!({ "cancelled": true }));
+            }
+        }
+        let designs: Vec<Arc<Design>> = held.iter().filter_map(|w| w.design()).collect();
+        for d in &designs {
+            d.history.close();
+        }
+        for w in &held {
+            self.remember_size(w);
+        }
+        self.reopen_later(designs.iter().map(|d| d.path().to_string_lossy().into_owned()).collect());
+        // Its own window shows how far it is; it asks nothing, and starts the app again.
+        if let Err(e) = std::process::Command::new(&setup).args(["/P", "/R", "/UPDATE"]).current_dir(std::env::temp_dir()).spawn() {
+            self.reopen_later(vec![]);
+            free(&held);
+            return Err(format!("The installer could not be started ({e})."));
+        }
+        write_log("app", "info", &format!("updating with {}", setup.display()));
+        self.handle.exit(0);
+        Ok(json!({ "ok": true }))
+    }
+
+    fn reopen_later(&self, designs: Vec<String>) {
+        let mut store = lock(&self.store);
+        store.other.insert("reopen".into(), json!(designs));
+        self.write_store(&store);
+    }
+    /// The designs that were open when an update began, once.
+    pub fn take_reopen(&self) -> Vec<PathBuf> {
+        let mut store = lock(&self.store);
+        let Some(list) = store.other.remove("reopen") else { return vec![] };
+        self.write_store(&store);
+        list.as_array().into_iter().flatten().filter_map(Value::as_str).map(PathBuf::from).filter(|p| files::is_design(p) && p.is_file()).collect()
+    }
+
     /// The window is gone.
     pub fn gone(&self, label: &str) {
         let Some(w) = lock(&self.wins).remove(label) else { return };
@@ -567,6 +704,7 @@ impl App {
             "version": self.handle.package_info().version.to_string(),
             "page": page,
             "own": cfg!(feature = "live-page"),
+            "updatesItself": cfg!(windows),
             "arch": std::env::consts::ARCH,
             "platform": std::env::consts::OS,
             "memoryGb": memory_gb(),

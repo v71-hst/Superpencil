@@ -2,7 +2,7 @@
   "name": "pen-editor-remake",
   "displayName": "Superpencil",
   "description": "Visual editor for Superpencil .spen and pen.dev .pen design files.",
-  "version": "3.0.1",
+  "version": "3.1.0",
   "publisher": "local-remake",
   "license": "UNLICENSED",
   "repository": {
@@ -184,7 +184,8 @@
     "package": "npm run build && vsce package --no-dependencies --skip-license -o release/superpen.vsix",
     "app:check": "cargo test --manifest-path app/Cargo.toml --workspace && cargo check --manifest-path app/Cargo.toml --workspace --all-targets",
     "app:build": "npm run build:app && npm run build:mcp && cd app/desktop && tauri build",
-    "app:page": "node app/page.mjs"
+    "app:page": "node app/page.mjs",
+    "app:mine": "node app/mine.mjs"
   },
   "dependencies": {
     "@fontsource/inter": "5.3.0",

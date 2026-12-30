@@ -15,7 +15,7 @@ npm run app:build     # the page, the MCP server, then the program and its insta
 The installers land in `app/target/release/bundle` (`nsis`, `dmg`, `appimage`, `deb`). Each system builds only its own.
 The first build downloads NSIS and Microsoft's WebView2 setup into Tauri's cache folder.
 
-The owner's copy, which can take its page from a folder (docs/APP.md), is `npm run app:build -- --features live-page`. It is never
+The owner's copy, which can take its page from a folder (docs/APP.md), is `npm run app:mine` (`app:build` with `--features live-page`). It is never
 given to others, and installing a release over it ends that.
 
 ## Version number
@@ -67,13 +67,25 @@ What signing takes:
 
 ## Updates
 
-From 3.0.1 on the app looks at the repository's published releases (`src/app/Updates.tsx`), every 6 hours at most, and shows a
-card when one is newer and **has an installer for that computer, named as Tauri names it** (`…_x64-setup.exe`, `…_aarch64.dmg`,
-`…_x64.dmg`, `…_amd64.AppImage`). The tag must be `v3.1.0` or `app-v3.1.0`; drafts and pre-releases are not offered. Download
-opens the file in the browser and the user runs it: an unsigned app that fetches and starts programs is what antivirus
-programs look for. The same version with another file is never offered, so a fix needs a new number. The owner's copy does
-not show the card.
+The app looks at the repository's published releases (`src/app/Updates.tsx`), every 6 hours at most, and shows a card when one is
+newer and **has an installer for that computer, named as Tauri names it** (`…_x64-setup.exe`, `…_aarch64.dmg`, `…_x64.dmg`,
+`…_amd64.AppImage`). The tag must be `v3.1.0` or `app-v3.1.0`; drafts and pre-releases are not offered. The same version with
+another file is never offered, so a fix needs a new number.
 
-Updates that install themselves would need
-`tauri-plugin-updater`, a key pair (`npx tauri signer generate`; losing the private key ends updates for everyone who has
-the app), `bundle > createUpdaterArtifacts`, and a `latest.json` at an address that stays.
+From 3.1.0 on, on Windows, **Update now** does the rest, and nothing happens before it is pressed:
+
+1. Rust asks GitHub again for that version's installer and downloads it into the app's local data folder (`updates`). The file
+   must come from this repository's releases and have the SHA-256 that GitHub computed when it was published
+   (`app/core/src/update.rs`); anything else is thrown away.
+2. Every window's unsaved design is asked about, as when it is closed. Cancel ends it there.
+3. The open designs are remembered (`reopen` in app.json) and the installer starts with `/P /R /UPDATE`: it shows only its
+   progress and starts the app again, which opens them.
+
+That proves the file is the one published on GitHub, not who published it: whoever can publish releases in the repository can
+update everybody's app. Signing with a key of our own (`tauri-plugin-updater`) would close that; losing the key would end
+updates for everyone. Macs and Linux still get a Download button: the file opens in the browser.
+
+The real download can be tried without installing anything: `cargo test -p superpencil-core --test update -- --ignored`.
+
+**The owner's copy** is offered what `npm run app:mine` puts into `~/.pen-editor/app-setup`, not the releases, which would replace
+it with a copy that cannot take its page from a folder.

@@ -214,7 +214,17 @@ ok('and undo still has its steps', s().past.length === steps + 1);
 // ---- the file menu
 await click($('button.tb-file'));
 const labels = $$('.menu-item').map(x => x.querySelector('span').textContent);
-ok('the file menu', same(labels, ['New design…', 'Open…', 'Open recent', 'All projects', 'Save', 'Save as…', 'Save a copy as .pen (pen.dev)…', 'Save a copy as .spen (Superpencil)…', 'Show in Explorer', 'Version history', 'Settings']), labels);
+ok('the file menu', same(labels, ['Home', 'New design…', 'Open…', 'Open recent', 'Save', 'Save as…', 'Save a copy as .pen (pen.dev)…', 'Save a copy as .spen (Superpencil)…', 'Show in Explorer', 'Version history', 'Settings']), labels);
+await click(item('Home'));
+await until(() => last('goHome'));
+ok('Home: to the start page', !!last('goHome') && JSON.parse(localStorage.getItem('pen.showProject')).project === '');
+{
+  const n = got.length;
+  await click($('.topbar .tb-pill button[aria-label=Home]'));
+  await until(() => got.slice(n).some(x => x.type === 'goHome'));
+  ok('and its button, first in the top row', $$('.topbar button')[0].getAttribute('aria-label') === 'Home' && got.slice(n).some(x => x.type === 'goHome'));
+}
+await click($('button.tb-file'));
 await click(item('Open recent'));
 ok('recent designs that are still there', !!item('old.spen') && !!item('a.spen') && !item('gone.spen'));
 await click(item('old.spen'));

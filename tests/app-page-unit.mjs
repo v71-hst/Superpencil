@@ -27,5 +27,14 @@ run('--off');
 ok('off: the page inside the app', !fs.existsSync(path.join(to, 'page.json')));
 ok('nothing to go back to is said', run('--back').status === 1);
 ok('nothing half written is left', same(fs.readdirSync(to).filter(f => f.endsWith('.new')), []));
+
+// app/mine.mjs: an installer for the owner's copy (app/core/src/update.rs reads it)
+fs.copyFileSync(path.join(root, 'app/mine.mjs'), path.join(tmp, 'app/mine.mjs'));
+const setup = path.join(tmp, 'app-setup'), exe = path.join(tmp, 'made.exe');
+fs.writeFileSync(exe, 'abc');
+const mine = version => (fs.writeFileSync(path.join(tmp, 'package.json'), JSON.stringify({ version })), spawnSync(process.execPath, [path.join(tmp, 'app/mine.mjs'), '--file', exe, '--to', setup], { encoding: 'utf8' }));
+mine('3.1.0');
+const m = mine('3.2.0');
+ok('an installer: put there with its sum, the one before it is gone', m.status === 0 && same(fs.readdirSync(setup).sort(), ['Superpencil_3.2.0_mine_setup.exe', 'setup.json']) && same(JSON.parse(fs.readFileSync(path.join(setup, 'setup.json'), 'utf8')), { version: '3.2.0', file: 'Superpencil_3.2.0_mine_setup.exe', sha256: 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad' }), m.stderr);
 fs.rmSync(tmp, { recursive: true, force: true });
 done();

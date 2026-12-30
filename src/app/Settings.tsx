@@ -9,7 +9,7 @@ import { useStore } from '../editor/store';
 import { CheckRow } from '../ui/common';
 import { useStage } from './stage';
 import { LookPicker } from './LookPicker';
-import { lookForUpdate, ownCopy, useNewer, wantsUpdates } from './Updates';
+import { UpdateAction, lookForUpdate, ownCopy, useNewer, useUpdateWords, wantsUpdates } from './Updates';
 import { connectChat, refreshAppState, setSetting, useAppState, type ChatState, type ThemeChoice } from './state';
 
 const said = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -150,6 +150,7 @@ function UpdateRows() {
   const update = useNewer();
   const [said, setSaid] = useState('');
   const [busy, setBusy] = useState(false);
+  const words = useUpdateWords(update);
   if (!state) return null;
   const check = async () => {
     setBusy(true);
@@ -157,33 +158,28 @@ function UpdateRows() {
     try {
       if (!(await lookForUpdate(state))) setSaid('You have the newest version.');
     } catch {
-      setSaid('GitHub could not be reached. Try again later.');
+      setSaid(ownCopy(state) ? 'The folder could not be read.' : 'GitHub could not be reached. Try again later.');
     }
     setBusy(false);
   };
   return (
     <>
       <Row label={update ? `Superpencil ${update.version} is out` : 'Updates'}>
-        {update && !ownCopy(state) ? (
-          <button className="app-btn small primary" onClick={() => openPage(update.file)}>
-            Download
-          </button>
+        {update ? (
+          <UpdateAction update={update} />
         ) : (
           <button className="app-btn small" disabled={busy} onClick={check}>
             {busy ? 'Checking…' : 'Check now'}
           </button>
         )}
       </Row>
-      {said && (
+      {(update ? words : said) && (
         <p className="set-help" role="status">
-          {said}
+          {update ? words : said}
         </p>
       )}
-      {ownCopy(state) ? (
-        <p className="set-help">This copy gets its changes from a folder. A release from GitHub installed over it would end that.</p>
-      ) : (
-        <CheckRow checked={wantsUpdates(state)} label="Tell me when there is a new version" onChange={v => void setSetting('updates', v).catch(() => undefined)} />
-      )}
+      <CheckRow checked={wantsUpdates(state)} label="Tell me when there is a new version" onChange={v => void setSetting('updates', v).catch(() => undefined)} />
+      {ownCopy(state) && <p className="set-help">This is your own copy: it gets new versions from this computer, not from GitHub.</p>}
     </>
   );
 }

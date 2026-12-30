@@ -22,7 +22,7 @@ const designs = [
   design('Tackle shop.spen', 0.004, 'shop'), design('Showcase.spen', 26, 'page'), design('UI redesign.spen', 50, 'ui'), design('Icon.pen', 420, 'icon', { dir: 'D:\\Games\\Deep Water\\Art' }), design('Banner.spen', 700, 'banner'),
   design('Title screen.spen', 900, '', { exists: false }), design('Trading.spen', 1200, 'shop'), design('Settings menu.spen', 1400, ''), design('Crew.spen', 9000, 'icon'),
 ];
-const p = await openPage({ app: appState({ settings: { theme: 'dark', onboarded: true }, recents: designs, chats: { node: true, claudeCode: 'connected', claudeDesktop: 'available', codex: 'missing' } }), gl: paint ? fakeGl() : null, agent: 'Windows NT', size: [W, H] });
+const p = await openPage({ app: appState({ updatesItself: true, settings: { theme: 'dark', onboarded: true }, recents: designs, chats: { node: true, claudeCode: 'connected', claudeDesktop: 'available', codex: 'missing' } }), gl: paint ? fakeGl() : null, agent: 'Windows NT', size: [W, H] });
 const { $, $$, m, w } = p;
 m.installFrame();
 w.localStorage.setItem('pen.shapes', JSON.stringify(Object.fromEntries(designs.filter(d => d.look).map(d => [d.path, seen[d.look][1]]))));
@@ -82,6 +82,9 @@ await p.act(async () => { p.app = { ...p.app, projects: [] }; m.useUpdate.setSta
 save('update-dark', 'dark');
 await theme('light');
 save('update-light', 'light');
+await p.act(async () => { p.say({ type: 'updating', step: { done: 0.42 } }); await new Promise(r => setTimeout(r, 30)); });
+save('updating-light', 'light');
+await p.act(async () => { p.say({ type: 'updating', step: null }); await new Promise(r => setTimeout(r, 30)); });
 await theme('dark');
 m.useUpdate.setState({ update: null });
 await recents(designs, { claudeCode: 'connected' });

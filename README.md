@@ -320,6 +320,13 @@ just say "polish this" or "review this screen".
 
 ## What's new
 
+### 3.1.0
+- **Update now**: when there is a new version, one button downloads it, checks it, installs it and opens Superpencil again
+  with the designs you had open (Windows). Unsaved designs are asked about first, and *Not now* is always there. From 3.0.1
+  or older, install this version by hand once.
+- **Home**: the house at the top left, or *Home* under the file's name, goes back to your projects in the same window.
+- **Fixed**: importing a web page did not work in the app on computers where a virus scanner such as Avast checks web traffic.
+
 ### 3.0.1
 - **Twelve themes** for the whole app: Graphite, Black, Midnight, Forest, Cocoa and Plum are dark; Daylight, White, Cream,
   Sage, Sky and Rose are light. Choose one in Settings by its small picture. With *Like the system* you choose one of each.

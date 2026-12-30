@@ -17,6 +17,8 @@ export type AppState = {
   page?: number | null;
   /** This is the owner's copy, whatever its page. */
   own?: boolean;
+  /** "Update now" does it all (Windows); otherwise the browser downloads the installer. */
+  updatesItself?: boolean;
   /** 'x86_64' or 'aarch64' */
   arch?: string;
   platform: 'windows' | 'macos' | 'linux';
@@ -34,8 +36,8 @@ export type AppState = {
 export type AskedProject = { edit?: Project; done?: (p: Project) => void };
 export const askProject = (a: AskedProject) => useAppState.setState({ projectDialog: a });
 
-/** `start`: this window has no design, so it shows the start page (false until Rust has said so). */
-export const useAppState = create<{ state: AppState | null; settingsOpen: boolean; start: boolean; projectDialog: AskedProject | null }>(() => ({ state: null, settingsOpen: false, start: false, projectDialog: null }));
+/** `updating`: a new version is on its way, `done` of it (0 to 1) is here. `start`: this window has no design, so it shows the start page (false until Rust has said so). */
+export const useAppState = create<{ state: AppState | null; settingsOpen: boolean; start: boolean; projectDialog: AskedProject | null; updating: { done: number } | null }>(() => ({ state: null, settingsOpen: false, start: false, projectDialog: null, updating: null }));
 
 async function ask<T>(type: string, payload: Record<string, any> = {}): Promise<T> {
   const r = await request<any>(type, payload);
@@ -126,16 +128,24 @@ export function projectOf(design: string | undefined): Project | undefined {
   return at ? all.filter(p => at.startsWith(plain(p.path).replace(/\/$/, '') + '/')).sort((a, b) => b.path.length - a.path.length)[0] : undefined;
 }
 
-/** The start page of another window, at a project or at all of them. It is told through this key, once. */
+/** Which project the start page shows when it comes next. It is told through this key, once. */
 export const SHOW_PROJECT = 'pen.showProject';
-export async function showStart(project = ''): Promise<void> {
+/** From a design to the start page, in the same window, at a project or at all of them. Unsaved changes are asked about first; false when the user stayed. */
+export async function goHome(project = ''): Promise<boolean> {
   try {
     localStorage.setItem(SHOW_PROJECT, JSON.stringify({ project, t: Date.now() }));
   } catch {
     /* it shows all of them */
   }
-  await ask('openStart');
+  const gone = opened(await ask('goHome'));
+  if (!gone) localStorage.removeItem(SHOW_PROJECT);
+  return gone;
 }
+
+/** Gets and starts the installer of that version. The app closes and comes back; false when the user kept a design open. */
+export const updateNow = async (version: string) => opened(await ask('update', { version }));
+/** What lies ready for the owner's copy. */
+export const ownUpdate = () => ask<{ version: string } | null>('ownUpdate');
 
 /** A `data:` picture of that design, or null when there is none. */
 export const recentPicture = (path: string) => ask<string | null>('recentPicture', { path });

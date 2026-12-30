@@ -310,19 +310,40 @@ if (part === 'updates') {
   await again({ update: { ...stored().update, version: '3.11.0' } });
   ok('something newer still is said', card()?.textContent.includes('3.11.0'));
   await again({ update: { ...stored().update, version: '3.10.0' }, quiet: { version: '3.10.0', until: Date.now() - 1 } });
+  ok('after a while again', !!card());
   await p.click(p.byText('Download'));
-  ok('after a while again. Download: the installer, in the browser', p.asked('openExternal').pop().url === `${at}download/app-v3.10.0/Superpencil_3.10.0_x64-setup.exe` && !card());
-  await again({ quiet: undefined });
-  ok('it is there', !!card());
+  ok('a computer it cannot install on: the installer, in the browser', p.asked('openExternal').pop().url === `${at}download/app-v3.10.0/Superpencil_3.10.0_x64-setup.exe` && p.asked('update').length === 0);
+
+  // the app does it
+  await again({}, { updatesItself: true });
+  let end;
+  p.answers.update = () => new Promise(yes => (end = yes));
+  const bar = () => $('.update-card [role=progressbar]')?.getAttribute('aria-valuenow');
+  ok('it says what will happen', card().textContent.includes('The app restarts, and your designs open again.') && !p.byText('Download'));
+  await p.click(p.byText('Update now'));
+  ok('Update now: that version, and how far it is', p.asked('update').pop().version === '3.10.0' && bar() === '0' && card().textContent.includes('Updating to 3.10.0') && !card().querySelector('button'));
+  await p.act(async () => { p.say({ type: 'updating', step: { done: 0.42 } }); await wait(20); });
+  ok('the download moves', bar() === '42' && card().textContent.includes('Downloading… 42%'));
+  await p.act(async () => { p.say({ type: 'updating', step: { done: 1 } }); await wait(20); });
+  ok('then it says that the app closes', card().textContent.includes('closes for a moment and opens again'));
+  await p.act(async () => { p.say({ type: 'updating', step: null }); end({ cancelled: true }); await wait(30); });
+  ok('a design was kept open: nothing is forced, and it can be pressed again', !!p.byText('Update now') && !bar());
+  p.answers.update = () => ({ error: 'GitHub cannot be reached. Is this computer offline?' });
+  await p.click(p.byText('Update now'));
+  await p.settle();
+  ok('it did not work: why, again, or by hand', card().textContent.includes('The update did not work') && card().textContent.includes('Is this computer offline?') && !!p.byText('Try again') && !!p.byText('Download it yourself'), card().textContent);
+  p.answers.update = () => ({ ok: true });
+  await p.click(p.byText('Try again'));
+  await p.settle();
+  ok('it worked: on its way until the app is closed', bar() !== undefined && !card().textContent.includes('offline'));
+  await p.act(async () => { p.say({ type: 'updating', step: null }); await wait(20); });
   await again({}, { version: '3.10.0' });
   ok('and not any more once it is installed', !card());
-  await again({}, { version: '3.0.0', page: 5 });
-  ok('the owner\'s copy is left alone', !card());
-  await again({}, { page: null });
+  await again({}, { version: '3.0.0' });
 
   await p.act(async () => { m.openSettings(); await wait(20); });
   const box = $('.app-settings');
-  ok('the settings have it too', box.textContent.includes('Superpencil 3.10.0 is out') && !!p.byText('Download', '.app-settings button'));
+  ok('the settings have it too', box.textContent.includes('Superpencil 3.10.0 is out') && !!p.byText('Update now', '.app-settings button') && box.textContent.includes('The app restarts'));
   const row = [...box.querySelectorAll('.check-row')].find(x => x.textContent.includes('new version'));
   await p.click(row.matches('[role=checkbox]') ? row : row.querySelector('input, [role=checkbox]') ?? row);
   await p.settle();
@@ -336,6 +357,12 @@ if (part === 'updates') {
   await p.click(p.byText('Check now'));
   await p.settle();
   ok('nothing newer', box.textContent.includes('You have the newest version.'));
+  const asks = p.asks.length;
+  p.answers.ownUpdate = () => ({ version: '3.2.0' });
+  await again({}, { own: true });
+  await p.click(p.byText('Check now'));
+  await p.settle();
+  ok('the owner\'s copy asks its folder, not GitHub, and updates the same way', p.asks.length === asks && box.textContent.includes('Superpencil 3.2.0 is out') && !!p.byText('Update now', '.app-settings button'), box.textContent);
   ok('nothing went wrong', p.fetched.length === 0 && p.errors.length === 0, [p.fetched, p.errors]);
 }
 

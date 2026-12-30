@@ -86,7 +86,8 @@ fn main() {
             app.start_bridge();
             let args: Vec<String> = std::env::args().skip(1).collect();
             let cwd = std::env::current_dir().unwrap_or_default();
-            let files = designs_in(&args, &cwd.to_string_lossy());
+            let mut files = app.take_reopen();
+            files.extend(designs_in(&args, &cwd.to_string_lossy()));
             // A window made while Windows is still inside `setup` can hang: from a thread of its own it cannot.
             std::thread::spawn(move || app.open_all(files));
             Ok(())

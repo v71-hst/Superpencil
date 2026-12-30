@@ -44,7 +44,10 @@ Only in the app. Requests (`request(type, payload)`, answered with `response`; a
 | `saveProject` | `{ path, name, game, description }` | `true` |
 | `forgetProject`, `revealProject` | `{ path }` | `true` |
 | `pickFolder` | `{ at }` | `{ path }` or `{ cancelled: true }` |
-| `openStart` | | `true`; the start page, in a window of its own unless there is one (which project: localStorage `pen.showProject`) |
+| `openStart` | | `true`; the start page, in a window of its own unless there is one (the page does not use it since 3.1.0) |
+| `goHome` | | the design in this window is closed (unsaved changes are asked about) and the page loads again as the start page; `{ ok: true }` or `{ cancelled: true }`. Which project: localStorage `pen.showProject` |
+| `update` | `{ version }` | "Update now", see docs/RELEASE_APP.md. The app exits; `{ cancelled: true }` when a design was kept open |
+| `ownUpdate` | | the owner's copy: `{ version }` of the installer in `~/.pen-editor/app-setup` if it is newer, else `null` |
 | `forgetRecent` | `{ path }` | `true` |
 | `recentPicture` | `{ path }` | a `data:` picture of that design (from its version history) or `null` |
 | `sounds` | `{ have: { name: stamp } }` | `{ name: { stamp, data? } }`: the files in `~/.pen-editor/sounds`; `data` (base64) only for a stamp the page does not have |
@@ -60,7 +63,7 @@ codex: same } }`. `settings.onboarded === true` once the onboarding was finished
 
 Posts: `revealDesign` (show the file in Explorer/Finder), `openExternal { url }` (https only), `flushed { id }`.
 From Rust: `start { state: AppState }` (this window has no design: show the start page), `flush { id }` (send unsent edits,
-then post `flushed` with the id; asked before closing), `notice { text }` (a toast), `moved { fileName, baseUri }` (Save As:
+then post `flushed` with the id; asked before closing), `notice { text }` (a toast), `updating { step: { done } | null }` (0 to 1; to every window), `moved { fileName, baseUri }` (Save As:
 the design is another file now). `load` also has `path` (the full path, for the tooltip).
 
 Undo: in VS Code Ctrl+Z belongs to VS Code; in the app the editor's own undo works, as in the browser build.

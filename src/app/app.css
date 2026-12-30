@@ -924,6 +924,22 @@ button.project-open:active {
   margin-right: 8px;
   white-space: nowrap;
 }
+.update-progress {
+  width: 180px;
+  height: 6px;
+  margin-right: 12px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--control-hover);
+}
+.update-progress i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--fg-strong);
+  transform-origin: 0 50%;
+  transition: transform var(--slow) var(--ease);
+}
 
 /* ---------- settings ---------- */
 .app-settings {

@@ -1,12 +1,13 @@
-// Looks on GitHub whether there is a newer version, and says so on a small card. Nothing is downloaded or installed by
-// itself: Download opens the installer's address in the browser, and "Not now" is an answer. The page asks GitHub directly
-// (its list of releases is public and needs no sign-in); nothing about the user or their designs is sent.
+// Looks on GitHub whether there is a newer version, and offers it on a small card. "Update now" does all of it: Rust gets
+// the installer, checks it, has unsaved designs looked after and starts it, and the app comes back with the same designs
+// (app/desktop/src/app.rs). Nothing happens before that is pressed, and "Not now" is an answer. The page asks GitHub
+// directly (its list of releases is public and needs no sign-in); nothing about the user or their designs is sent.
 import React, { useEffect, useState } from 'react';
 import { create } from 'zustand';
 import { useStore } from '../editor/store';
 import { openPage } from './Settings';
 import { useStage } from './stage';
-import { useAppState, type AppState } from './state';
+import { ownUpdate, updateNow, useAppState, type AppState } from './state';
 
 const LIST = 'https://api.github.com/repos/v71-hst/Superpencil/releases?per_page=15';
 const PAGES = 'https://github.com/v71-hst/Superpencil/releases/';
@@ -68,8 +69,14 @@ export function newest(releases: any, state: Pick<AppState, 'version' | 'platfor
   return best;
 }
 
-/** Asks GitHub now. Throws when it cannot be reached. */
+/** Asks GitHub now (the owner's copy: its folder). Throws when it cannot be reached. */
 export async function lookForUpdate(state: AppState): Promise<Update | null> {
+  if (ownCopy(state)) {
+    const own = await ownUpdate();
+    const update = own && { version: own.version, page: PAGES, file: '' };
+    keep({ t: Date.now(), update });
+    return update;
+  }
   const r = await fetch(LIST, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store', credentials: 'omit' });
   if (!r.ok) throw new Error(`GitHub answered ${r.status}`);
   const update = newest(await r.json(), state);
@@ -83,9 +90,66 @@ export function useNewer(): Update | null {
   const update = useUpdate(s => s.update);
   return update && version && isNewer(update.version, version) ? update : null;
 }
-/** The owner's copy takes its page from a folder; a release over it would end that (docs/APP.md). */
+/** The owner's copy takes its page and its installers from folders; a release over it would end that (docs/APP.md). */
 export const ownCopy = (state: AppState | null) => !!(state?.own || state?.page);
 export const wantsUpdates = (state: AppState | null) => state?.settings.updates !== false;
+
+// ---------- getting it ----------
+
+/** Why the last try came to nothing. */
+const useFailed = create<{ why: string }>(() => ({ why: '' }));
+
+async function start(update: Update) {
+  useFailed.setState({ why: '' });
+  useAppState.setState({ updating: { done: 0 } });
+  try {
+    if (await updateNow(update.version)) return; // the app closes now, or another window is at it
+    useStore.getState().notify('Not updated yet: a design was kept open. The update is ready when you are.');
+  } catch (e) {
+    useFailed.setState({ why: e instanceof Error ? e.message : String(e) });
+  }
+  useAppState.setState({ updating: null });
+}
+
+/** What there is to press, and how far it is; the same on the card and in the settings. */
+export function UpdateAction({ update }: { update: Update }) {
+  const itself = useAppState(s => !!s.state?.updatesItself);
+  const updating = useAppState(s => s.updating);
+  const why = useFailed(s => s.why);
+  if (updating) return <Progress done={updating.done} />;
+  if (!itself)
+    return (
+      <button className="app-btn small primary" title="Opens the download in your browser. Close Superpencil before you install it." onClick={() => openPage(update.file)}>
+        Download
+      </button>
+    );
+  return (
+    <button className="app-btn small primary" onClick={() => void start(update)}>
+      {why ? 'Try again' : 'Update now'}
+    </button>
+  );
+}
+
+function Progress({ done }: { done: number }) {
+  const percent = Math.round(done * 100);
+  return (
+    <span className="update-progress" role="progressbar" aria-label="Downloading the update" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
+      <i style={{ transform: `scaleX(${done})` }} />
+    </span>
+  );
+}
+
+/** One line about it, for both places. */
+export function useUpdateWords(update: Update | null): string {
+  const version = useAppState(s => s.state?.version);
+  const itself = useAppState(s => !!s.state?.updatesItself);
+  const updating = useAppState(s => s.updating);
+  const why = useFailed(s => s.why);
+  if (updating) return updating.done < 1 ? `Downloading… ${Math.round(updating.done * 100)}%` : 'Superpencil closes for a moment and opens again.';
+  if (!update) return '';
+  if (why) return why;
+  return itself ? `You have ${version}. The app restarts, and your designs open again.` : `You have ${version}. Your designs stay as they are.`;
+}
 
 export function UpdateCard() {
   const state = useAppState(s => s.state);
@@ -94,7 +158,9 @@ export function UpdateCard() {
   const busy = useStage(s => s.phase !== 'off');
   const design = useStore(s => !!s.doc), presenting = useStore(s => s.presenting !== null && s.presenting !== undefined);
   const [, tick] = useState(0);
-  const looks = !!state && wantsUpdates(state) && !ownCopy(state);
+  const looks = !!state && wantsUpdates(state);
+  const updating = useAppState(s => !!s.updating), failed = useFailed(s => !!s.why);
+  const words = useUpdateWords(update);
 
   useEffect(() => {
     if (!looks) return;
@@ -102,7 +168,7 @@ export function UpdateCard() {
       tick(n => n + 1); // "Not now" may be over
       const now = useAppState.getState().state;
       // Without the internet nothing is said: it is asked again later.
-      if (now && Date.now() - kept().t > EVERY) void lookForUpdate(now).catch(() => undefined);
+      if (now && (ownCopy(now) || Date.now() - kept().t > EVERY)) void lookForUpdate(now).catch(() => undefined);
     };
     const first = setTimeout(look, FIRST), again = setInterval(look, 30 * 60_000);
     return () => {
@@ -117,31 +183,27 @@ export function UpdateCard() {
     return () => window.removeEventListener('storage', others);
   }, []);
 
-  if (!looks || !update || busy || presenting || (quiet?.version === update.version && Date.now() < quiet.until)) return null;
+  // Once it is on its way it shows, wherever it was started.
+  const wanted = looks && !busy && !presenting && !(quiet?.version === update?.version && Date.now() < (quiet?.until ?? 0));
+  if (!update || !(updating || wanted)) return null;
   const later = () => keep({ quiet: { version: update.version, until: Date.now() + QUIET } });
   return (
     <div className={'update-card' + (design ? ' over-design' : '')} role="status">
       <div>
-        <b>Superpencil {update.version} is out</b>
-        <span>You have {state.version}. Your designs stay as they are.</span>
+        <b>{updating ? `Updating to ${update.version}` : failed ? 'The update did not work' : `Superpencil ${update.version} is out`}</b>
+        <span>{words}</span>
       </div>
-      <button className="app-link" onClick={() => openPage(update.page)}>
-        What’s new
-      </button>
-      <button className="app-btn small" onClick={later}>
-        Not now
-      </button>
-      <button
-        className="app-btn small primary"
-        title="Opens the download in your browser. Save your designs and close Superpencil before you run it."
-        onClick={() => {
-          openPage(update.file);
-          later();
-          useStore.getState().notify('The installer is downloading in your browser. Close Superpencil before you run it.');
-        }}
-      >
-        Download
-      </button>
+      {!updating && (
+        <>
+          <button className="app-link" onClick={() => openPage(failed && update.file ? update.file : update.page)}>
+            {failed && update.file ? 'Download it yourself' : 'What’s new'}
+          </button>
+          <button className="app-btn small" onClick={later}>
+            Not now
+          </button>
+        </>
+      )}
+      <UpdateAction update={update} />
     </div>
   );
 }

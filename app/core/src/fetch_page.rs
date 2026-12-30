@@ -77,6 +77,7 @@ fn absolute_urls(css: &str, at: &Url) -> String {
 /// The text at an address, `limit` counted as JavaScript counts characters; `time` is for all of it.
 fn text(url: &Url, limit: usize, time: Duration) -> Result<String, String> {
     let agent = ureq::Agent::config_builder()
+        .tls_config(crate::system_trust())
         .timeout_global(Some(time))
         .http_status_as_error(false)
         .max_redirects(20)

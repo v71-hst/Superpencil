@@ -12,7 +12,7 @@ use std::time::UNIX_EPOCH;
 
 /// What the page may expect of this program (docs/APP.md). Raise it when a page needs something new of Rust: older
 /// programs then keep the page they came with.
-pub const HOST: u64 = 1;
+pub const HOST: u64 = 2;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Page {

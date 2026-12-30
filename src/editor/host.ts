@@ -226,6 +226,10 @@ function onlyInApp(m: any): boolean {
       flushEdits();
       post({ type: 'flushed', id: m.id });
       return true;
+    case 'updating':
+      // How far the new version is; null when nothing came of it.
+      useAppState.setState({ updating: m.step ?? null });
+      return true;
     case 'notice':
       s.notify(String(m.text ?? ''));
       return true;
