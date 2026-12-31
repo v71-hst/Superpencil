@@ -325,6 +325,13 @@ just say "polish this" or "review this screen".
 
 ## What's new
 
+### 3.2.0
+- **Out of date / up to date**: when an older version of a screen sits beside the new design, mark it out of date
+  (**Alt+R**) and the new one up to date (**Alt+G**), from the right-click menu, or in the *Status* section of the Design
+  panel. The canvas outlines it in red or green with a tag in its corner, and the layers panel shows a dot. Press the key
+  again to clear it; it works from any layer inside the screen. Only you see it: exports, Present and screenshots leave
+  it out. Your AI chat can read and set it too.
+
 ### 3.1.1
 - **Update now**: when there is a new version, one button downloads it, checks it, installs it and opens Superpencil again
   with the designs you had open (Windows). Unsaved designs are asked about first, and *Not now* is always there. From 3.0.1
