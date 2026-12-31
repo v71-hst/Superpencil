@@ -64,6 +64,24 @@ import {
 import { writeClipboard } from '../editor/crossCopy';
 import { copyAsPng, copyStyle, MATCH_LABEL, matchKinds, pasteStyle, selectMatching } from '../editor/layerTools';
 import { nodeToSvg } from '../export/svg';
+import { setFrameStatus, sharedStatus, statusTargets } from '../editor/frameStatus';
+
+/** Status of top-level frames (frameStatus.ts): up to date, out of date, or none. For a layer inside one: its screen. */
+function statusItems(sel: string[]): MenuItem[] {
+  const targets = statusTargets(sel);
+  if (!targets.length) return [];
+  const now = sharedStatus(targets);
+  const dot = (c: string) => <span className={'status-dot ' + c} />;
+  // A layer inside a screen marks the screen: say so in the heading.
+  const own = targets.length === sel.length && sel.every(k => targets.includes(k));
+  return [
+    { sep: true },
+    { heading: own ? 'Status' : targets.length > 1 ? 'Status of their screens' : 'Status of the screen' },
+    { label: 'Up to date', icon: dot('current'), kbd: 'Alt+G', checked: now === 'current', onClick: () => setFrameStatus(targets, 'current') },
+    { label: 'Out of date', icon: dot('outdated'), kbd: 'Alt+R', checked: now === 'outdated', onClick: () => setFrameStatus(targets, 'outdated') },
+    { label: 'Clear status', disabled: now === null, onClick: () => setFrameStatus(targets, null) },
+  ];
+}
 
 type Open = { x: number; y: number; where: 'canvas' | 'layers' } | null;
 let open: Open = null;
@@ -197,6 +215,7 @@ function items(o: NonNullable<Open>): MenuItem[] {
       disabled: !sel.length,
       onClick: () => setLayersHidden(sel, !hidden),
     },
+    ...statusItems(sel),
     {
       label: one ? 'Rename' : 'Rename them all…',
       icon: <Pencil />,

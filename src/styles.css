@@ -73,6 +73,8 @@ html.dark {
   --shadow-pill: 0 8px 24px -4px rgba(0, 0, 0, 0.4);
   --shadow-float: 0 28px 64px -16px rgba(0, 0, 0, 0.72), 0 6px 20px -6px rgba(0, 0, 0, 0.5);
   --frame-label: #85858f;
+  --status-outdated: #f2555a;
+  --status-current: #34d399;
   color-scheme: dark;
 }
 
@@ -118,6 +120,8 @@ html.light {
   --shadow-pill: 0 8px 24px -6px rgba(0, 0, 0, 0.16);
   --shadow-float: 0 28px 64px -16px rgba(0, 0, 0, 0.22), 0 6px 20px -6px rgba(0, 0, 0, 0.12);
   --frame-label: #6a6a71;
+  --status-outdated: #e0393f;
+  --status-current: #16b37a;
   color-scheme: light;
 }
 
@@ -228,6 +232,49 @@ html.light ::-webkit-scrollbar-thumb {
   position: absolute;
   left: 0;
   top: 0;
+}
+.status-mark {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid var(--status);
+  border-radius: 3px;
+  pointer-events: none;
+}
+.status-mark.outdated {
+  --status: var(--status-outdated);
+}
+.status-mark.current {
+  --status: var(--status-current);
+}
+.status-tag {
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  padding: 2px 7px 3px 8px;
+  border-bottom-left-radius: 5px;
+  background: var(--status);
+  color: #0b0b0c;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 12px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+}
+.status-dot.outdated {
+  background: var(--status-outdated);
+}
+.status-dot.current {
+  background: var(--status-current);
+}
+.row-status {
+  margin: 0 4px 0 6px;
 }
 .frame-label {
   position: absolute;
@@ -1455,6 +1502,16 @@ html[data-frame] .topbar::after {
 }
 .seg button:disabled {
   opacity: 0.4;
+}
+.status-seg button {
+  font-size: 11.5px;
+  white-space: nowrap;
+  padding: 0 4px;
+}
+.status-seg button span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }
 .align-row {
   display: grid;

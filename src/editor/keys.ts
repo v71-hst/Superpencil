@@ -1,5 +1,6 @@
 // Global keyboard shortcuts (mirroring pen.dev / Figma conventions).
 import { useStore } from './store';
+import { toggleFrameStatus } from './frameStatus';
 import { togglePanel } from './chromeSpace';
 import { toggleDesignPanel } from './designPanel';
 import { arrowPan, smoothZoomBy, smoothZoomTo, zoomSettings } from './smoothZoom';
@@ -223,6 +224,12 @@ export function installShortcuts() {
         const d = e.shiftKey ? 10 : 1;
         return nudge(e.key === 'ArrowLeft' ? -d : e.key === 'ArrowRight' ? d : 0, e.key === 'ArrowUp' ? -d : e.key === 'ArrowDown' ? d : 0);
       }
+    }
+    // Design status on top-level frames: Alt+G up to date, Alt+R out of date (pressed again: cleared). By key position,
+    // since Alt changes the character on a Mac keyboard.
+    if (e.altKey && !e.shiftKey && (e.code === 'KeyG' || e.code === 'KeyR') && s.selection.length) {
+      e.preventDefault();
+      return toggleFrameStatus(s.selection, e.code === 'KeyG' ? 'current' : 'outdated');
     }
     if (k === 'a' && e.shiftKey && !e.altKey) {
       e.preventDefault();

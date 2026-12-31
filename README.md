@@ -199,6 +199,11 @@ just say "polish this" or "review this screen".
   week, then one a day (up to 200 versions or 200 MB per design; routine ones go first). Versions you name or save
   yourself stay until you delete them. The history of a design you deleted is cleared after a year, unless it has one of
   those. VS Code's auto save doesn't make a version each time. Your AI can list and restore versions when you ask.
+- **Out of date / up to date**: when an older version of a screen sits beside the new design, mark it out of date
+  (**Alt+R**) and the new one up to date (**Alt+G**), or use the right-click menu or the *Status* section of the Design
+  panel. The canvas outlines it in red or green with a tag in the corner, and the layers panel shows a dot. Press the
+  key again to clear it. It works from any layer inside the screen. A marker for you only: exports, Present and
+  screenshots never show it. Your AI chat can read and set it too.
 - **Rename many** (Ctrl+R with several layers selected): `Slot #` numbers them left to right, then down; `##` gives 01, 02
   and `{name}` keeps the old name.
 - **Mixed selections**: select shapes and text together and edit fill, stroke and typography at once.

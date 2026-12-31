@@ -1,6 +1,7 @@
 // Left island: Layers / Sections / Slides / Components / Libraries tabs.
 import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { openContextMenu } from './ContextMenu';
+import { statusOf, STATUS_LABEL } from '../editor/frameStatus';
 import { ChevronRight, Component, Eye, EyeOff, FileDown, Layers, LayoutGrid, Library, Monitor, Play, Plus, Search, Diamond, Minus } from 'lucide-react';
 import { useStore, keySource, applyProps } from '../editor/store';
 import { useTree, type Tree } from '../editor/tree';
@@ -285,6 +286,9 @@ const LayerRow = memo(function LayerRow({
           displayName(n.props)
         )}
       </span>
+      {depth === 0 && keySource(n.key).kind === 'real' && statusOf(n.props) && (
+        <span className={'status-dot row-status ' + statusOf(n.props)} title={STATUS_LABEL[statusOf(n.props)!]} />
+      )}
       <span className={'row-actions' + (hidden ? ' pinned' : '')}>
         <button
           title={hidden ? 'Show' : 'Hide'}

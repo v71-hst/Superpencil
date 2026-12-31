@@ -87,6 +87,11 @@ instead of making one component per variation.
 States (variants): on the component, states: { "hover": { "root": { props }, "descendants": { "<child id path>": { props } } }, "pressed": {...}, "disabled": {...} }.
 An instance shows one with state: "hover". In Present mode "hover" and "pressed" play automatically under the mouse.
 
+## Status (out of date / up to date)
+A top-level layer can carry status: "outdated" (an older version that still has to follow the new design) or
+"current" (up to date). The user sees a red or green outline with a tag on the canvas; it never exports. Set it with
+update ({ "status": "current" }, null clears it); when you bring an outdated screen up to date, set it to "current".
+
 ## Prototype links
 Any node can have link: { "to": "<top-level frame id>" | "__back", "transition": "instant" | "dissolve" | "slide-left" | "slide-right" | "slide-up" | "slide-down" }.
 Clicking it in Present mode navigates. Use this to wire up flows (buttons -> screens, back buttons -> "__back").

@@ -1,5 +1,6 @@
 // Right island: the design/properties panel for the current selection.
 import { nodeToHtml, nodeToHtmlDocument } from '../export/html';
+import { setFrameStatus, sharedStatus, statusTargets, type FrameStatus } from '../editor/frameStatus';
 import { ROBLOX_DEVICES, deviceById, setFrameDevice } from '../editor/robloxScreens';
 import { currentTree as currentTreeForPanel } from '../editor/tree';
 import { nodeToSvg } from '../export/svg';
@@ -193,6 +194,7 @@ function LayerPanel({ nodes, tree, doc }: { nodes: RNode[]; tree: Tree; doc: Pen
         {!multi && <ShapeSection {...ctx} />}
         {!multi && <SlotSection {...ctx} />}
         {!multi && <RobloxScreenSection n={n} p={p} />}
+        <StatusSection />
         {n.type === 'script' && (
           <Section title="Script">
             <ScriptControls props={p} theme={n.theme} set={set} />
@@ -630,6 +632,34 @@ function LayoutSection({ n, p, r, set }: Ctx) {
  * its own content. On a frame of a component: mark it as a slot and name the components suggested for it. On the
  * slot inside an instance: put components in (they become that instance's children of the slot), or clear it.
  */
+/** Top-level frames: mark them out of date or up to date (frameStatus.ts); the canvas outlines them red or green. */
+function StatusSection() {
+  const selection = useStore(s => s.selection);
+  useStore(s => s.doc);
+  const targets = statusTargets(selection, true);
+  if (!targets.length) return null;
+  const now = sharedStatus(targets);
+  const opts: { value: FrameStatus | null; label: string; title: string }[] = [
+    { value: null, label: 'None', title: 'No status' },
+    { value: 'outdated', label: 'Out of date', title: 'Out of date: has to follow the new design (Alt+R)' },
+    { value: 'current', label: 'Up to date', title: 'Up to date with the design (Alt+G)' },
+  ];
+  return (
+    <Section title="Status">
+      <div className="seg status-seg">
+        {opts.map(o => (
+          <button key={o.label} className={now === o.value ? 'on' : ''} title={o.title} onClick={() => setFrameStatus(targets, o.value)}>
+            <span>
+              {o.value && <span className={'status-dot ' + o.value} />}
+              {o.label}
+            </span>
+          </button>
+        ))}
+      </div>
+    </Section>
+  );
+}
+
 /** Top-level frames: size it like a Roblox screen (and show what Roblox's UI covers on it). */
 function RobloxScreenSection({ n, p }: { n: RNode; p: any }) {
   const tree = useStore.getState().doc ? currentTreeForPanel() : null;

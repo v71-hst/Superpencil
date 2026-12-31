@@ -12,6 +12,7 @@ import { pickAt, colorFromChain } from '../editor/eyedropper';
 import { useStore, keySource, applyProps } from '../editor/store';
 import { useTree, ancestry, currentTree, type Tree } from '../editor/tree';
 import { openContextMenu } from './ContextMenu';
+import { statusOf, STATUS_LABEL, type FrameStatus } from '../editor/frameStatus';
 import { dragPanBy, dragZoomFactor, dragZoomTo, isWheelNotch, releasePan, stopCamera, wheelPan, wheelZoom, zoomSettings } from '../editor/smoothZoom';
 import { DotGrid } from './DotGrid';
 import { pressesControl } from '../editor/keyNav';
@@ -1051,6 +1052,19 @@ const FrameLabel = memo(function FrameLabel({ nodeKey: key, cls, x, y, w, name, 
   );
 });
 
+/**
+ * "Out of date" / "Up to date" on a top-level layer (frameStatus.ts): an outline just outside the frame and a tag in its
+ * top-right corner, at a fixed screen size so it still reads zoomed far out. A marker for people only: it lives in the
+ * overlay, so exports, screenshots and Present never show it. The tag is left out when the frame is too small for it.
+ */
+const StatusMark = memo(function StatusMark({ status, x, y, w, h }: { status: FrameStatus; x: number; y: number; w: number; h: number }) {
+  return (
+    <div className={'status-mark ' + status} style={{ left: x - 4, top: y - 4, width: w + 8, height: h + 8 }} data-status={status}>
+      {w >= 96 && h >= 30 && <span className="status-tag">{STATUS_LABEL[status]}</span>}
+    </div>
+  );
+});
+
 /** Selection boxes, hover outline, handles, size badge and top-level frame labels (screen space). */
 function Overlay({ tree, onResizeStart, draft }: { tree: Tree; onResizeStart: (e: React.PointerEvent, key: string, handle: string) => void; draft: any }) {
   const selection = useStore(s => s.selection);
@@ -1123,7 +1137,13 @@ function Overlay({ tree, onResizeStart, draft }: { tree: Tree; onResizeStart: (e
           if (!n) return null;
           // Hover does not restyle labels: any DOM change forces the browser to re-process the whole document's paint.
           const cls = 'frame-label' + (selection.includes(key) ? ' sel' : '') + (n.isComponent ? ' component' : '');
-          return <FrameLabel key={key} nodeKey={key} cls={cls} x={r.x} y={r.y} w={r.w} name={displayName(n.props)} storedName={n.props.name} renaming={renaming === key} setRenaming={setRenaming} />;
+          const status = keySource(key).kind === 'real' ? statusOf(n.props) : null;
+          return (
+            <React.Fragment key={key}>
+              {status && <StatusMark status={status} x={r.x} y={r.y} w={r.w} h={r.h} />}
+              <FrameLabel nodeKey={key} cls={cls} x={r.x} y={r.y} w={r.w} name={displayName(n.props)} storedName={n.props.name} renaming={renaming === key} setRenaming={setRenaming} />
+            </React.Fragment>
+          );
         })}
       </div>
       <HoverCanvas rect={draft?.target ? null : boxes.hover} color={hoverNode?.isComponent ? '#d946ef' : hoverNode?.instanceOf ? '#8b5cf6' : '#3d99ff'} />
