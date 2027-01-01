@@ -245,7 +245,8 @@ fn registry_file_says_where_to_find_the_app() {
 
     w.bridge.stop();
     assert_eq!(std::fs::read_dir(w.dir.path().join("bridges")).unwrap().count(), 0);
-    assert!(TcpStream::connect(("127.0.0.1", w.port)).is_err(), "still listening");
+    // The server lets go of its port on a thread of its own, a moment after it was told to.
+    until("nothing listens", || TcpStream::connect(("127.0.0.1", w.port)).is_err());
     w.bridge.focused();
     w.bridge.stop();
     thread::sleep(Duration::from_millis(50));
@@ -526,9 +527,12 @@ fn text_files_beside_the_design() {
     assert_eq!(write("A", "shaders/x.glsl")["result"]["url"], "./shaders/x.glsl");
     assert_eq!(w.ok("B", "readAsset", json!({ "path": a, "rel": "shaders/x.glsl" }))["content"], "void main(){}");
     assert_eq!(w.err("B", "readAsset", json!({ "path": a, "rel": "no.txt" })), "no.txt does not exist");
-    for bad in ["../x.txt", "a/../../x.txt", "C:/x.txt", "/x.txt", "", "run.exe"] {
+    for bad in ["../x.txt", "a/../../x.txt", "/x.txt", "", "run.exe"] {
         assert!(write("A", bad)["error"].is_string(), "{bad}");
     }
+    // Elsewhere "C:" is a name like any other.
+    #[cfg(windows)]
+    assert!(write("A", "C:/x.txt")["error"].is_string());
     assert!(!w.dir.path().join("x.txt").exists());
 }
 

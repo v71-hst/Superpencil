@@ -4,7 +4,7 @@
 
 # Superpencil
 
-**Superpencil** is an app for designing UI, for Windows, macOS and Linux. Open a `.spen` file (or a pen.dev `.pen` file)
+**Superpencil** is an app for designing UI, for Windows and macOS. Open a `.spen` file (or a pen.dev `.pen` file)
 and you get a full visual editor: layers, components, auto layout, variables and themes, prototypes, vector editing,
 shaders and scripts.
 It also includes an MCP server, so Claude Code, Codex or any MCP agent can read your designs and edit them while you
@@ -39,7 +39,6 @@ watch.
    | Windows 10 or 11 | `Superpencil_…_x64-setup.exe` |
    | Mac with an Apple chip | `Superpencil_…_aarch64.dmg` |
    | Mac with an Intel chip | `Superpencil_…_x64.dmg` |
-   | Linux | `Superpencil_…_amd64.AppImage` or `.deb` |
 
 2. Open it and follow the introduction: it also connects your AI chat. After that, **New project** makes a folder for the
    screens of one game, with a name and a description, and **Open project…** opens a folder you already have.
@@ -348,7 +347,7 @@ just say "polish this" or "review this screen".
 - **Fixed**: in the introduction, the paint of the Space and Ctrl keys lay below their words.
 
 ### 3.0.0
-- **Superpencil is an app now**, for Windows, macOS and Linux. No VS Code needed. Each design has its own window, designs
+- **Superpencil is an app now**, for Windows and macOS. No VS Code needed. Each design has its own window, designs
   open with a double click, and files, version history and AI chats are shared with the extension.
 - **Projects**: a folder for the screens of one game, with a name, the game it is for and a description. The start page
   shows them with a picture, how many designs are in each and when you last used it. Your AI chat reads the game and the

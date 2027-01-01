@@ -1,4 +1,4 @@
-# Builds the Superpencil app for Windows, macOS and Linux. See docs/RELEASE_APP.md.
+# Builds the Superpencil app for Windows and macOS. See docs/RELEASE_APP.md.
 # The VS Code extension is not built here: release/superpen.vsix is made and released by hand.
 name: App
 
@@ -21,12 +21,14 @@ concurrency:
 env:
   NODE_VERSION: '24'
   RUST_VERSION: '1.99.1'
-  LINUX_PACKAGES: libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf xdg-utils
 
 jobs:
   test:
-    runs-on: ubuntu-22.04
+    runs-on: windows-latest
     timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
@@ -48,8 +50,6 @@ jobs:
             exit 1
           fi
 
-      - name: Linux libraries
-        run: sudo apt-get update && sudo apt-get install -y $LINUX_PACKAGES
       - name: Rust
         run: rustup toolchain install "$RUST_VERSION" --profile minimal --no-self-update && rustup default "$RUST_VERSION"
       - run: npm ci
@@ -82,8 +82,6 @@ jobs:
           - { name: windows-x64, os: windows-latest, target: x86_64-pc-windows-msvc }
           - { name: macos-arm64, os: macos-latest, target: aarch64-apple-darwin }
           - { name: macos-x64, os: macos-latest, target: x86_64-apple-darwin }
-          # The oldest one there is: a program built on it runs on newer systems, not the other way round.
-          - { name: linux-x64, os: ubuntu-22.04, target: x86_64-unknown-linux-gnu }
     name: build (${{ matrix.name }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
@@ -100,9 +98,6 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           package-manager-cache: false
-      - name: Linux libraries
-        if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y $LINUX_PACKAGES
       - name: Rust
         run: rustup toolchain install "$RUST_VERSION" --profile minimal --no-self-update --target "$TARGET" && rustup default "$RUST_VERSION"
       - run: npm ci
@@ -115,8 +110,6 @@ jobs:
           path: |
             app/target/${{ matrix.target }}/release/bundle/nsis/*-setup.exe
             app/target/${{ matrix.target }}/release/bundle/dmg/*.dmg
-            app/target/${{ matrix.target }}/release/bundle/appimage/*.AppImage
-            app/target/${{ matrix.target }}/release/bundle/deb/*.deb
 
   draft:
     needs: [test, build]
@@ -141,7 +134,7 @@ jobs:
           (cd out && sha256sum * > SHA256SUMS.txt)
           state=$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null || echo none)
           case "$state" in
-            none) gh release create "$tag" out/* --draft --target "$GITHUB_SHA" --title "Superpencil $VERSION" --notes "Windows: the .exe. macOS: aarch64.dmg for Apple chips, x64.dmg for Intel. Linux: the .AppImage or the .deb." ;;
+            none) gh release create "$tag" out/* --draft --target "$GITHUB_SHA" --title "Superpencil $VERSION" --notes "Windows: the .exe. macOS: aarch64.dmg for Apple chips, x64.dmg for Intel." ;;
             true) gh release upload "$tag" out/* --clobber ;;
             *) echo "::error::$tag is published already. Raise the version in package.json."; exit 1 ;;
           esac

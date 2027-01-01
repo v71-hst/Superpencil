@@ -12,7 +12,8 @@ npm run app:check     # Rust tests and checks; run build:app and build:mcp once 
 npm run app:build     # the page, the MCP server, then the program and its installer
 ```
 
-The installers land in `app/target/release/bundle` (`nsis`, `dmg`, `appimage`, `deb`). Each system builds only its own.
+The installers land in `app/target/release/bundle` (`nsis`, `dmg`). Each system builds only its own. Linux is
+not supported since 3.2.0 (the code for it stays, but nothing builds or tests it).
 The first build downloads NSIS and Microsoft's WebView2 setup into Tauri's cache folder.
 
 The owner's copy, which can take its page from a folder (docs/APP.md), is `npm run app:mine` (`app:build` with `--features live-page`). It is never
@@ -26,8 +27,8 @@ version in `app/Cargo.toml` is shown nowhere.
 ## Release
 
 1. Raise the version in `package.json` and commit.
-2. Push the tag `app-v<version>`, for example `app-v3.0.0`. `.github/workflows/app.yml` runs the tests, builds for Windows,
-   macOS (Apple and Intel chips) and Linux, and puts the installers into a **draft** release. The tag must match
+2. Push the tag `app-v<version>`, for example `app-v3.0.0`. `.github/workflows/app.yml` runs the tests (on Windows), builds for
+   Windows and macOS (Apple and Intel chips), and puts the installers into a **draft** release. The tag must match
    `package.json`, or it stops. The workflow can also be started by hand from the Actions tab: it then makes the draft
    for the version in `package.json`, and publishing the draft creates the tag.
 3. Install it once from the draft, write what is new, publish.
@@ -54,7 +55,6 @@ Nothing is signed yet, and people are warned the first time:
 - **Windows (SmartScreen)**: "Windows protected your PC". More info > Run anyway. Computers with Smart App Control on refuse it.
 - **macOS (Gatekeeper)**: it cannot be checked for malware. System Settings > Privacy & Security > Open Anyway. The app
   has an "ad-hoc" signature (`signingIdentity: "-"`): Apple chips run nothing without one, but it does not prove who made it.
-- **Linux**: no warning. An AppImage has to be made executable first.
 
 What signing takes:
 
