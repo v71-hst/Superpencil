@@ -489,6 +489,9 @@ if (part === 'first') {
   ok('the end: remembered, and the start page puts itself together', p.app.settings.onboarded === true && flown.length === $$('[data-piece]').length && flown.length === 3, flown.length);
   await p.until(() => !$('.app-stage'), 6000);
   await p.settle(60);
+  // Focus moves to the first design once the introduction has left (320 ms after Start designing), which can be after
+  // the paint is gone: wait for it rather than for a fixed time.
+  await p.until(() => active() === $('.frame-open'), 2000);
   ok('the paint is gone, the first design has the focus', !$('.app-stage') && stage().phase === 'off' && !stage().running && active() === $('.frame-open'), active()?.className);
 
   // the film alone

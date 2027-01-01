@@ -18,6 +18,23 @@ const STEPS = 3;
 /** How long a step that is left stays on its way out: the paint needs it. The words are gone sooner (app.css). */
 const LEAVE_MS = 650;
 
+/**
+ * After the introduction: the first design on the start page gets the focus, unless the person has put it somewhere
+ * already. The introduction is taken off the page by React after this is asked for, so the button that was pressed can
+ * still hold the focus for a moment, and the start page can still be on its way: try for a short while, and count focus
+ * on the leaving introduction (or on nothing) as no focus.
+ */
+function focusFirstDesign(tries = 20) {
+  setTimeout(() => {
+    const a = document.activeElement as HTMLElement | null;
+    const free = !a || a === document.body || !a.isConnected || !!a.closest('.intro, .intro-under, .app-stage');
+    if (!free) return;
+    const first = document.querySelector<HTMLElement>('.start .frame-open');
+    if (first && !document.querySelector('.intro')) return void first.focus({ preventScroll: true });
+    if (tries > 0) focusFirstDesign(tries - 1);
+  }, tries === 20 ? 0 : 50);
+}
+
 export function Onboarding() {
   const state = useAppState(s => s.state);
   const start = useAppState(s => s.start);
@@ -68,7 +85,7 @@ export function Onboarding() {
         setOpen(false);
         setLeaving(false);
         endSound();
-        setTimeout(() => document.activeElement === document.body && document.querySelector<HTMLElement>('.start .frame-open')?.focus({ preventScroll: true }), 0);
+        focusFirstDesign();
       },
       calm() ? 0 : 320,
     );
