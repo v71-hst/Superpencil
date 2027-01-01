@@ -10,15 +10,18 @@
 //
 // A pixel is either the light side (`color`) or the dark side (`shade`) of the texture, more or less see-through: a
 // texture lies over whatever fill is under it.
+//
+// A kind with a capital letter is one of the library's (texturePack.ts): a picture file, read when it is first shown.
 import { zlibSync } from 'fflate';
 import { parseColor, type RGBA } from './paint';
+import { PACK, PACK_AMOUNT, type Fit, type PackTexture } from './texturePack';
 
 export type TextureKind =
   | 'grain' | 'paper' | 'brushed' | 'concrete' | 'wood' | 'fabric' | 'carbon' | 'leather' | 'scratches' | 'clouds' | 'grunge' | 'camo'
   | 'dots' | 'lines' | 'grid' | 'hex' | 'topo'
   | 'vignette' | 'glow' | 'sheen' | 'bevel';
-type Setting = 'scale' | 'weight' | 'angle' | 'seed' | 'shade' | 'center';
-export type TextureInfo = { label: string; group: 'Surface' | 'Pattern' | 'Shading'; amount: number; weight?: number; uses: Setting[]; about: string };
+type Setting = 'scale' | 'weight' | 'angle' | 'seed' | 'shade' | 'center' | 'fit';
+export type TextureInfo = { label: string; group: 'Surface' | 'Pattern' | 'Shading' | 'Library'; amount: number; weight?: number; uses: Setting[]; about: string; pack?: PackTexture };
 
 /** Every texture: its name, how strong it is unless told otherwise, and which settings mean something to it. */
 export const TEXTURES: Record<TextureKind, TextureInfo> = {
@@ -46,28 +49,49 @@ export const TEXTURES: Record<TextureKind, TextureInfo> = {
 };
 export const TEXTURE_KINDS = Object.keys(TEXTURES) as TextureKind[];
 /** The kinds that only darken: their one colour is `shade`. */
-const DARK = new Set<TextureKind>(['vignette']);
+const DARK = new Set<string>(['vignette']);
 
-export type Texture = { kind: TextureKind; color: string; shade: string; amount: number; scale: number; weight: number; angle: number; seed: number; center: { x: number; y: number } };
+const packInfo = new Map<string, TextureInfo>();
+/** What is known about a kind, built in or from the library; null for a name that is neither. */
+export function textureInfo(kind: unknown): TextureInfo | null {
+  if (typeof kind !== 'string') return null;
+  if (Object.hasOwn(TEXTURES, kind)) return TEXTURES[kind as TextureKind];
+  const pack = PACK.get(kind);
+  if (!pack) return null;
+  let info = packInfo.get(kind);
+  if (!info) packInfo.set(kind, (info = { label: pack.label, group: 'Library', amount: PACK_AMOUNT[pack.category], uses: pack.tile === 'xy' ? ['scale', 'angle', 'fit'] : pack.tile ? ['scale', 'angle'] : ['scale', 'angle', 'fit', 'center'], about: pack.tags, pack }));
+  return info;
+}
+/** Whether it lies on the layer like a material, at a size of its own, rather than following the layer's. */
+export function ownSize(f: any): boolean {
+  const info = textureInfo(f?.kind);
+  return !!info && info.group !== 'Shading' && (!info.pack || (info.pack.tile === 'xy' && (textureOf(f)?.fit ?? 'tile') === 'tile'));
+}
+
+export type Texture = { kind: string; fit: Fit; color: string; shade: string; amount: number; scale: number; weight: number; angle: number; seed: number; center: { x: number; y: number } };
 export type TexturePicture = {
   /** Pixels, and their colours (not premultiplied). */
   w: number;
   h: number;
   data: Uint8Array;
-  /** Repeated every `size` design units; otherwise stretched over the layer. */
+  /** Repeated every `size` design units; otherwise stretched over the layer, unless `repeat` says more. */
   tile: boolean;
   size: { w: number; h: number };
+  /** One `size` large picture at a place of its own, repeated one way or not at all (library textures). */
+  repeat?: 'x' | 'y' | 'none';
+  at?: { x: number; y: number };
 };
 
-export const isTexture = (f: any): boolean => !!f && typeof f === 'object' && f.type === 'texture' && typeof f.kind === 'string' && Object.hasOwn(TEXTURES, f.kind);
+export const isTexture = (f: any): boolean => !!f && typeof f === 'object' && f.type === 'texture' && textureInfo(f.kind) !== null;
 const num = (v: any, d: number, lo: number, hi: number) => (typeof v === 'number' && isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
 
 /** A texture fill with everything filled in and within bounds, or null when it is none. */
 export function textureOf(f: any): Texture | null {
   if (!isTexture(f)) return null;
-  const kind = f.kind as TextureKind, info = TEXTURES[kind];
+  const kind = f.kind as string, info = textureInfo(kind)!, pack = info.pack;
   return {
     kind,
+    fit: !pack ? 'tile' : pack.tile === 'x' || pack.tile === 'y' ? 'tile' : ['cover', 'contain', 'stretch'].includes(f.fit) || (f.fit === 'tile' && pack.tile) ? f.fit : pack.fit,
     color: typeof f.color === 'string' ? f.color : '#FFFFFF',
     shade: typeof f.shade === 'string' ? f.shade : '#000000',
     amount: num(f.amount, info.amount, 0, 1),
@@ -530,7 +554,9 @@ let bytes = 0;
 
 /** What tells one texture picture from another. Strength and (for surfaces) scale are not in it: those are applied when it is drawn. */
 export function textureKey(t: Texture, w: number, h: number, dither: number): string {
-  const info = TEXTURES[t.kind], on = (s: Setting) => info.uses.includes(s);
+  const { pack } = textureInfo(t.kind)!;
+  if (pack) return packKey(t, pack);
+  const info = TEXTURES[t.kind as TextureKind], on = (s: Setting) => info.uses.includes(s);
   const base = [t.kind, DARK.has(t.kind) ? '' : t.color, DARK.has(t.kind) || on('shade') ? t.shade : '', on('seed') ? t.seed : 0, on('weight') ? t.weight : 0];
   if (info.group === 'Surface' || t.kind === 'topo') return [...base, on('angle') ? (t.angle % 180 >= 45 && t.angle % 180 < 135 ? 90 : 0) : 0].join('|');
   if (info.group === 'Pattern') return [...base, t.scale, t.angle % 180].join('|');
@@ -545,10 +571,70 @@ function shadingSize(w: number, h: number) {
   return { w: step(w * k), h: step(h * k) };
 }
 
+// ---------- the library ----------
+
+/** A library picture, n by n: how see-through each pixel is, or (one with colours of its own) red, green, blue and that. */
+export type PackPixels = { n: number; data: Uint8Array };
+let packSource: (key: string) => PackPixels | null = () => null;
+/** Where the pictures come from (textureFiles.ts). Null: not there yet; whoever asked hears when it is. */
+export const setPackSource = (fn: typeof packSource) => void (packSource = fn);
+
+/** Quarter turns, clockwise. */
+const turns = (t: Texture) => Math.round(t.angle / 90) % 4;
+const packKey = (t: Texture, pack: PackTexture) => [t.kind, pack.colored ? '' : t.color, turns(t)].join('|');
+
+function packData(t: Texture, pack: PackTexture, key: string): { n: number; data: Uint8Array } | null {
+  const have = made.get(key);
+  if (have) {
+    made.delete(key);
+    made.set(key, have);
+    return { n: have.w, data: have.data };
+  }
+  const src = packSource(t.kind);
+  if (!src) return null;
+  const { n } = src, q = turns(t), data = new Uint8Array(n * n * 4), ink = parseColor(t.color) ?? { r: 255, g: 255, b: 255, a: 1 };
+  for (let y = 0, o = 0; y < n; y++)
+    for (let x = 0; x < n; x++, o += 4) {
+      const i = q === 0 ? y * n + x : q === 1 ? (n - 1 - x) * n + y : q === 2 ? (n - 1 - y) * n + (n - 1 - x) : x * n + (n - 1 - y);
+      if (pack.colored) {
+        data[o] = src.data[i * 4];
+        data[o + 1] = src.data[i * 4 + 1];
+        data[o + 2] = src.data[i * 4 + 2];
+        data[o + 3] = src.data[i * 4 + 3];
+      } else {
+        data[o] = ink.r;
+        data[o + 1] = ink.g;
+        data[o + 2] = ink.b;
+        data[o + 3] = Math.round(src.data[i] * ink.a);
+      }
+    }
+  keep(key, { w: n, h: n, data, tile: true, size: { w: n, h: n } });
+  return { n, data };
+}
+
+/** Where a library texture goes in a w x h layer. */
+function packPlace(t: Texture, pack: PackTexture, w: number, h: number): Pick<TexturePicture, 'tile' | 'size' | 'repeat' | 'at'> {
+  const k = t.scale;
+  if (pack.tile === 'xy') {
+    const s = t.fit === 'tile' ? pack.size : t.fit === 'contain' ? Math.min(w, h) : Math.max(w, h);
+    return { tile: true, size: t.fit === 'stretch' ? { w: w * k, h: h * k } : { w: s * k, h: s * k } };
+  }
+  const q = turns(t);
+  if (pack.tile) {
+    // As high (or wide) as the layer, on the side it is strongest on.
+    const across = (pack.tile === 'x') === (q % 2 === 0), s = Math.max(1, (across ? h : w) * k);
+    const [sx, sy] = [[0, 1], [-1, 0], [0, -1], [1, 0]].map(([x, y]) => (pack.tile === 'x' ? [x * pack.side, y * pack.side] : [y * pack.side, -x * pack.side]))[q];
+    const put = (room: number, side: number) => (side < 0 ? 0 : side > 0 ? room - s : (room - s) / 2);
+    return { tile: false, size: { w: s, h: s }, repeat: across ? 'x' : 'y', at: across ? { x: 0, y: put(h, sy) } : { x: put(w, sx), y: 0 } };
+  }
+  const s = t.fit === 'contain' ? Math.min(w, h) : Math.max(w, h), size = t.fit === 'stretch' ? { w: w * k, h: h * k } : { w: s * k, h: s * k };
+  return { tile: false, size, repeat: 'none', at: { x: t.center.x * w - size.w / 2, y: t.center.y * h - size.h / 2 } };
+}
+
 /** The picture of a texture for a w x h layer. The same settings give the same pixels, always. */
 export function makeTexture(t: Texture, w: number, h: number, dither = 0): TexturePicture {
   const key = textureKey(t, w, h, dither);
-  const info = TEXTURES[t.kind];
+  const info = TEXTURES[t.kind as TextureKind];
   const surfaceLike = info.group === 'Surface' || t.kind === 'topo';
   // A surface is one picture at every scale, only drawn larger.
   const sized = (p: TexturePicture) => (surfaceLike ? { ...p, size: { w: p.size.w * t.scale, h: p.size.h * t.scale } } : p);
@@ -586,14 +672,18 @@ export function makeTexture(t: Texture, w: number, h: number, dither = 0): Textu
       data[o + 3] = Math.max(0, Math.min(255, Math.floor(a + (dither ? 0.5 : r))));
     }
   const out: TexturePicture = { w: W, h: H, data, tile: info.group !== 'Shading', size };
+  keep(key, out);
+  return sized(out);
+}
+
+function keep(key: string, out: TexturePicture) {
   made.set(key, out);
-  bytes += data.length;
+  bytes += out.data.length;
   for (const [k, old] of made) {
     if (bytes <= 48 * 1024 * 1024 || old === out) break;
     made.delete(k);
     bytes -= old.data.length;
   }
-  return sized(out);
 }
 
 /** The colour under a fill, for how strongly its shading has to be scattered: a solid one, or the middle of a gradient. */
@@ -611,12 +701,18 @@ export function colorUnder(fills: any[]): RGBA | null {
 }
 
 /**
- * A texture fill of a w x h layer, ready to draw: the picture, and how strongly to draw it. `below`: the fills under it.
+ * A texture fill of a w x h layer, ready to draw: the picture, and how strongly to draw it; null as long as a picture of
+ * the library is still being read. `below`: the fills under it.
  * `ink`: a colour to make the picture in instead of its own, for something that colours it afterwards.
  */
 export function textureFill(f: any, w: number, h: number, below: any[] = [], ink?: string): { key: string; picture: TexturePicture; alpha: number } | null {
   const own = textureOf(f);
   if (!own || !(w > 0) || !(h > 0)) return null;
+  const pack = textureInfo(own.kind)!.pack;
+  if (pack) {
+    const t = ink ? { ...own, color: ink } : own, key = packKey(t, pack), p = packData(t, pack, key);
+    return p && { key, picture: { w: p.n, h: p.n, data: p.data, ...packPlace(t, pack, w, h) }, alpha: own.amount * num(f.opacity, 1, 0, 1) };
+  }
   const opacity = num(f.opacity, 1, 0, 1), dither = ditherFor(own, opacity, colorUnder(below));
   const t = ink ? { ...own, color: ink, shade: ink } : own;
   return { key: textureKey(t, w, h, dither), picture: makeTexture(t, w, h, dither), alpha: t.amount * opacity };

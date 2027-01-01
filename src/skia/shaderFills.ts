@@ -9,6 +9,7 @@
 import type { RNode } from '../model/types';
 import { parseShader, ShaderRunner, type ShapeSpec, type UniformInfo } from '../render/shaders';
 import { paintFills } from '../render/paintFills';
+import { loadTextures } from '../render/textureFiles';
 import { onAssetsChanged } from '../render/scripts';
 import { fillList } from '../render/paint';
 import { ellipseGeometry, pathGeometry, polygonGeometry } from '../render/geometry';
@@ -192,7 +193,7 @@ export function shaderFillImage(resolveUrl: (u: string) => string, n: RNode, p: 
           height: H,
           margin: 0,
           shape,
-          content: async () => paintFills(below, W, H, Math.min(scale, 2), shape),
+          content: async () => (await loadTextures(below), paintFills(below, W, H, Math.min(scale, 2), shape)),
           backdrop: readsBackdrop ? async () => env!.backdrop(Math.min(scale, 1.5), 0) : null,
           resolveUrl,
           scale,
@@ -211,6 +212,7 @@ export function shaderFillImage(resolveUrl: (u: string) => string, n: RNode, p: 
   const key = PREFIX + hash(JSON.stringify([url, f.uniforms ?? {}, W, H, shape, below, assetEpoch, backdropSig]));
   registerImageSource(key, async side => {
     const maxScale = perfLimits().shaderMaxScale;
+    await loadTextures(below);
     // On Skia's own graphics context when the shader translates (sksl.ts): nothing is read back from the GPU.
     const ck = kitIfLoaded();
     const viaSkia = ck

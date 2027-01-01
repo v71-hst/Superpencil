@@ -37,7 +37,7 @@ const select = async (...keys) => { await act(async () => m.useStore.setState({ 
 const node = id => m.indexDoc(s().doc).byId.get(id);
 const write = name => { if (process.argv[2]) fs.writeFileSync(`${process.argv[2]}/${name}.html`, document.querySelector('.paint-pop').outerHTML); };
 const slide = async (label, v) => { const el = document.querySelector(`.tex-slide input[aria-label="${label}"]`); await act(async () => { Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, 'value').set.call(el, String(v)); el.dispatchEvent(new w.Event('input', { bubbles: true })); }); };
-const labels = () => $$('.paint-pop .tex-slide span').map(x => x.textContent);
+const labels = () => $$('.paint-pop .tex-slide > span').map(x => x.textContent);
 const thumb = name => document.querySelector(`.tex-thumb[aria-label="${name}"]`);
 const settle = async () => { for (let i = 0; i < 40; i++) await act(async () => { await new Promise(r => setTimeout(r, 5)); }); };
 
@@ -82,5 +82,47 @@ await pick(kinds(), 'color');
 ok('back to a colour', typeof node('box').fill[1] === 'string', node('box').fill);
 await pick(kinds(), 'texture');
 ok('a paint that lies over another is swapped, not doubled', node('box').fill.length === 2 && node('box').fill[1].kind === 'paper', node('box').fill);
+
+// ---------- the library ----------
+const shelf = () => document.querySelector('.tex-find select'), find = document.querySelector('.tex-find input');
+const look = async v => { await act(async () => { Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, 'value').set.call(find, v); find.dispatchEvent(new w.Event('input', { bubbles: true })); }); };
+ok('the library is behind a list of shelves', [...shelf().options].map(o => o.value).join() === 'Basics,Patterns,Halftones,Gradients,Color Meshes,Special FX' && find.placeholder === 'Search 730 textures', find.placeholder);
+await pick(shelf(), 'Special FX');
+ok('a shelf shows all it has, from one sheet of pictures', $$('.tex-thumb').length === 109 && new Set($$('.tex-thumb').map(t => t.style.backgroundImage)).size === 1 && /SpecialFX\.webp/.test($$('.tex-thumb')[0].style.backgroundImage) && new Set($$('.tex-thumb').map(t => t.style.backgroundPosition)).size === 109 && fs.existsSync(/url\("?([^")]+)/.exec($$('.tex-thumb')[0].style.backgroundImage)[1]), $$('.tex-thumb')[0]?.getAttribute('style'));
+await slide('Strength', 0.9);
+await click(thumb('Sunburst20') ?? thumb('Sunburst 20') ?? $$('.tex-thumb')[1]);
+ok('picked: a texture like any other, over the colour', node('box').fill.length === 2 && node('box').fill[1].type === 'texture' && node('box').fill[1].kind === 'Sunburst20' && !('amount' in node('box').fill[1]), node('box').fill);
+ok('with the settings it has', labels().join() === 'Strength,Size,Placed,Across,Down' && $$('.tex-colors .sub-label').map(x => x.textContent).join() === 'Color', labels());
+ok('the row names it and shows it', /^Sunburst ?20/.test($$('.paint-row')[0].textContent) && /SpecialFX/.test($$('.paint-row .swatch-btn i')[0].getAttribute('style')), [$$('.paint-row')[0].textContent, $$('.paint-row .swatch-btn i')[0].getAttribute('style')]);
+write('library');
+await click(document.querySelector('.tex-name button[title="Turn it a quarter"]'));
+ok('it turns', node('box').fill[1].angle === 90);
+await pick($$('.tex-slide select')[0], 'contain');
+ok('and sits in the layer as told', node('box').fill[1].fit === 'contain');
+await slide('Size', 2);
+await look('swords');
+ok('the search looks on every shelf', $$('.tex-thumb')[0].title === 'Icon Swords' && $$('.tex-thumb').some(t => t.title === 'Slash Arc') && !shelf(), $$('.tex-thumb').map(t => t.title));
+await click($$('.tex-thumb')[0]);
+ok('from as large as the layer to a pattern: its size starts afresh', node('box').fill[1].kind === 'IconSwords' && !('scale' in node('box').fill[1]) && !('fit' in node('box').fill[1]) && !('angle' in node('box').fill[1]), node('box').fill[1]);
+await look('paper');
+ok('and among the built-in ones', $$('.tex-thumb')[0].title === 'Paper');
+await look('zzzz');
+ok('or says there is none', document.querySelector('.tex-none').textContent.includes('zzzz'));
+await look('');
+await pick(shelf(), 'Color Meshes');
+await click($$('.tex-thumb')[0]);
+ok('a colour mesh has no colour to set', !$$('.tex-colors .sub-label').length && labels().join() === 'Strength,Size,Placed', labels());
+
+// ---------- gradient presets ----------
+await pick(kinds(), 'linear');
+ok('presets are closed at first', !$$('.paint-pop .tex-thumb').length);
+await click($$('.grad-presets-head button')[0]);
+ok('opened: a group of them', $$('.paint-pop .tex-thumb').length === 12 && $$('.paint-pop .tex-thumb').every(t => /^linear-gradient\(-\d+deg/.test(t.style.background)) && /^linear-gradient\(-180deg/.test(thumb('Legendary').style.background), $$('.paint-pop .tex-thumb').map(t => t.style.background).slice(0, 2));
+write('presets');
+await click(thumb('Legendary'));
+ok('one click: an ordinary gradient', JSON.stringify(node('box').fill[1]) === JSON.stringify({ ...node('box').fill[1], type: 'gradient', gradientType: 'linear', rotation: 180, colors: [{ color: '#FFE27A', position: 0 }, { color: '#FF8A00', position: 1 }] }) && node('box').fill.length === 2, node('box').fill);
+await pick(kinds(), 'radial');
+await click(thumb('Epic'));
+ok('a round one stays round', node('box').fill[1].gradientType === 'radial' && node('box').fill[1].colors[0].color === '#D79BFF', node('box').fill[1]);
 ok('nothing went wrong on the way', !errors.length, errors);
 process.exit(bad ? 1 : 0);

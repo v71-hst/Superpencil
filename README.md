@@ -19,7 +19,8 @@ watch.
   more, including one against the generic "AI look") that the chat reads before it designs.
 - **SVG Playground.** Notched bars, tickets, speech bubbles, ribbons, cut-corner panels: 38 shapes made of a few numbers
   that keep their corners and cut-outs at any size.
-- **Textures.** Paper, metal, wood, fabric, patterns, vignettes and glows as a fill: no seams, no bands, no picture files.
+- **Textures.** 730 of them as a fill, in any colour: paper, metal and wood, stripes, icons, halftones, sunbursts, smoke,
+  lightning. And 138 gradient presets, from *Legendary* to *Gold*.
 - **Bring your work in.** Figma files, layers copied from Figma, web pages, HTML and SVG all import as editable layers.
 - **Plain files.** `.spen` is JSON next to your code. It holds exactly what pen.dev's `.pen` holds, so both open
   directly and convert either way without losing anything.
@@ -323,6 +324,18 @@ just say "polish this" or "review this screen".
 ---
 
 ## What's new
+
+### 3.3.0
+- **Texture library**: 709 new textures next to the 21 there were: patterns and icons, halftones, glows and frames,
+  sunbursts, splats, smoke, fire, lightning, magic circles, HUD rings and colour meshes. Choose *Texture* for a fill, then a
+  shelf or search all of them by name. Set the colour, strength and size, turn it, and choose whether it repeats, fills the
+  layer or fits inside. Every one is an ordinary fill: it works on shapes, text and outlines.
+- **Gradient presets**: 138 of them under *Presets* in a gradient: rarities, metals, fire, water, sky, neon, buttons. One
+  click, and it is a gradient like any other.
+- **Your AI chat** can search both and use them.
+- **Export to Roblox** uploads a texture once, in white, and tints it there, so one upload does for every colour and size.
+- The small picture of a gradient in the Design panel was upside down. Fixed.
+- The library is part of the app; older versions and the VS Code extension leave these textures out.
 
 ### 3.2.0
 - **Out of date / up to date**: when an older version of a screen sits beside the new design, mark it out of date

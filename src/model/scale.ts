@@ -6,7 +6,7 @@
 import type { PenNode } from './types';
 import { scaleShape } from './shape';
 import { sliceOf } from './slice';
-import { TEXTURES, isTexture, textureOf, type TextureKind } from '../render/texture';
+import { isTexture, ownSize, textureOf } from '../render/texture';
 
 const num = (v: unknown): v is number => typeof v === 'number' && isFinite(v);
 const round = (v: number) => Math.round(v * 100) / 100;
@@ -47,8 +47,8 @@ function scaleOwn(n: PenNode, k: number) {
 }
 
 function scaleSlices(f: any, k: number): any {
-  // The grain of a texture gets larger with the layer; its shading is a part of the layer's size already.
-  if (isTexture(f) && TEXTURES[f.kind as TextureKind].group !== 'Shading') return { ...f, scale: Math.round(textureOf(f)!.scale * k * 1000) / 1000 };
+  // The grain of a texture gets larger with the layer; what follows the layer's size does so already.
+  if (isTexture(f) && ownSize(f)) return { ...f, scale: Math.round(textureOf(f)!.scale * k * 1000) / 1000 };
   const s = sliceOf(f);
   return s ? { ...f, sliceScale: Math.round(s.scale * k * 10000) / 10000 } : f;
 }

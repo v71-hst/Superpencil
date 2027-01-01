@@ -36,8 +36,8 @@ export function paintFills(fills: any[], w: number, h: number, scale: number, sh
       const { picture: p, alpha } = t, tile = document.createElement('canvas');
       tile.width = p.w, tile.height = p.h;
       tile.getContext('2d', { willReadFrequently: true })!.putImageData(new ImageData(new Uint8ClampedArray(p.data), p.w, p.h), 0, 0);
-      const pattern = g.createPattern(tile, 'repeat')!;
-      pattern.setTransform(new DOMMatrix([p.size.w / p.w, 0, 0, p.size.h / p.h, 0, 0]));
+      const pattern = g.createPattern(tile, !p.repeat ? 'repeat' : p.repeat === 'none' ? 'no-repeat' : `repeat-${p.repeat}`)!;
+      pattern.setTransform(new DOMMatrix([p.size.w / p.w, 0, 0, p.size.h / p.h, p.at?.x ?? 0, p.at?.y ?? 0]));
       g.save();
       g.globalAlpha = alpha;
       g.fillStyle = pattern;

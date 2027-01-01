@@ -11,7 +11,7 @@ import { matApply, parseSizing, resolvedProps, type LayoutNode, type MeasureText
 import { effectList, fillList, isEnabled, normalizeStroke, parseColor, type RGBA } from '../render/paint';
 import { layerOutline, onlyCorners, recipeOf, shapeOf } from '../model/shape';
 import { sliceOf } from '../model/slice';
-import { TEXTURES, isTexture, textureFill, textureOf, textureUrl } from '../render/texture';
+import { isTexture, textureFill, textureInfo, textureOf, textureUrl } from '../render/texture';
 import { isDrawing, layerName } from '../editor/exportAll';
 import { looksPressable, screenAt } from '../editor/devicePreview';
 import { robloxFont, robloxWeight } from './fonts';
@@ -367,19 +367,32 @@ export function buildPlan(input: PlanInput): Plan {
    * colour is uploaded white and tinted, so every colour of it is the same upload.
    */
   function texture(n: RNode, f: any, b: Box, below: any[], opacity: number): { props: Record<string, Value>; pic: Picture } | null {
-    const t = textureOf(f), info = t && TEXTURES[t.kind];
+    const t = textureOf(f), info = t && textureInfo(t.kind);
     if (!t || !info) return null;
-    const one = !info.uses.includes('shade'), ink = one ? parseColor(t.kind === 'vignette' ? t.shade : t.color) : null;
+    const one = !info.uses.includes('shade') && !info.pack?.colored, ink = one ? parseColor(t.kind === 'vignette' ? t.shade : t.color) : null;
     const made = textureFill(f, b.w, b.h, below, ink ? '#ffffff' : undefined);
     if (!made) return null;
     const { picture: p } = made;
-    const url = textureUrl(made.key, p);
-    const node: RNode = { key: `roblox:${n.key}`, type: 'rectangle', props: { id: 'roblox', type: 'rectangle', x: 0, y: 0, width: p.w, height: p.h, fill: { type: 'image', url, mode: 'stretch' } } as any, src: n.src, theme: n.theme, children: [], isComponent: false, inInstance: false };
-    const pic = addPicture(n, 'texture', made.key, p.w, p.h, 0, 'a texture', node, 1, `${info.label} texture`);
-    pic.png = url;
-    const out: Record<string, Value> = { Image: pic.asset ?? '', ImageTransparency: see(made.alpha * opacity * (ink ? ink.a : 1)), ScaleType: p.tile ? 'Tile' : 'Stretch' };
+    // How Roblox places a library texture that does not repeat both ways; a place it has no word for is drawn as a picture.
+    let mode = p.tile ? 'Tile' : 'Stretch', drawn: any = null;
+    if (p.repeat) {
+      const plain = t.scale === 1 && t.center.x === 0.5 && t.center.y === 0.5;
+      if (p.repeat !== 'none') mode = 'Tile';
+      else mode = ({ cover: 'Crop', contain: 'Fit' } as Record<string, string>)[t.fit] ?? 'Stretch';
+      if (!plain) (mode = 'Stretch'), (drawn = { ...f, ...(ink ? { color: '#ffffff' } : {}), amount: 1, opacity: 1, blendMode: undefined, enabled: undefined });
+    }
+    const url = drawn ? '' : textureUrl(made.key, p);
+    const node: RNode = drawn ? { key: `roblox:${n.key}`, type: 'rectangle', props: { id: 'roblox', type: 'rectangle', x: 0, y: 0, width: b.w, height: b.h, fill: drawn } as any, src: n.src, theme: n.theme, children: [], isComponent: false, inInstance: false } : { key: `roblox:${n.key}`, type: 'rectangle', props: { id: 'roblox', type: 'rectangle', x: 0, y: 0, width: p.w, height: p.h, fill: { type: 'image', url, mode: 'stretch' } } as any, src: n.src, theme: n.theme, children: [], isComponent: false, inInstance: false };
+    const pic = drawn ? addPicture(n, 'texture', drawn, b.w, b.h, 0, 'a texture', node, settings.pictures, `${info.label} texture`) : addPicture(n, 'texture', made.key, p.w, p.h, 0, 'a texture', node, 1, `${info.label} texture`);
+    if (!drawn) pic.png = url;
+    const out: Record<string, Value> = { Image: pic.asset ?? '', ImageTransparency: see(made.alpha * opacity * (ink ? ink.a : 1)), ScaleType: mode };
     if (ink && hex(ink) !== 'ffffff') out.ImageColor3 = ['color', hex(ink)];
-    if (p.tile) out.TileSize = scaled ? ['udim2', r5(p.size.w / Math.max(1, b.w)), 0, r5(p.size.h / Math.max(1, b.h)), 0] : ['udim2', 0, r2(p.size.w), 0, r2(p.size.h)];
+    if (mode === 'Tile') {
+      // Repeated one way, it is exactly as large as the layer the other way.
+      const across: [number, number] = p.repeat === 'y' ? [1, 0] : scaled ? [r5(p.size.w / Math.max(1, b.w)), 0] : [0, r2(p.size.w)];
+      const down: [number, number] = p.repeat === 'x' ? [1, 0] : scaled ? [r5(p.size.h / Math.max(1, b.h)), 0] : [0, r2(p.size.h)];
+      out.TileSize = ['udim2', ...across, ...down];
+    }
     return { props: out, pic };
   }
 

@@ -34,6 +34,8 @@ export default defineConfig({
   root: __dirname,
   plugins: [react(), themeFirst(), oneFontFormat()],
   base: './',
-  build: { outDir: path.resolve(__dirname, 'dist/app'), emptyOutDir: true, chunkSizeWarningLimit: 4000, rollupOptions: { input: path.resolve(__dirname, 'app.html') } },
+  build: { outDir: path.resolve(__dirname, 'dist/app'), emptyOutDir: true, chunkSizeWarningLimit: 4000,
+    // The library's pictures stay files, however small: written into the page they would all be read at the start.
+    assetsInlineLimit: file => (/[\\/]src[\\/]textures[\\/]/.test(file) ? false : undefined), rollupOptions: { input: path.resolve(__dirname, 'app.html') } },
   server: { port: 5179, strictPort: true, host: '127.0.0.1' },
 });

@@ -2,6 +2,8 @@
 // subsets of its Google fonts inlined (an SVG image can't load anything). Replaces the export that cloned the
 // page-element renderer's elements (render/rasterize.ts, removed with that renderer on 2026-11-20).
 import { nodeOverhang, nodeToHtmlDocument } from './html';
+import { currentTree } from '../editor/tree';
+import { texturesOf } from '../render/textureFiles';
 
 const dataUrlCache = new Map<string, Promise<string>>();
 
@@ -75,6 +77,7 @@ async function embeddedFontCss(hrefs: string[]): Promise<string> {
 
 /** Layer `key` as an SVG data URL (its own size, in design units). */
 export async function nodeToSvg(key: string): Promise<{ dataUrl: string; width: number; height: number }> {
+  await texturesOf(currentTree()?.byKey.get(key));
   const page = new DOMParser().parseFromString(nodeToHtmlDocument(key, false), 'text/html');
   const parsed = page.body.firstElementChild as HTMLElement | null;
   if (!parsed) throw new Error(`layer "${key}" exported nothing`);

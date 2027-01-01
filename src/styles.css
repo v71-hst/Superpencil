@@ -1979,6 +1979,41 @@ html[data-frame] .topbar::after {
 .tex-thumb.on {
   box-shadow: 0 0 0 1.5px var(--popover), 0 0 0 3px var(--sel);
 }
+.tex-find {
+  display: grid;
+  gap: 6px;
+}
+.tex-find .search-box {
+  margin: 0;
+  height: 30px;
+}
+/* Three rows and the top of a fourth: that there is more to see shows. */
+.tex-shelf {
+  max-height: 178px;
+  margin: -4px -6px;
+  padding: 4px 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.tex-none {
+  padding: 14px 0;
+  text-align: center;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.tex-slide .select {
+  grid-column: 2 / 4;
+  min-width: 0;
+}
+.grad-presets-head {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.grad-presets-head .rp-btn svg {
+  width: 14px;
+  height: 14px;
+}
 .tex-name {
   display: flex;
   align-items: center;

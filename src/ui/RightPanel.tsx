@@ -69,7 +69,8 @@ import { align, detachInstance, elFor, goToComponent, parentLayoutOf, removeBack
 import { CheckRow, NumberField, Seg, Select, fmt, layerIconFor, useMenu } from './common';
 import { PaintPopover, paintSwatch } from './ColorPicker';
 import { withKind } from './TextureControls';
-import { TEXTURES, isTexture, textureOf, type TextureKind } from '../render/texture';
+import { isTexture, textureInfo, textureOf } from '../render/texture';
+import { texturesOf } from '../render/textureFiles';
 import { ICON_NAMES } from './icons';
 import { blobToDataUrl, downloadDataUrl } from '../editor/host';
 import { ScriptControls, ShaderControls } from './AssetControls';
@@ -900,7 +901,7 @@ function PaintSection({ n, p, set, theme, prop, title }: Ctx & { prop: 'fill' | 
     if (f.type === 'image') return Array.isArray(f.slice) ? '9-slice picture' : 'Image';
     if (f.type === 'mesh_gradient') return 'Mesh gradient';
     if (f.type === 'shader') return 'Shader';
-    if (isTexture(f)) return TEXTURES[f.kind as TextureKind].label;
+    if (isTexture(f)) return textureInfo(f.kind)!.label;
     return f.type;
   };
   const strokeWidth = sp?.width;
@@ -1392,6 +1393,7 @@ function CodeSection({ n }: { n: RNode }) {
         <button
           className="rp-btn"
           onClick={async () => {
+            await texturesOf(n);
             await navigator.clipboard.writeText(nodeToHtml(n.key));
             notify('HTML copied to clipboard');
           }}
@@ -1400,8 +1402,9 @@ function CodeSection({ n }: { n: RNode }) {
         </button>
         <button
           className="rp-btn"
-          onClick={() => {
+          onClick={async () => {
             const name = displayName(n.props);
+            await texturesOf(n);
             blobToDataUrl(new Blob([nodeToHtmlDocument(n.key)], { type: 'text/html' })).then(url => download(`${name}.html`, url));
           }}
         >

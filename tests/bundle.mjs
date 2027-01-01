@@ -13,6 +13,8 @@ const urls = {
   setup(b) {
     b.onResolve({ filter: /\?url$/ }, a => ({ path: a.path, namespace: 'url' }));
     b.onLoad({ filter: /.*/, namespace: 'url' }, a => ({ contents: `export default ${JSON.stringify(path.join(here, '..', 'node_modules', a.path.replace(/\?url$/, '')))}`, loader: 'js' }));
+    // The texture library's pictures: where they are in src/.
+    b.onLoad({ filter: /[\\/]src[\\/]textures[\\/]files\.ts$/ }, a => ({ contents: `export const HAS_FILES = true; const at = ${JSON.stringify(path.dirname(a.path).replace(/\\/g, '/'))}; export const textureFile = k => at + '/files/' + k + '.webp'; export const sheetFile = n => at + '/sheets/' + n + '.webp';`, loader: 'js' }));
     b.onResolve({ filter: /\?worker/ }, a => ({ path: a.path, namespace: 'worker' }));
     b.onLoad({ filter: /.*/, namespace: 'worker' }, () => ({ contents: 'export default class {}', loader: 'js' }));
     b.onResolve({ filter: /^canvaskit-wasm$/ }, () => ({ path: pathToFileURL(path.join(here, '..', 'node_modules', 'canvaskit-wasm', 'bin', 'canvaskit.js')).href, external: true }));

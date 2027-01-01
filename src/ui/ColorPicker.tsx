@@ -1,7 +1,7 @@
 // Paint editor popover: solid / gradient / image fills, alpha, gradient stops and variable binding.
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Pipette, Monitor } from 'lucide-react';
+import { ChevronDown, X, Pipette, Monitor } from 'lucide-react';
 import { parseColor, toHex, colorCss, type RGBA } from '../render/paint';
 import { useStore } from '../editor/store';
 import { resolveVariable, isVarRef } from '../model/resolve';
@@ -10,6 +10,7 @@ import { currentTree } from '../editor/tree';
 import { ShaderControls } from './AssetControls';
 import { SliceControls } from './SliceControls';
 import { TextureControls, textureSwatch } from './TextureControls';
+import { GRADIENTS, GRADIENT_GROUPS, type Preset } from '../render/texturePack';
 import { suggestSlice } from '../editor/slicePicture';
 import { DocColors, NameBox, ReplaceBox, TaskHead, noteRecent, type ColorTask } from './DocColors';
 import { startPicking, stopPicking, pickFromScreen, screenPickerSupported } from '../editor/eyedropper';
@@ -370,6 +371,13 @@ export function PaintPopover({
               Remove stop
             </button>
           </div>
+          <GradientPresets
+            onPick={p => {
+              const { center, ...rest } = paint;
+              onChange({ ...(kind === 'linear' ? { ...rest, rotation: p.rotation, size: { height: 1 } } : paint), colors: p.colors.map(c => ({ ...c })) });
+              setStop(0);
+            }}
+          />
           {cur && (
             <>
               <div className="sub-label">Stop {fmt(cur.position * 100, 0)}%</div>
@@ -404,6 +412,33 @@ export function PaintPopover({
       )}
     </div>,
     document.body,
+  );
+}
+
+/** Whether the presets were left open, and on which group. */
+const presets = { open: false, group: GRADIENT_GROUPS[0] };
+
+/** Gradients to start from: picking one fills in its colours, and it is an ordinary gradient from then on. */
+function GradientPresets({ onPick }: { onPick: (p: Preset) => void }) {
+  const [now, set] = useState({ ...presets });
+  const put = (v: Partial<typeof presets>) => set(Object.assign(presets, v) && { ...presets });
+  return (
+    <>
+      <div className="grad-presets-head">
+        <button className="rp-btn" aria-expanded={now.open} onClick={() => put({ open: !now.open })}>
+          Presets
+          <ChevronDown style={now.open ? { transform: 'rotate(180deg)' } : undefined} />
+        </button>
+        {now.open && <Select value={now.group} options={GRADIENT_GROUPS.map(g => ({ value: g, label: g }))} onChange={group => put({ group })} title="Kind of gradient" />}
+      </div>
+      {now.open && (
+        <div className="tex-grid">
+          {GRADIENTS.filter(p => p.group === now.group).map(p => (
+            <button key={p.name} className="tex-thumb" title={p.name} aria-label={p.name} style={{ background: paintSwatch({ type: 'gradient', rotation: p.rotation, colors: p.colors }, null, null) }} onClick={() => onPick(p)} />
+          ))}
+        </div>
+      )}
+    </>
   );
 }
 
@@ -469,7 +504,7 @@ export function paintSwatch(paint: any, doc: any, theme: any): string {
   if (paint.type === 'color') return res(paint.color);
   if (paint.type === 'gradient') {
     const stops = (paint.colors ?? []).map((s: any) => `${res(s.color)} ${s.position * 100}%`).join(', ');
-    return paint.gradientType === 'radial' ? `radial-gradient(${stops || 'transparent, transparent'})` : `linear-gradient(${180 - (paint.rotation ?? 0)}deg, ${stops || 'transparent, transparent'})`;
+    return paint.gradientType === 'radial' ? `radial-gradient(${stops || 'transparent, transparent'})` : `linear-gradient(${-(paint.rotation ?? 0)}deg, ${stops || 'transparent, transparent'})`;
   }
   if (paint.type === 'mesh_gradient') {
     const c: any[] = paint.colors ?? [];

@@ -24,6 +24,7 @@ import { readVideo } from './videoTools';
 import { nodeToHtmlDocument } from '../export/html';
 import { nodeToSvg } from '../export/svg';
 import { nextFrames } from '../render/frames';
+import { texturesOf } from '../render/textureFiles';
 import { rendererFailure } from '../skia/renderer';
 import { skiaStatus } from '../skia/SkiaLayer';
 import { renderNodeImage } from '../skia/offscreen';
@@ -443,6 +444,7 @@ async function answer(method: string, params: any): Promise<any> {
       const name = displayName(n.props).replace(/[\\/:*?"<>|]+/g, '_');
       const format = params.format ?? 'png';
       if (format === 'html') {
+        await texturesOf(n);
         return { name: `${name}.html`, dataUrl: 'data:text/html;charset=utf-8,' + encodeURIComponent(nodeToHtmlDocument(n.key)) };
       }
       const shot = await capture(n.key, format, params.scale ?? 2, 16384);

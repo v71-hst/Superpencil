@@ -421,8 +421,10 @@ function svgPaint(ctx: Ctx, id: string, fill: any, w: number, h: number, below: 
   if (fill.type === 'texture') {
     const t = textureFill(fill, w, h, below);
     if (!t) return '';
-    const { width, height } = { width: t.picture.size.w, height: t.picture.size.h };
-    return `<pattern id="${id}" patternUnits="userSpaceOnUse"${attr('width', width)}${attr('height', height)}><image${attr('href', textureUrl(t.key, t.picture, t.alpha))}${attr('width', width)}${attr('height', height)} preserveAspectRatio="none"/></pattern>`;
+    const { size: { w: width, h: height }, repeat, at } = t.picture;
+    // Along a side it does not repeat on, the piece that repeats is as large as the layer.
+    const pw = repeat && repeat !== 'x' ? w : width, ph = repeat && repeat !== 'y' ? h : height;
+    return `<pattern id="${id}" patternUnits="userSpaceOnUse"${attr('width', pw)}${attr('height', ph)}><image${attr('href', textureUrl(t.key, t.picture, t.alpha))}${at ? attr('x', at.x) + attr('y', at.y) : ''}${attr('width', width)}${attr('height', height)} preserveAspectRatio="none"/></pattern>`;
   }
   const op = num(fill.opacity, 1);
   const stops = (fill.colors ?? [])

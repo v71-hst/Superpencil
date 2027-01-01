@@ -9,7 +9,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import * as crypto from 'node:crypto';
 import * as http from 'node:http';
-import { GUIDE, GUIDE_TOPICS } from './guide';
+import { GUIDE, GUIDE_TOPICS, findTextures } from './guide';
 import { SKILLS, SKILL_INDEX, findSkill } from './skills';
 import { importFigFile, isFigFile } from '../src/import/figma';
 import { REASONS, type Version } from '../src/editor/historyCore';
@@ -286,8 +286,8 @@ const TOPICS = Object.keys(GUIDE_TOPICS);
 tool(
   'get_guide',
   `Reference for the .pen format and apply_operations syntax (read once before editing). topic for more: ${TOPICS.join(', ')}.`,
-  { topic: z.enum(TOPICS as [string, ...string[]]).optional() },
-  async ({ topic }) => text(topic ? GUIDE_TOPICS[topic] : GUIDE),
+  { topic: z.enum(TOPICS as [string, ...string[]]).optional(), find: z.string().max(80).optional().describe('With topic "textures": words to look for in the texture library and the gradient presets, e.g. "stripes", "lightning", "gold"') },
+  async ({ topic, find }) => text(find && (!topic || topic === 'textures') ? findTextures(find) : topic ? GUIDE_TOPICS[topic] : GUIDE),
 );
 
 tool(

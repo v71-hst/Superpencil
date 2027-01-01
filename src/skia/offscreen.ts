@@ -9,6 +9,7 @@ import { currentTree } from '../editor/tree';
 import { loadKit } from './kit';
 import { fontStats, loadBundledFonts } from './fonts';
 import { getImage, imageStats, wantImage } from './images';
+import { isTextureKey, textureKeyLoading } from './textures';
 import { propsOf, recordPicture, skiaEligible, type ImageUse, type Mat, type PaintNode } from './painter';
 import { detachedLayout, layoutOf, layoutWorldRect, rootOf } from './layoutIndex';
 import { paintContext } from './testing';
@@ -83,7 +84,7 @@ export async function renderNodeImage(key: string, opts: { scale?: number; maxSi
     if (pic) free(pic);
     pic = recordPicture(ctx, ln(), uses, true, asked);
     for (const u of uses) wantImage(u.url, u.side * ratio, true);
-    const missing = [...asked].some(u => (isLiveKey(u) ? !liveReady(u) : getImage(u, false).status === 'loading'));
+    const missing = [...asked].some(u => (isLiveKey(u) ? !liveReady(u) : isTextureKey(u) ? textureKeyLoading(u) : getImage(u, false).status === 'loading'));
     complete = !missing && !fontStats().loading;
     const waiting = missing || imageStats().sharpening > 0;
     if (!waiting || performance.now() > until) break;

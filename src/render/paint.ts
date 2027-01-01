@@ -179,8 +179,8 @@ export function fillToLayers(f: Fill, w: number, h: number, resolveUrl: UrlResol
     case 'texture': {
       const t = textureFill(f, w, h, below);
       if (!t) return [];
-      const { tile, size } = t.picture;
-      return [{ image: `url("${textureUrl(t.key, t.picture, t.alpha)}")`, size: tile ? `${round(size.w)}px ${round(size.h)}px` : '100% 100%', repeat: tile ? 'repeat' : 'no-repeat', blend }];
+      const { tile, size, repeat, at } = t.picture;
+      return [{ image: `url("${textureUrl(t.key, t.picture, t.alpha)}")`, ...(at ? { position: `${round(at.x)}px ${round(at.y)}px` } : {}), size: tile || repeat ? `${round(size.w)}px ${round(size.h)}px` : '100% 100%', repeat: tile ? 'repeat' : repeat && repeat !== 'none' ? `repeat-${repeat}` : 'no-repeat', blend }];
     }
     default:
       return [];

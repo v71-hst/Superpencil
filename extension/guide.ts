@@ -1,6 +1,7 @@
 // Reference text returned by the get_guide tool (GUIDE without a topic; GUIDE_TOPICS for get_guide topic).
 import { SHAPE_GROUPS, SHAPE_PRESETS } from '../src/model/shapePresets';
 import { TEXTURES, TEXTURE_KINDS } from '../src/render/texture';
+import { CATEGORIES, GRADIENTS, GRADIENT_GROUPS, PACK, PACK_AMOUNT, searchPack, type PackTexture } from '../src/render/texturePack';
 
 export const GUIDE = `# .pen format and editing guide (Superpencil MCP)
 
@@ -55,7 +56,8 @@ fill / stroke: "#RRGGBB" | "#RRGGBBAA" | "$variable" | array of paints (last pai
   slice: [left, top, right, bottom] in pixels of the picture, and sliceScale (default 1) for how big the corners are drawn.
   { type: "texture", kind: "paper", amount?: 0..1, scale?: 1, color?, shade? } lies over the paint under it, so put it after a
   colour: fill: ["#2B3A4A", { "type": "texture", "kind": "brushed" }]. Surfaces, patterns and shading (vignette, glow, sheen,
-  bevel) without seams or bands at any size: use these, never a picture made with Python or a script. Topic "textures".
+  bevel) without seams or bands at any size: use these, never a picture made with Python or a script. 700 more in the library
+  (halftones, sunbursts, smoke, icons...) and 138 gradient presets: get_guide topic "textures", find: "<words>".
 strokeWidth (n or {top,right,bottom,left}), strokeAlignment: inner|center|outer, strokeLinejoin: miter|round|bevel,
   strokeLinecap: butt|round|square. strokeDash: [dash, gap, ...] makes any stroke dashed ([6,4]); dots are
   strokeDash: [0, spacing] with strokeLinecap: "round".
@@ -185,6 +187,28 @@ screenshot at full size and as a thumbnail) before you call anything finished.
 `;
 
 // The detail the tool descriptions leave out, read only when needed (get_guide topic).
+/** What a category of the library is for. */
+const ABOUT = {
+  Patterns: 'stripes, checks, grids, icons, scales, camouflage, sci-fi panels',
+  Halftones: 'dots and other shapes that fade, for comic and arcade looks',
+  Gradients: 'masks in one colour: fades, glows, rims, frames, gloss, light rays',
+  'Color Meshes': 'soft backgrounds with their own colours',
+  'Special FX': 'sunbursts, speed lines, splats, smoke, fire, lightning, magic circles, HUD rings, damage edges, dust',
+};
+
+const placed = (t: PackTexture) => (t.tile === 'xy' ? (t.fit === 'tile' ? `tile of ${t.size}` : 'fills the layer, repeats') : t.tile ? `repeats ${t.tile === 'x' ? 'across' : 'down'}` : t.fit);
+/** get_guide topic "textures" with `find`: library textures and gradient presets by words. */
+export function findTextures(find: string): string {
+  const most = 40, found = searchPack(find), words = find.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  const own = TEXTURE_KINDS.filter(k => words.some(w => `${k} ${TEXTURES[k].label} ${TEXTURES[k].about}`.toLowerCase().includes(w)));
+  const gradients = GRADIENTS.filter(g => words.length && words.every(w => `${g.name} ${g.group} gradient`.toLowerCase().includes(w)));
+  const parts: string[] = [];
+  if (own.length) parts.push(`Made here (sharp at every size, no file): ${own.join(', ')}`);
+  if (found.length) parts.push(`Library, as { "type": "texture", "kind": "<name>" }${found.length > most ? ` (the first ${most} of ${found.length}: add a word)` : ''}\n${found.slice(0, most).map(t => `  ${t.key}: ${t.category}, ${placed(t)}; ${t.tags}`).join('\n')}`);
+  if (gradients.length) parts.push(`Gradients, as they go into fill\n${gradients.slice(0, 15).map(g => `  ${g.name} (${g.group}): ${JSON.stringify({ type: 'gradient', gradientType: 'linear', rotation: g.rotation, size: { height: 1 }, colors: g.colors })}`).join('\n')}`);
+  return parts.join('\n') || `Nothing matches "${find}". Try one plain word: stripes, dots, sunburst, smoke, sword, frame, gold.`;
+}
+
 export const GUIDE_TOPICS: Record<string, string> = {
   shapes: `# Shapes (the shape property; SVG Playground in the editor)
 A frame or rectangle can have shape: a few words that say what its outline is. The box gives the size, the words give corners and
@@ -264,11 +288,22 @@ It is laid over the paints before it in the list: ["#3A2A1C", { "type": "texture
 material first, shading last. Leave out what you do not need: every kind has a strength that suits it. color and shade take
 variables. Works on frames, shapes, paths, text and strokes.
 ${(['Surface', 'Pattern', 'Shading'] as const).map(g => `${g}\n${TEXTURE_KINDS.filter(k => TEXTURES[k].group === g).map(k => `  ${k} (amount ${TEXTURES[k].amount}): ${TEXTURES[k].about}. ${['amount', ...TEXTURES[k].uses.filter(u => u !== 'shade'), ...(k === 'vignette' ? ['shade'] : TEXTURES[k].uses.includes('shade') ? ['color', 'shade'] : ['color'])].slice(1).join(', ')}`).join('\n')}`).join('\n')}
+Library: ${PACK.size} more as pictures, for when none of the above is it. Never guess a name: get_guide topic "textures", find:
+"stripes", "sunburst", "lightning edge"... lists what there is, with the kind to write. In the app from 3.3.0 on
+(older versions and VS Code leave them out).
+${CATEGORIES.map(c => `  ${c} (${[...PACK.values()].filter(t => t.category === c).length}, amount ${PACK_AMOUNT[c]}): ${ABOUT[c]}`).join('\n')}
+  Same fields: amount, scale, color (not for Color Meshes), opacity, blendMode; angle turns it in steps of 90, clockwise.
+  One that repeats both ways is a tile of a fixed size; fit: "tile" | "cover" | "stretch" makes one as large as the layer.
+  One that repeats one way is as high (or wide) as the layer and sits on the side it fades from: angle 180 for the other side.
+  One that does not repeat: fit "cover" (fills it, parts may be cut off), "contain" (all of it, in the middle), "stretch"
+  (follows the layer's shape: edges, corners, frames), with scale and center. Each has the one that suits it already.
+Gradient presets (${GRADIENTS.length}: ${GRADIENT_GROUPS.join(', ')}): find a name, such as "legendary" or "gold", to get the gradient fill itself.
 Recipes
   Panel with depth:  ["#1E2530", { kind: "grain" }, { kind: "bevel", amount: 0.2 }]
   Dimmed background: [ image, { kind: "vignette", amount: 0.6 }]   Light behind a character: { kind: "glow", color: "#6FB7FF" }
   Parchment:         ["#D9C29A", { kind: "paper", amount: 0.3 }, { kind: "vignette", shade: "#5A3A12", amount: 0.4 }]
   Hazard stripes:    ["#F2B705", { kind: "lines", angle: 45, scale: 2, amount: 1, color: "#1A1A1A" }]
+  Shop header:       [ gold gradient, { kind: "Sunburst20", amount: 0.25 }, { kind: "DotFade", amount: 0.3 } ]
   Scanlines:         { kind: "lines", scale: 0.25, amount: 0.08 }
   (each { kind } above is short for { "type": "texture", "kind": ... })
 Keep it quiet behind text: amount up to about 0.2 there, and stronger only on empty areas. One material per screen, not five.

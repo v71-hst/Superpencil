@@ -277,7 +277,7 @@ function drawFill(r: Rec, world: Mat, f: any, x: number, y: number, w: number, h
     return;
   }
   if (f.type === 'texture') {
-    const t = textureShader(ck, scope, f, x, y, w, h, f.below);
+    const t = textureShader(ck, scope, f, x, y, w, h, f.below, r.pending);
     if (!t) return;
     paint.setShader(t.shader);
     paint.setAlphaf(t.alpha);
@@ -1094,7 +1094,7 @@ function drawText(r: Rec, pn: PaintNode, p: any, _fx: any[]) {
     let sh = f ? gradientShader(ck, f, 0, 0, pn.w, pn.h, false) : null;
     // Textures lie over the colour or gradient, inside the letters.
     fills.forEach((x: any, i) => {
-      const t = isTexture(x) ? textureShader(ck, scope, x, 0, 0, pn.w, pn.h, fills.slice(0, i)) : null;
+      const t = isTexture(x) ? textureShader(ck, scope, x, 0, 0, pn.w, pn.h, fills.slice(0, i), r.pending) : null;
       if (!t) return;
       const under = scope.own(sh ?? ck.Shader.MakeColor(color(ck, primaryColor(fills) ?? 'transparent'), ck.ColorSpace.SRGB), 'shader');
       const faded = scope.own(ck.Shader.MakeBlend(ck.BlendMode.SrcIn, scope.own(ck.Shader.MakeColor([0, 0, 0, t.alpha], ck.ColorSpace.SRGB), 'shader'), t.shader), 'shader');
@@ -1245,7 +1245,7 @@ const lineWidth = (s: StrokeInfo) => (typeof s.width === 'number' ? s.width : Ma
 function strokePaint(r: Rec, s: StrokeInfo, f: any, width: number, join: string, w: number, h: number): Paint | null {
   const { ck, scope } = r;
   const solid = typeof f === 'string' || f.type === 'color';
-  const texture = isTexture(f) ? textureShader(ck, scope, f, 0, 0, w, h) : null;
+  const texture = isTexture(f) ? textureShader(ck, scope, f, 0, 0, w, h, [], r.pending) : null;
   if (!solid && f.type !== 'gradient' && !texture) return null;
   const pt = scope.own(new ck.Paint(), 'paint');
   pt.setAntiAlias(true);

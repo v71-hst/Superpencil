@@ -7,6 +7,7 @@ import { buildPlan, MAX_PICTURE, type Picture, type Plan } from '../roblox/plan'
 import { planScript, type ScriptOptions } from '../roblox/luau';
 import { planModel } from '../roblox/model';
 import { planSheet, planSummary } from '../roblox/sheet';
+import { texturesOf } from '../render/textureFiles';
 import { assetId, type ExportSettings } from '../roblox/settings';
 import { getImage } from '../skia/images';
 import { layoutOf, skiaTextMeasurer } from '../skia/layoutIndex';
@@ -43,6 +44,7 @@ export async function robloxPlan(key: string, over: Over = {}): Promise<Plan> {
   const resolve = makeUrlResolver(useStore.getState().file?.path ?? null);
   // A 9-slice needs the size of its picture file, so those have to be read first.
   const urls = urlsIn(root).map(resolve);
+  await texturesOf(root);
   const loading = () => fontStats().loading || urls.some(u => getImage(u, false).status === 'loading');
   for (const until = performance.now() + 8000; loading() && performance.now() < until; ) await new Promise(r => setTimeout(r, 50));
   const { doc, assetVersion: assets } = useStore.getState();

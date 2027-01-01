@@ -31,6 +31,14 @@ first (shape and messages), then `docs/RELEASE_APP.md` (building and releasing).
 - Checked with cargo tests, node and jsdom only. **When this was written the app and its installer had never been started**:
   motion, sound, frame rates, dialogs, the page's security policy in WebView2 and the uninstaller are untried. Nothing was
   ever built on macOS or Linux.
+- THE TEXTURE LIBRARY (3.3.0): a library texture is a texture fill whose `kind` is a picture's name (`"IconSwords"`; built-in kinds
+  are lower case). `textures/make.mjs <pack folder>` makes `src/textures` (files, thumbnail sheets, `list.ts`, `presets.ts`) from
+  the owner's pack; designs name these textures, so add to it and never change one. `render/texturePack.ts` is the list, search and
+  presets (also in the MCP server), `render/textureFiles.ts` reads the pictures (drawing never waits: `texture:<kind>` is a
+  dependency of the frame, like a still shader; exports call `texturesOf` first), `packPlace` in `render/texture.ts` decides where one
+  goes. The extension is built without the files (`vite.config.ts`). In Roblox a place ScaleType has no word for is drawn as a
+  picture. The AI searches with `get_guide` topic `textures`, `find`. Tests: `texturelib.mjs`, `texturepanel-dom.mjs`. The picker
+  has never been seen on screen.
 - Known gaps: updates are announced (`src/app/Updates.tsx`) but not installed, no code signing (Windows shows a SmartScreen warning); a design renamed outside the
   app starts a new version history; a crash loses what was changed since the last save or kept version.
 
