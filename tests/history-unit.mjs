@@ -330,7 +330,9 @@ for (let i = 0; i < 15; i++) await s.add(process.argv[4] + i, 'auto');`);
   const named = await put(path.join(tmp, 'gone too.spen'), 'Named');
   const exists = await put(design);
   const unplugged = await put(path.join(tmp, 'not plugged in', 'usb.spen'));
-  const noDrive = await put('Q:\\nowhere\\at all.spen');
+  // A drive that is not there: a drive letter on Windows; elsewhere a path under a folder that does not exist (a Windows
+  // path would be a relative name there, inside a folder that does exist).
+  const noDrive = await put(process.platform === 'win32' ? 'Q:\\nowhere\\at all.spen' : '/superpencil-no-such-drive/nowhere/at all.spen');
   await sweepHistory(swept, Date.now() + 360 * DAY);
   const early = fs.readdirSync(swept).length;
   await sweepHistory(swept, Date.now() + 900 * DAY);
